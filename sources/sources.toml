@@ -1,0 +1,2898 @@
+# The source of every jar in GTNH 2.9.3's mods folders, client and server.
+# Written by `bun run sources:pin`. Git sources are pinned by exact commit.
+# A jar that isn't `git` has no public source: its folder, if any, is decompiled Java.
+
+version = "2.9.3"
+
+[[jars]]
+jar = "+unimixins-all-1.7.10-0.3.1.jar"
+sha256 = "ad0ea4f92daf7bf7ec5c10e16258425e47929126954aea5d80df69ce26cd7318"
+version = "2.2.0"
+modids = ["gtnhmixins","mixinbooterlegacy","mixinextras","mixingasm","spongemixins","unimixins","unimixins-compat","unimixins-mixin"]
+kind = "git"
+folder = "UniMixins"
+repo = "https://github.com/LegacyModdingMC/UniMixins"
+tag = "0.3.1"
+commit = "c47090bcae511563f2999ddff3317edc6f23364d"
+evidence = "LegacyModdingMC/UniMixins release 0.3.1 ships +unimixins-all-1.7.10-0.3.1.jar (exact size match)."
+
+[[jars]]
+jar = "AdvancedSolarPanel-1.7.10-3.5.1.jar"
+sha256 = "cf3524d3335e96e4541b087d6384e58b93dcfad0e2f8e49b2ce53908ff567401"
+version = "1.7.10-3.5.1"
+modids = ["AdvancedSolarPanel","AdvancedSolarPanel_1.7.10_Edition"]
+kind = "unpublished"
+
+[[jars]]
+jar = "adventurebackpack-1.4.30-GTNH.jar"
+sha256 = "d78ddf426dc7c704578070c2cfed8a7d1de58b8fa0582b8ea8ed8ac0fa1507d5"
+version = "1.4.30-GTNH"
+modids = ["adventurebackpack"]
+kind = "git"
+folder = "AdventureBackpack2"
+repo = "https://github.com/GTNewHorizons/AdventureBackpack2"
+tag = "1.4.30-GTNH"
+commit = "a58d596b217020f51d38ed8206d27866925800eb"
+evidence = "GTNewHorizons/AdventureBackpack2 release 1.4.30-GTNH ships adventurebackpack-1.4.30-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "ae2fc-1.6.3-gtnh.jar"
+sha256 = "c1600445250b006a1c3d17f8641bc46e3e6aec65d3e468a804f0547b07bb77b3"
+version = "1.6.3-gtnh"
+modids = ["ae2fc"]
+kind = "git"
+folder = "AE2FluidCraft-Rework"
+repo = "https://github.com/GTNewHorizons/AE2FluidCraft-Rework"
+tag = "1.6.3-gtnh"
+commit = "e4d69b5821bc9333ccc0e19a5ba438a4f51d9077"
+evidence = "GTNewHorizons/AE2FluidCraft-Rework release 1.6.3-gtnh ships ae2fc-1.6.3-gtnh.jar (same SHA-256)."
+
+[[jars]]
+jar = "AFSU-1.3.2-GTNH.jar"
+sha256 = "197e591bbe05f5323d1304c70f98118c98dccf074184046ee9bf01eb61aa83da"
+version = "1.3.2-GTNH"
+modids = ["AFSU"]
+kind = "git"
+folder = "AFSU"
+repo = "https://github.com/GTNewHorizons/AFSU"
+tag = "1.3.2-GTNH"
+commit = "8c896b8a0c32c4b2419d5ca55e8a9008ee1ad3de"
+evidence = "GTNewHorizons/AFSU release 1.3.2-GTNH ships AFSU-1.3.2-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "akashictome-1.2.7.jar"
+sha256 = "1852bd5ba27a67c6f870f770bead62f90b0896de1ead392540c53c8e6caebdce"
+version = "1.2.7"
+modids = ["akashictome"]
+kind = "git"
+folder = "AkashicTome"
+repo = "https://github.com/GTNewHorizons/AkashicTome"
+tag = "1.2.7"
+commit = "f4ba47d7af33065f1cbd27bec0221d5e80428393"
+evidence = "GTNewHorizons/AkashicTome release 1.2.7 ships akashictome-1.2.7.jar (exact size match)."
+
+[[jars]]
+jar = "alchgrate-1.3.3-GTNH.jar"
+sha256 = "46b99b161840a085ad5f497ed4446c53b91117d66813b7297e52a38d1d5fe125"
+version = "1.3.3-GTNH"
+modids = ["alchgrate"]
+kind = "git"
+folder = "AlchemyGrate"
+repo = "https://github.com/GTNewHorizons/AlchemyGrate"
+tag = "1.3.3-GTNH"
+commit = "1e3222245ca10aa4a6b8662a7b87fa772fd8914f"
+evidence = "GTNewHorizons/AlchemyGrate release 1.3.3-GTNH ships alchgrate-1.3.3-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "amazingtrophies-1.4.11.jar"
+sha256 = "2931b68654d0a6a50859d30e8c4e537573fcc17abd2d994e866474291781e2cc"
+version = "1.4.11"
+modids = ["amazingtrophies"]
+kind = "git"
+folder = "Amazing-Trophies"
+repo = "https://github.com/GTNewHorizons/Amazing-Trophies"
+tag = "1.4.11"
+commit = "847a9fa0f59abb15e1cd78ac064b93053713ed0e"
+evidence = "GTNewHorizons/Amazing-Trophies release 1.4.11 ships amazingtrophies-1.4.11.jar (same SHA-256)."
+
+[[jars]]
+jar = "AmunRa-GC-0.8.15.jar"
+sha256 = "ee9beb4c05e77a2d06867e51d7e01797fcae3cea592720e8642a50e76c4493ec"
+version = "0.8.15"
+modids = ["GalacticraftAmunRa"]
+kind = "git"
+folder = "amunra"
+repo = "https://github.com/GTNewHorizons/amunra"
+tag = "0.8.15"
+commit = "6e4c8f3ed83fc6a4298273000d6cb25b51d73755"
+evidence = "GTNewHorizons/amunra release 0.8.15 ships AmunRa-GC-0.8.15.jar (same SHA-256)."
+
+[[jars]]
+jar = "angelica-2.2.53.jar"
+sha256 = "8d758eb7da3216fbf0381edab755cfee020294baccbd397ffdd7e900ca6c0a9c"
+version = "2.2.53"
+modids = ["angelica","embeddium","mcpatcherforge","notfine"]
+kind = "git"
+folder = "Angelica"
+repo = "https://github.com/GTNewHorizons/Angelica"
+tag = "2.2.53"
+commit = "dc59b57c7d7c4754f143da9f02713de65c066972"
+evidence = "GTNewHorizons/Angelica release 2.2.53 ships angelica-2.2.53.jar (same SHA-256)."
+
+[[jars]]
+jar = "AngerMod-1.0.7.jar"
+sha256 = "6fa83c2a23c5a43733f2dbccfdd7a105966ec6c810138ca2562fd5415714a434"
+version = "1.0.7"
+modids = ["angermod"]
+kind = "git"
+folder = "AngerMod"
+repo = "https://github.com/GTNewHorizons/AngerMod"
+tag = "1.0.7"
+commit = "880bd4b3383d5e7f41fb2f4045e3cc27a8bc4a98"
+evidence = "GTNewHorizons/AngerMod release 1.0.7 ships AngerMod-1.0.7.jar (exact size match)."
+
+[[jars]]
+jar = "AppleCore-3.3.13.jar"
+sha256 = "aedbe88524f75fe9ee1126e173999c2167c9dfe80bb26ff99be13fab403f372d"
+version = "3.3.13"
+modids = ["AppleCore"]
+kind = "git"
+folder = "AppleCore"
+repo = "https://github.com/GTNewHorizons/AppleCore"
+tag = "3.3.13"
+commit = "eabf8deb429202b45731f444784a69553917af7b"
+evidence = "GTNewHorizons/AppleCore release 3.3.13 ships AppleCore-3.3.13.jar (exact size match)."
+
+[[jars]]
+jar = "appliedenergistics2-rv3-beta-1104-GTNH.jar"
+sha256 = "b75e8eef374eb9e0139e72491ab603fd15b1507dd0f856417badef3954081303"
+version = "rv3-beta-1104-GTNH"
+modids = ["appliedenergistics2"]
+kind = "git"
+folder = "Applied-Energistics-2-Unofficial"
+repo = "https://github.com/GTNewHorizons/Applied-Energistics-2-Unofficial"
+tag = "rv3-beta-1104-GTNH"
+commit = "bdd760df6c6fe90c89fee2d6dff6e1842d5e1b70"
+evidence = "GTNewHorizons/Applied-Energistics-2-Unofficial release rv3-beta-1104-GTNH ships appliedenergistics2-rv3-beta-1104-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "archaicfix-0.8.2.jar"
+sha256 = "cf51b3af5b948ec963c8dbfb26d25340bbb66c71e2c857984183de718e3e2f43"
+version = "0.8.2"
+modids = ["archaicfix"]
+kind = "git"
+folder = "ArchaicFix"
+repo = "https://github.com/embeddedt/ArchaicFix"
+tag = "0.8.2"
+commit = "0f444d1fde90d7f008de2d726960b5c7d3289def"
+evidence = "embeddedt/ArchaicFix release 0.8.2 ships archaicfix-0.8.2.jar (exact size match)."
+
+[[jars]]
+jar = "ArchitectureCraft-1.12.19.jar"
+sha256 = "ba4e3d5b19321f1acc3209acde320f4ec0b3a144bd56ec3503199384241e4aa9"
+version = "1.12.19"
+modids = ["ArchitectureCraft"]
+kind = "git"
+folder = "ArchitectureCraft"
+repo = "https://github.com/GTNewHorizons/ArchitectureCraft"
+tag = "1.12.19"
+commit = "172a307fdf356ad7af4c1826b14c235455694592"
+evidence = "GTNewHorizons/ArchitectureCraft release 1.12.19 ships ArchitectureCraft-1.12.19.jar (exact size match)."
+
+[[jars]]
+jar = "AsieLib-0.7.2.jar"
+sha256 = "abda0dc5e7ed2586213df270f42a3bad024b2e5b8a469773dfab9b705f753061"
+version = "0.7.2"
+modids = ["asielib"]
+kind = "git"
+folder = "AsieLib"
+repo = "https://github.com/GTNewHorizons/AsieLib"
+tag = "0.7.2"
+commit = "50ef9d25d980e32fe47012bcf43adb961d8dc969"
+evidence = "GTNewHorizons/AsieLib release 0.7.2 ships AsieLib-0.7.2.jar (exact size match)."
+
+[[jars]]
+jar = "aspectrecipeindex-1.1.8.jar"
+sha256 = "fc039cb0a8200fb7ae3d6f856f6cb510df2e83535c602c8b0f49d150adefe2ff"
+version = "1.1.8"
+modids = ["aspectrecipeindex"]
+kind = "git"
+folder = "AspectRecipeIndex"
+repo = "https://github.com/GTNewHorizons/AspectRecipeIndex"
+tag = "1.1.8"
+commit = "a1a8699ae962e9b22931fe5c4bb7f6dce0f62562"
+evidence = "GTNewHorizons/AspectRecipeIndex release 1.1.8 ships aspectrecipeindex-1.1.8.jar (same SHA-256)."
+
+[[jars]]
+jar = "Automagy-0.29.8-GTNH.jar"
+sha256 = "867e3282b0e3ebc0307ebbf3db72f19f7438648026233d8b1afdb8120d0ed6f1"
+version = "0.29.8-GTNH"
+modids = ["Automagy"]
+kind = "unpublished"
+
+[[jars]]
+jar = "Avaritia-1.102.jar"
+sha256 = "ba7ba33a71c4d9de6a7fee1320a8fa9ba9aded9484954f7b7082687ae339948c"
+version = "1.102"
+modids = ["Avaritia"]
+kind = "git"
+folder = "Avaritia"
+repo = "https://github.com/GTNewHorizons/Avaritia"
+tag = "1.102"
+commit = "ab29ef12ace891a99c242966617f12de3181bd76"
+evidence = "GTNewHorizons/Avaritia release 1.102 ships Avaritia-1.102.jar (same SHA-256)."
+
+[[jars]]
+jar = "Avaritiaddons-1.9.7-GTNH.jar"
+sha256 = "b6e8bd9cab970f30110b243763994a1c2e97672c995a68a7edce8c543d5a68bc"
+version = "1.9.7-GTNH"
+modids = ["avaritiaddons"]
+kind = "git"
+folder = "Avaritiaddons"
+repo = "https://github.com/GTNewHorizons/Avaritiaddons"
+tag = "1.9.7-GTNH"
+commit = "e6ed4153688f42bf962087334a41e0640559a020"
+evidence = "GTNewHorizons/Avaritiaddons release 1.9.7-GTNH ships Avaritiaddons-1.9.7-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "backhand-1.8.18.jar"
+sha256 = "da773e8ffcafadc14e69c4019e6be5260d3c99ff74758028207f354846742ac0"
+version = "1.8.18"
+modids = ["backhand"]
+kind = "git"
+folder = "Backhand"
+repo = "https://github.com/GTNewHorizons/Backhand"
+tag = "1.8.18"
+commit = "a18c3ab5dc15009beeb45716c0493912be55dbca"
+evidence = "GTNewHorizons/Backhand release 1.8.18 ships backhand-1.8.18.jar (exact size match)."
+
+[[jars]]
+jar = "backpack-2.6.18-GTNH.jar"
+sha256 = "dd1a3da151f3f74bd802da3e84d65cc82adbd6f096cdbcc866c9e3e51d5c72b3"
+version = "2.6.18-GTNH"
+modids = ["Backpack"]
+kind = "git"
+folder = "Minecraft-Backpack-Mod"
+repo = "https://github.com/GTNewHorizons/Minecraft-Backpack-Mod"
+tag = "2.6.18-GTNH"
+commit = "e604578eb5f153b85b4ad3fbcb76fced669f5c70"
+evidence = "GTNewHorizons/Minecraft-Backpack-Mod release 2.6.18-GTNH ships backpack-2.6.18-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "battlegear2-1.6.9-backhand.jar"
+sha256 = "d4ede14ca416c431d5382d3c05af62e9db8cb4c0921723344a97c69cf00b3a8c"
+version = "1.6.9-backhand"
+modids = ["battlegear2"]
+kind = "git"
+folder = "Battlegear2-for-Backhand"
+repo = "https://github.com/GTNewHorizons/Battlegear2-for-Backhand"
+tag = "1.6.9-backhand"
+commit = "b5dd99f26ca8709e77e7950fba1e9534adfff018"
+evidence = "GTNewHorizons/Battlegear2-for-Backhand release 1.6.9-backhand ships battlegear2-1.6.9-backhand.jar (same SHA-256)."
+
+[[jars]]
+jar = "BaublesExpanded-2.2.30-GTNH.jar"
+sha256 = "78708c2967bd89edc4135b424dd1212d2efea88c7142aad7fb9b627499b387d3"
+version = "2.2.30-GTNH"
+modids = ["Baubles","Baubles|Expanded"]
+kind = "git"
+folder = "Baubles-Expanded"
+repo = "https://github.com/GTNewHorizons/Baubles-Expanded"
+tag = "2.2.30-GTNH"
+commit = "116136a609a741606a49c762857d75ac96cb2248"
+evidence = "GTNewHorizons/Baubles-Expanded release 2.2.30-GTNH ships BaublesExpanded-2.2.30-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "bdlib-1.11.1-GTNH.jar"
+sha256 = "67d5a01ad7595b4e8ccff7d264f0ae1b53a0902181f097af022e5c7d0e609c8c"
+version = "1.11.1-GTNH"
+modids = ["bdlib"]
+kind = "git"
+folder = "bdlib"
+repo = "https://github.com/GTNewHorizons/bdlib"
+tag = "1.11.1-GTNH"
+commit = "eb0b7ab7c3d2a43fd3850acd6ceb8103dae7fd5c"
+evidence = "GTNewHorizons/bdlib release 1.11.1-GTNH ships bdlib-1.11.1-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "beebetteratbees-0.4.8-GTNH.jar"
+sha256 = "af210d51cf0c6e57e57775b3f993047b1e9416d2176149b8d1bd90a7825d9e62"
+version = "0.4.8-GTNH"
+modids = ["beebetteratbees"]
+kind = "git"
+folder = "BeeBetterAtBees-GTNH"
+repo = "https://github.com/GTNewHorizons/BeeBetterAtBees-GTNH"
+tag = "0.4.8-GTNH"
+commit = "1a6e8be76d2283906c4953bef9034b6a5ebf3806"
+evidence = "GTNewHorizons/BeeBetterAtBees-GTNH release 0.4.8-GTNH ships beebetteratbees-0.4.8-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "BetterAchievements-0.3.3.jar"
+sha256 = "15ee9eb87fe5f2ba8a2dd7ff246ed8de6bd25bd098278e21123e63a5f67e0fdc"
+version = "0.3.3"
+modids = ["BetterAchievements"]
+kind = "git"
+folder = "BetterAchievements"
+repo = "https://github.com/GTNewHorizons/BetterAchievements"
+tag = "0.3.3"
+commit = "5efb3e9cd9cd01acbac68e299358bff8afd9ddbf"
+evidence = "GTNewHorizons/BetterAchievements release 0.3.3 ships BetterAchievements-0.3.3.jar (exact size match)."
+
+[[jars]]
+jar = "BetterBuildersWands-0.13.12-GTNH.jar"
+sha256 = "dceb7196b1e1435db92b7c6cc20338095da757f9674a35ff22e46788816f253f"
+version = "0.13.12-GTNH"
+modids = ["betterbuilderswands"]
+kind = "git"
+folder = "BetterBuildersWands"
+repo = "https://github.com/GTNewHorizons/BetterBuildersWands"
+tag = "0.13.12-GTNH"
+commit = "a39985b489b9fb910151d15c7aa4ed01ad13955b"
+evidence = "GTNewHorizons/BetterBuildersWands release 0.13.12-GTNH ships BetterBuildersWands-0.13.12-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "bettercrashes-1.4.7-GTNH.jar"
+sha256 = "491db116bcf581f381cc544deb77aeb9d1fccafe29cd4397eaff139440c5b354"
+version = "1.4.7-GTNH"
+modids = ["bettercrashes"]
+kind = "git"
+folder = "BetterCrashes"
+repo = "https://github.com/GTNewHorizons/BetterCrashes"
+tag = "1.4.7-GTNH"
+commit = "811ba4c79ddd39341c0b0fac311e57963685b043"
+evidence = "GTNewHorizons/BetterCrashes release 1.4.7-GTNH ships bettercrashes-1.4.7-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "betterloadingscreen-1.7.19-GTNH.jar"
+sha256 = "9b780d3072f75846a9cfbf92c8ec1e83e3046414287321f59bf40d2953070218"
+version = "1.7.19-GTNH"
+modids = ["betterloadingscreen"]
+kind = "git"
+folder = "BetterLoadingScreen"
+repo = "https://github.com/GTNewHorizons/BetterLoadingScreen"
+tag = "1.7.19-GTNH"
+commit = "8326ec9b299cac687bbb3ba41655c0a1e4f311e5"
+evidence = "GTNewHorizons/BetterLoadingScreen release 1.7.19-GTNH ships betterloadingscreen-1.7.19-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "betterp2p-1.5.0.jar"
+sha256 = "cb72d6751bb92911c7cc403db152c21c04f6ec0823c26000477a73fd861b0101"
+version = "1.5.0"
+modids = ["betterp2p"]
+kind = "git"
+folder = "BetterP2P"
+repo = "https://github.com/GTNewHorizons/BetterP2P"
+tag = "1.5.0"
+commit = "0d2e6a42918987f7c8f79ac1dc77a2c57e8e74e3"
+evidence = "GTNewHorizons/BetterP2P release 1.5.0 ships betterp2p-1.5.0.jar (exact size match)."
+
+[[jars]]
+jar = "BetterQuesting-3.8.96-GTNH.jar"
+sha256 = "6a82e56ae46ff961005fd53c0741f265a95365e88afddc2f49d4c72fde49a38e"
+version = "3.8.96-GTNH"
+modids = ["betterquesting","bq_standard","cb4bq","questbook"]
+kind = "git"
+folder = "BetterQuesting"
+repo = "https://github.com/GTNewHorizons/BetterQuesting"
+tag = "3.8.96-GTNH"
+commit = "97d9d3ac9dbb44e4e16c79c0b52edb8302566ef2"
+evidence = "GTNewHorizons/BetterQuesting release 3.8.96-GTNH ships BetterQuesting-3.8.96-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "BiblioCraft[v1.11.7][MC1.7.10].jar"
+sha256 = "6c6cdba3b5fc7ceedb4441063d41482b0ee0736dd7354931dc599ec1de1f33ef"
+version = "1.11.7"
+modids = ["BiblioCraft"]
+kind = "unpublished"
+
+[[jars]]
+jar = "BiblioWoods[BiomesOPlenty][v1.9].jar"
+sha256 = "a354e4f6d8864347901fde09880a2b8ec6d914225955f025ad08560275a74f18"
+version = "1.9"
+modids = ["BiblioWoodsBoP"]
+kind = "unpublished"
+
+[[jars]]
+jar = "BiblioWoods[Forestry][v1.7].jar"
+sha256 = "5d2fc7dfe753698fcc0cf2e093c24c5ad08cfdd736ce06d69570eefc267e3ad1"
+version = "1.7"
+modids = ["BiblioWoodsForestry"]
+kind = "unpublished"
+
+[[jars]]
+jar = "BiblioWoods[Natura][v1.5].jar"
+sha256 = "81a825867251574690780b6d50807dbfe701c58f06bed67f05d2cdeb85cc99c9"
+version = "1.5"
+modids = ["BiblioWoodsNatura"]
+kind = "unpublished"
+
+[[jars]]
+jar = "binnie-mods-2.6.54.jar"
+sha256 = "c635e0ccb8ad4595d3e9d290bf729ada554c4b38f19556b1b5f469ac9807f003"
+version = "2.6.54"
+modids = ["BinnieCore","Botany","ExtraBees","ExtraTrees","Genetics"]
+kind = "git"
+folder = "Binnie"
+repo = "https://github.com/GTNewHorizons/Binnie"
+tag = "2.6.54"
+commit = "82f95f1a57ec2733a06ec092ae370616aaa9ef65"
+evidence = "GTNewHorizons/Binnie release 2.6.54 ships binnie-mods-2.6.54.jar (same SHA-256)."
+
+[[jars]]
+jar = "BiomesOPlenty-1.7.10-2.1.0.2308-universal.jar"
+sha256 = "5382d1c156c871c896b6cebd036b80f58ceaff36b09d416b113f32884b7b4a2a"
+version = "2.1.0"
+modids = ["BiomesOPlenty"]
+kind = "git"
+folder = "BiomesOPlenty"
+repo = "https://github.com/Glitchfiend/BiomesOPlenty"
+commit = "fc7f1f6392a16224d19538900acedd152ff4f350"
+evidence = "Glitchfiend/BiomesOPlenty branch BOP-1.7.10-2.1.x final commit (PR #1139 mangrove-fix); javap confirms BlockBOPColorizedSapling.isValidPosition uses metadata & 7."
+
+[[jars]]
+jar = "BlockLimiter-0.7.1.jar"
+sha256 = "94d62de1698ca4b2831f06a78d56be9f3ca5eff33a71d3f94810f89df57c4304"
+version = "0.7.1"
+modids = ["blocklimiter"]
+kind = "git"
+folder = "BlockLimiter"
+repo = "https://github.com/GTNewHorizons/BlockLimiter"
+tag = "0.7.1"
+commit = "5a8b94c99c9d1e31f782e1817950cad8052d5926"
+evidence = "GTNewHorizons/BlockLimiter release 0.7.1 ships BlockLimiter-0.7.1.jar (exact size match)."
+
+[[jars]]
+jar = "blockrenderer6343-1.4.26.jar"
+sha256 = "19b15fb162d80a78362504a731f3fb88eb666cb64a2cb5db5b10c3376709d0ca"
+version = "1.4.26"
+modids = ["blockrenderer6343"]
+kind = "git"
+folder = "BlockRenderer6343"
+repo = "https://github.com/GTNewHorizons/BlockRenderer6343"
+tag = "1.4.26"
+commit = "b2fcf902a610834114071cb8d77387282a0444b1"
+evidence = "GTNewHorizons/BlockRenderer6343 release 1.4.26 ships blockrenderer6343-1.4.26.jar (same SHA-256)."
+
+[[jars]]
+jar = "BloodArsenal-1.5.12.jar"
+sha256 = "39ada5128e5597d58af55ef9d03b1852de203058e22b6d649c9a4d133881157c"
+version = "1.5.12"
+modids = ["BloodArsenal"]
+kind = "git"
+folder = "BloodArsenal"
+repo = "https://github.com/GTNewHorizons/BloodArsenal"
+tag = "1.5.12"
+commit = "890824be106a655972820f48f852edfbbb8ec23b"
+evidence = "GTNewHorizons/BloodArsenal release 1.5.12 ships BloodArsenal-1.5.12.jar (exact size match)."
+
+[[jars]]
+jar = "BloodMagic-1.9.21.jar"
+sha256 = "4f0020b3787501fdd28142582f52303aea054fc3241b8c5db62f110f29bf62be"
+version = "1.9.21"
+modids = ["AWWayofTime"]
+kind = "git"
+folder = "BloodMagic"
+repo = "https://github.com/GTNewHorizons/BloodMagic"
+tag = "1.9.21"
+commit = "85e59ee901b90378c7487ef7ed22970736912936"
+evidence = "GTNewHorizons/BloodMagic release 1.9.21 ships BloodMagic-1.9.21.jar (same SHA-256)."
+
+[[jars]]
+jar = "bogosorter-1.3.57-GTNH.jar"
+sha256 = "37a8d4d6e37be37ecea6f6c0596660153469bb2e5e94228a4625f4c99779c690"
+version = "1.3.57-GTNH"
+modids = ["bogosorter"]
+kind = "git"
+folder = "InventoryBogoSorter"
+repo = "https://github.com/GTNewHorizons/InventoryBogoSorter"
+tag = "1.3.57-GTNH"
+commit = "5c6e30f95926229bc0841b3abd254a585b6620f6"
+evidence = "GTNewHorizons/InventoryBogoSorter release 1.3.57-GTNH ships bogosorter-1.3.57-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "Botania-1.13.46-GTNH.jar"
+sha256 = "465c0e615385840485607e3ea57ab3562ea40a7d7cf8ab526f25130fb6080f22"
+version = "1.13.46-GTNH"
+modids = ["Botania"]
+kind = "git"
+folder = "Botania"
+repo = "https://github.com/GTNewHorizons/Botania"
+tag = "1.13.46-GTNH"
+commit = "533d4ff9fec7029f2da27374b7cfb15f35a1f72a"
+evidence = "GTNewHorizons/Botania release 1.13.46-GTNH ships Botania-1.13.46-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "BotanicHorizons-1.12.10-GTNH.jar"
+sha256 = "784fea677fd0fc265a0e7f164f18e92f0ad2b097e4f2bb54b1f10facda2edf34"
+version = "1.12.10-GTNH"
+modids = ["botanichorizons"]
+kind = "git"
+folder = "Botanic-horizons"
+repo = "https://github.com/GTNewHorizons/Botanic-horizons"
+tag = "1.12.10-GTNH"
+commit = "45f458e0c27b15622685e06aa4503d1c4d9f82bd"
+evidence = "GTNewHorizons/Botanic-horizons release 1.12.10-GTNH ships BotanicHorizons-1.12.10-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "bugtorch-1.3.1.jar"
+sha256 = "90f0f47b165ef8966338fd3699bfb310d307534d0662d15f5f315f59e73b8d47"
+version = "1.3.1"
+modids = ["bugtorch"]
+kind = "git"
+folder = "BugTorch"
+repo = "https://github.com/jss2a98aj/BugTorch"
+tag = "1.3.1"
+commit = "0b1a229ff5e1c5d17be63a0b7cdf2e3d61ee7438"
+evidence = "jss2a98aj/BugTorch release 1.3.1 ships bugtorch-1.3.1.jar (exact size match)."
+
+[[jars]]
+jar = "buildcraft-7.1.66.jar"
+sha256 = "1df922c644a88c50109e27184280aae1ca2e3c9f7c072fd24007304cf6f44cf0"
+version = "7.1.66"
+modids = ["BuildCraft|Builders","BuildCraft|Core","BuildCraft|Energy","BuildCraft|Factory","BuildCraft|Robotics","BuildCraft|Silicon","BuildCraft|Transport"]
+kind = "git"
+folder = "BuildCraft"
+repo = "https://github.com/GTNewHorizons/BuildCraft"
+tag = "7.1.66"
+commit = "bfd82c2cd2248d12aa423f2037873f9264d6a3c2"
+evidence = "GTNewHorizons/BuildCraft release 7.1.66 ships buildcraft-7.1.66.jar (exact size match)."
+
+[[jars]]
+jar = "buildcraft-compat-7.1.22.jar"
+sha256 = "ef04aec3e13dc5f6b661595e72cb0219cec83951fb949a584fd751ac57c7639b"
+version = "7.1.22"
+modids = ["BuildCraft|Compat"]
+kind = "git"
+folder = "BuildCraftCompat"
+repo = "https://github.com/GTNewHorizons/BuildCraftCompat"
+tag = "7.1.22"
+commit = "79e02803be32df9cbd8599034b0b79a382632965"
+evidence = "GTNewHorizons/BuildCraftCompat release 7.1.22 ships buildcraft-compat-7.1.22.jar (exact size match)."
+
+[[jars]]
+jar = "BuildCraftOilTweak-1.1.3.jar"
+sha256 = "a30f4bd56a4bb7c6cafc8772401e0431cc6044ee27cb7d965112c46eb7f7ba41"
+version = "1.1.3"
+modids = ["OilTweak"]
+kind = "git"
+folder = "BuildCraftOilTweak"
+repo = "https://github.com/GTNewHorizons/BuildCraftOilTweak"
+tag = "1.1.3"
+commit = "6cd50eff866b37423ca9584e05ef3527c9bf1b7c"
+evidence = "GTNewHorizons/BuildCraftOilTweak release 1.1.3 ships BuildCraftOilTweak-1.1.3.jar (exact size match)."
+
+[[jars]]
+jar = "CarpentersBlocks-3.7.3-GTNH.jar"
+sha256 = "39bbeb0938a2531cf63a423067a0707578bd6dcf9da99a27ab648a81f887c957"
+version = "3.7.3-GTNH"
+modids = ["CarpentersBlocks"]
+kind = "git"
+folder = "CarpentersBlocks"
+repo = "https://github.com/GTNewHorizons/CarpentersBlocks"
+tag = "3.7.3-GTNH"
+commit = "0ef22db308928e53fb67bccb5647af7d5e744556"
+evidence = "GTNewHorizons/CarpentersBlocks release 3.7.3-GTNH ships CarpentersBlocks-3.7.3-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "catwalks-2.4.2-GTNH.jar"
+sha256 = "262014f90794de4971a988ce436feb2e9559145e937d273f71554da657d3f079"
+version = "2.0.4"
+modids = ["catwalks"]
+kind = "unpublished"
+
+[[jars]]
+jar = "chisel-2.17.39-GTNH.jar"
+sha256 = "8dee9b2975dda2e777d754a122efe9adda3ef822b7260af3c62b8fb5ce7a1559"
+version = "2.17.39-GTNH"
+modids = ["chisel"]
+kind = "git"
+folder = "Chisel"
+repo = "https://github.com/GTNewHorizons/Chisel"
+tag = "2.17.39-GTNH"
+commit = "3a12e11debd27093c5ef69755a72851d0904078b"
+evidence = "GTNewHorizons/Chisel release 2.17.39-GTNH ships chisel-2.17.39-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "chiseltones-1.2.1-GTNH.jar"
+sha256 = "4a237bcea1d5dc057368e423d84327c7509dd8b60f3c88ff8a5b552eeed75de6"
+version = "1.2.1-GTNH"
+modids = ["chiseltones"]
+kind = "git"
+folder = "ChiselTones"
+repo = "https://github.com/GTNewHorizons/ChiselTones"
+tag = "1.2.1-GTNH"
+commit = "aa308a48eee71a3628cdd21cd3c82c0da77e6d9e"
+evidence = "GTNewHorizons/ChiselTones release 1.2.1-GTNH ships chiseltones-1.2.1-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "chromatictooltips-1.0.39-GTNH.jar"
+sha256 = "0a1dbb07aa7aa8fe3d7f2b357d76b901e9e5f272a3812c60042c35395453f07e"
+version = "1.0.39-GTNH"
+modids = ["chromatictooltips"]
+kind = "git"
+folder = "ChromaticTooltips"
+repo = "https://github.com/GTNewHorizons/ChromaticTooltips"
+tag = "1.0.39-GTNH"
+commit = "5e3799f9b3ba3fdbc24a54dc04bbc724607961ab"
+evidence = "GTNewHorizons/ChromaticTooltips release 1.0.39-GTNH ships chromatictooltips-1.0.39-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "chromatictooltipscompat-1.0.46-GTNH.jar"
+sha256 = "2e468018536a4e699e73d4cc9c067a56bf326e017da47911608ff8d0fd40b780"
+version = "1.0.46-GTNH"
+modids = ["chromatictooltipscompat"]
+kind = "git"
+folder = "ChromaticTooltipsCompat"
+repo = "https://github.com/GTNewHorizons/ChromaticTooltipsCompat"
+tag = "1.0.46-GTNH"
+commit = "a8b72784a4e80ccddbdec3b2029035a1ab7e0bf4"
+evidence = "GTNewHorizons/ChromaticTooltipsCompat release 1.0.46-GTNH ships chromatictooltipscompat-1.0.46-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "chunkapi-mc1.7.10-0.8.4.jar"
+sha256 = "054e695ca938f20930fa59a97441df4a192ee10cd2cda77487c51a98ce06f00e"
+version = "0.8.4"
+modids = ["chunkapi"]
+kind = "git"
+folder = "ChunkAPI"
+repo = "https://github.com/LegacyModdingMC/ChunkAPI"
+tag = "0.8.4"
+commit = "a05638f671b386d7464fd9f922745e7985cb109b"
+evidence = "LegacyModdingMC/ChunkAPI release 0.8.4 ships chunkapi-mc1.7.10-0.8.4.jar (exact size match)."
+
+[[jars]]
+jar = "ClimateControl-0.10.0-GTNH.jar"
+sha256 = "91a70c9fd67b89b006e7dfd38990c12b21dba460207d11a61edb2813f43ca1aa"
+version = "0.10.0-GTNH"
+kind = "git"
+folder = "Climate-Control"
+repo = "https://github.com/GTNewHorizons/Climate-Control"
+tag = "0.10.0-GTNH"
+commit = "aa1bda3d00e52662a5018eed8fdece2dc99798ff"
+evidence = "GTNewHorizons/Climate-Control release 0.10.0-GTNH ships ClimateControl-0.10.0-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "CodeChickenCore-1.4.24.jar"
+sha256 = "5064be7071cb761dc677e5139bd0034a9c01dd2361aa3ecd6d65ebbb61a9771a"
+version = "1.4.24"
+modids = ["CodeChickenCore"]
+kind = "git"
+folder = "CodeChickenCore"
+repo = "https://github.com/GTNewHorizons/CodeChickenCore"
+tag = "1.4.24"
+commit = "15d6c8b16fc383e20dd8bf211eb6874dd157e3f2"
+evidence = "GTNewHorizons/CodeChickenCore release 1.4.24 ships CodeChickenCore-1.4.24.jar (exact size match)."
+
+[[jars]]
+jar = "CoFHCore-[1.7.10]3.1.4-329.jar"
+sha256 = "acefa71392eff745dcfd6d6d5e49b6586e2e4e103d1260f4674f622152ef6f60"
+version = "1.7.10R3.1.4"
+modids = ["CoFHCore"]
+kind = "git"
+folder = "CoFHCore"
+repo = "https://github.com/CoFH/CoFHCore-1.12-Legacy"
+commit = "4be193afe63bcf108c5ad5abd34da34028434c65"
+evidence = "CoFH/CoFHCore-1.12-Legacy branch 1.7.10 final commit ('Update to final 1.7.10 release.', 2017-03-04 18:32Z); CoFHCore.version is 1.7.10R3.1.4 and JAR class timestamps are 2017-03-04 18:42."
+
+[[jars]]
+jar = "CompactKineticGenerators-1.7.10-1.0.jar"
+sha256 = "9c308c827e0920b89cb3f17965df2cf70cc7c2dc4d99995ffde55ad77f2c0739"
+version = "1.7.10-1.0"
+modids = ["compactkineticgenerators"]
+kind = "git"
+folder = "CompactKineticGenerators"
+repo = "https://github.com/PinkaLulan/CompactKineticGenerators"
+commit = "ac039b4189a65bad781643c166d23470d2737553"
+evidence = "PinkaLulan/CompactKineticGenerators commit ac039b41 ('v1.0 release', 2016-05-10); only subsequent commit adds LICENSE."
+
+[[jars]]
+jar = "Computronics-1.9.13-GTNH.jar"
+sha256 = "736dd1bbead48fa0c4467098a49fe263b4b63eda698a38698516fc0bbce2fa6f"
+version = "1.9.13-GTNH"
+modids = ["computronics"]
+kind = "git"
+folder = "Computronics"
+repo = "https://github.com/GTNewHorizons/Computronics"
+tag = "1.9.13-GTNH"
+commit = "b3180e6331b21dfc9c672703b2be57c27eb8454a"
+evidence = "GTNewHorizons/Computronics release 1.9.13-GTNH ships Computronics-1.9.13-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "controlling-2.1.11.jar"
+sha256 = "f4b66c94196b0598e144d9766bd1547ccd7682a0e9fde56ebd8bd496212e08b2"
+version = "2.1.11"
+modids = ["controlling"]
+kind = "git"
+folder = "Controlling"
+repo = "https://github.com/GTNewHorizons/Controlling"
+tag = "2.1.11"
+commit = "bb64cb6776c247b0a488ea6468574a648b4556bd"
+evidence = "GTNewHorizons/Controlling release 2.1.11 ships controlling-2.1.11.jar (same SHA-256)."
+
+[[jars]]
+jar = "CookingForBlockheads-1.4.14-GTNH.jar"
+sha256 = "4985b7adfd9cbfb676d3fdd1ebbde9dac39142cd1b0763423a78703921f84191"
+version = "1.4.14-GTNH"
+modids = ["cookingforblockheads"]
+kind = "git"
+folder = "CookingForBlockheads"
+repo = "https://github.com/GTNewHorizons/CookingForBlockheads"
+tag = "1.4.14-GTNH"
+commit = "720e45c368dccbb32599fe3fe4f803c69ed46cd4"
+evidence = "GTNewHorizons/CookingForBlockheads release 1.4.14-GTNH ships CookingForBlockheads-1.4.14-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "coretweaks-0.3.4.8-GTNH.jar"
+sha256 = "f3b9a28360407631027fdfd2ebc8cd74c6d658246acfd397d01baed0d1fb6f1f"
+version = "0.3.4.8-GTNH"
+modids = ["coretweaks"]
+kind = "git"
+folder = "CoreTweaks"
+repo = "https://github.com/GTNewHorizons/CoreTweaks"
+tag = "0.3.4.8-GTNH"
+commit = "82dd1e78824d4eb7a28b3c67201a9d301c666802"
+evidence = "GTNewHorizons/CoreTweaks release 0.3.4.8-GTNH ships coretweaks-0.3.4.8-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "cosmeticarmorreworked-1.0.7-GTNH.jar"
+sha256 = "5663ff8d10f4936b52d82a7f94b69a733ef2ec845d800727b9aaca6600a41ffe"
+version = "1.0.7-GTNH"
+modids = ["cosmeticarmorreworked"]
+kind = "git"
+folder = "CosmeticArmorReworked"
+repo = "https://github.com/GTNewHorizons/CosmeticArmorReworked"
+tag = "1.0.7-GTNH"
+commit = "6063fde155ecff7dcf93ca9dec52047bbf0e7d51"
+evidence = "GTNewHorizons/CosmeticArmorReworked release 1.0.7-GTNH ships cosmeticarmorreworked-1.0.7-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "craftingtweaks-1.0.3.jar"
+sha256 = "36425fb80523d3f9ff61c686638476de7257e68c4cc2f3ccbec5f7a16aa4346a"
+version = "1.0.3"
+modids = ["craftingtweaks"]
+kind = "git"
+folder = "GregoryTweaksForCrafting"
+repo = "https://github.com/GTNewHorizons/GregoryTweaksForCrafting"
+tag = "1.0.3"
+commit = "8f172926f741d24327306eba09bbcfbbd8660f4a"
+evidence = "GTNewHorizons/GregoryTweaksForCrafting release 1.0.3 ships craftingtweaks-1.0.3.jar (exact size match)."
+
+[[jars]]
+jar = "CraftPresence-2.7.1+1.7.10-forge.jar"
+sha256 = "d3034a7e7a242346c8ee59eb98ffdf2da409639c6468df01a63282d64b555511"
+version = "2.7.1"
+modids = ["craftpresence"]
+kind = "git"
+folder = "CraftPresence"
+repo = "https://gitlab.com/CDAGaming/CraftPresence"
+tag = "release/v2.7.1"
+commit = "f8950b33eb96d95386eeb51420f5b21c286a9bc4"
+evidence = "GitLab CDAGaming/CraftPresence tag release/v2.7.1."
+
+[[jars]]
+jar = "CraftTweaker-3.4.8.jar"
+sha256 = "9895f0253e02f49d3870f5d2375227f7d1b782b895d595f74e7dfc7031435cd2"
+version = "3.4.8"
+modids = ["MineTweaker3"]
+kind = "git"
+folder = "CraftTweaker"
+repo = "https://github.com/GTNewHorizons/CraftTweaker"
+tag = "3.4.8"
+commit = "864704832f7b51a4e993ce85f05b980cbc39abf1"
+evidence = "GTNewHorizons/CraftTweaker release 3.4.8 ships CraftTweaker-3.4.8.jar (exact size match)."
+
+[[jars]]
+jar = "cropsnh-2.0.143.jar"
+sha256 = "e5d172483f12f002031e565912dd66949cb837763ae87b06373fdeab79af70b0"
+version = "2.0.143"
+modids = ["cropsnh"]
+kind = "git"
+folder = "CropsNH"
+repo = "https://github.com/GTNewHorizons/CropsNH"
+tag = "2.0.143"
+commit = "e8c1c0be42c6143fc02987305e80dcd6e79a24b8"
+evidence = "GTNewHorizons/CropsNH release 2.0.143 ships cropsnh-2.0.143.jar (same SHA-256)."
+
+[[jars]]
+jar = "custommainmenu-1.14.1.jar"
+sha256 = "a278b87bfa482f6e9dadfe879ae8b6fc18752fe288d786057ea72dbaab124fff"
+version = "1.14.1"
+modids = ["custommainmenu"]
+kind = "git"
+folder = "Custom-Main-Menu"
+repo = "https://github.com/GTNewHorizons/Custom-Main-Menu"
+tag = "1.14.1"
+commit = "fed2e4bd63ec81501f387fdde3030f462654217b"
+evidence = "GTNewHorizons/Custom-Main-Menu release 1.14.1 ships custommainmenu-1.14.1.jar (exact size match)."
+
+[[jars]]
+jar = "defaultkeys-1.3.4.jar"
+sha256 = "16e29b33b9fdeebb63b3d2e09a2d4a3f2f7322f93475a7979b50cb5ddc4eddfe"
+version = "1.3.4"
+modids = ["defaultkeys"]
+kind = "git"
+folder = "Default-Configs"
+repo = "https://github.com/GTNewHorizons/Default-Configs"
+tag = "1.3.4"
+commit = "9813dc797315fdee36c797c9f43bd1eecbc3e195"
+evidence = "GTNewHorizons/Default-Configs release 1.3.4 ships defaultkeys-1.3.4.jar (exact size match)."
+
+[[jars]]
+jar = "defaultserverlist-1.7.4.jar"
+sha256 = "e5006d437b784b4c8308f82a88601bddae44ddf29db23988f31cdc327a72c4f9"
+version = "1.7.4"
+modids = ["defaultserverlist"]
+kind = "git"
+folder = "DefaultServerList"
+repo = "https://github.com/GTNewHorizons/DefaultServerList"
+tag = "1.7.4"
+commit = "a2a6c673cfde0577ba80e4330cc72b9dfe40fe5c"
+evidence = "GTNewHorizons/DefaultServerList release 1.7.4 ships defaultserverlist-1.7.4.jar (exact size match)."
+
+[[jars]]
+jar = "defaultworldgenerator-0.5.0.jar"
+sha256 = "be52b3d3d6aaee84685ac01e650a7b7a7ba7caa45a9a03c314dd056198c4b8c0"
+version = "0.5.0"
+modids = ["defaultworldgenerator"]
+kind = "git"
+folder = "DefaultWorldGenerator"
+repo = "https://github.com/GTNewHorizons/DefaultWorldGenerator"
+tag = "0.5.0"
+commit = "d6878ba2da484b293c3b91c5c24d69d535c99cee"
+evidence = "GTNewHorizons/DefaultWorldGenerator release 0.5.0 ships defaultworldgenerator-0.5.0.jar (exact size match)."
+
+[[jars]]
+jar = "Draconic-Evolution-1.5.38-GTNH.jar"
+sha256 = "1382b4d744285adfa5a01f04450adccc5a15787970455cfd764ae359e0731939"
+version = "1.5.38-GTNH"
+modids = ["DraconicEvolution"]
+kind = "git"
+folder = "Draconic-Evolution"
+repo = "https://github.com/GTNewHorizons/Draconic-Evolution"
+tag = "1.5.38-GTNH"
+commit = "a7da2ab699a7efaed92aea8c62902bc85d327971"
+evidence = "GTNewHorizons/Draconic-Evolution release 1.5.38-GTNH ships Draconic-Evolution-1.5.38-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "DummyCore-1.21.0.jar"
+sha256 = "8221d142dc547d1cda13b2ddb73ff5ad9abdff8a6f3f1997d82532b4099a8bda"
+version = "1.21.0"
+modids = ["DummyCore"]
+kind = "git"
+folder = "DummyCore"
+repo = "https://github.com/GTNewHorizons/DummyCore"
+tag = "1.21.0"
+commit = "932ebbf16c1eec19608cb032a0a6583fddff9389"
+evidence = "GTNewHorizons/DummyCore release 1.21.0 ships DummyCore-1.21.0.jar (exact size match)."
+
+[[jars]]
+jar = "duradisplay-1.4.7.jar"
+sha256 = "d9b9bdc02b932a107ad68dfb8eaa96abecd3e8e90302050a75a8567a71974781"
+version = "1.4.7"
+modids = ["duradisplay"]
+kind = "git"
+folder = "DuraDisplay"
+repo = "https://github.com/GTNewHorizons/DuraDisplay"
+tag = "1.4.7"
+commit = "bde1aca1481262cdffbb39a517c6fc67285cdc73"
+evidence = "GTNewHorizons/DuraDisplay release 1.4.7 ships duradisplay-1.4.7.jar (exact size match)."
+
+[[jars]]
+jar = "EJML-core-0.26.jar"
+sha256 = "ee7840eb553b850bdb32ed5be6194936f02f2cb2c9b915e4996312ec4a812588"
+kind = "unpublished"
+evidence = "Not in the earlier list."
+
+[[jars]]
+jar = "EMT-1.7.27.jar"
+sha256 = "94f320e8b75e59c7d75e70807783dc3f7ec443865cd50e52b2a3b96aa720d39c"
+version = "1.7.27"
+modids = ["EMT"]
+kind = "git"
+folder = "Electro-Magic-Tools"
+repo = "https://github.com/GTNewHorizons/Electro-Magic-Tools"
+tag = "1.7.27"
+commit = "9b7f1ea3aa2aced3548fa453383f25ccbccd6241"
+evidence = "GTNewHorizons/Electro-Magic-Tools release 1.7.27 ships EMT-1.7.27.jar (same SHA-256)."
+
+[[jars]]
+jar = "endercore-0.5.16.jar"
+sha256 = "274e1f04cee172d4d9ffebf134c80fbd73137b1fecb2a3997e030e41f8050762"
+version = "0.5.16"
+modids = ["endercore"]
+kind = "git"
+folder = "EnderCore"
+repo = "https://github.com/GTNewHorizons/EnderCore"
+tag = "0.5.16"
+commit = "dea81d0e71b8c15568625789f1cfe91c025b89a4"
+evidence = "GTNewHorizons/EnderCore release 0.5.16 ships endercore-0.5.16.jar (same SHA-256)."
+
+[[jars]]
+jar = "EnderIO-2.10.56.jar"
+sha256 = "0e19e2466632f3a3253da5c4e75394beb72c277d1f878cd157f5342ffd59190e"
+version = "2.10.56"
+modids = ["EnderIO"]
+kind = "git"
+folder = "EnderIO"
+repo = "https://github.com/GTNewHorizons/EnderIO"
+tag = "2.10.56"
+commit = "b3a9ea16fc91052a2722844a4d2ce2d7e67fe815"
+evidence = "GTNewHorizons/EnderIO release 2.10.56 ships EnderIO-2.10.56.jar (same SHA-256)."
+
+[[jars]]
+jar = "EnderStorage-1.8.9.jar"
+sha256 = "723343fb0893c940c5962212faf03d876667a98848898d275c578d15ff73508c"
+version = "1.8.9"
+modids = ["EnderStorage"]
+kind = "git"
+folder = "EnderStorage"
+repo = "https://github.com/GTNewHorizons/EnderStorage"
+tag = "1.8.9"
+commit = "17567c16f6b2251ff8286712d4d9c1736d04bd9f"
+evidence = "GTNewHorizons/EnderStorage release 1.8.9 ships EnderStorage-1.8.9.jar (exact size match)."
+
+[[jars]]
+jar = "EnderZoo-1.3.6.jar"
+sha256 = "2a88f5c0e53d4b42f35a90a648b391b938e23abfa70377aab771c6a77939136f"
+version = "1.3.6"
+modids = ["EnderZoo"]
+kind = "git"
+folder = "EnderZoo"
+repo = "https://github.com/GTNewHorizons/EnderZoo"
+tag = "1.3.6"
+commit = "9c10c06bbd30766415a7396346b1f691c4ce802c"
+evidence = "GTNewHorizons/EnderZoo release 1.3.6 ships EnderZoo-1.3.6.jar (exact size match)."
+
+[[jars]]
+jar = "endlessids-mc1.7.10-1.7.4.jar"
+sha256 = "9be2b3ae458a72f2cdeb3fb30b77d8528a1dcd64ef08fc69720b79335e5ce0d7"
+version = "1.7.4"
+modids = ["endlessids"]
+kind = "git"
+folder = "EndlessIDs"
+repo = "https://github.com/GTMEGA/EndlessIDs"
+tag = "1.7.4"
+commit = "a780cde306e2d049d52eca07c444d95ce87f8399"
+evidence = "GTMEGA/EndlessIDs release 1.7.4 ships endlessids-mc1.7.10-1.7.4.jar (exact size match)."
+
+[[jars]]
+jar = "EnhancedLootBags-1.3.5.jar"
+sha256 = "60593464d24e8bd947a2d243d137c9fc950f801d634f3e619246ad1560297dd2"
+version = "1.3.5"
+modids = ["enhancedlootbags"]
+kind = "git"
+folder = "EnhancedLootBags"
+repo = "https://github.com/GTNewHorizons/EnhancedLootBags"
+tag = "1.3.5"
+commit = "b48f13c2bee349623133d8bf942536c28086068c"
+evidence = "GTNewHorizons/EnhancedLootBags release 1.3.5 ships EnhancedLootBags-1.3.5.jar (exact size match)."
+
+[[jars]]
+jar = "esm-legacy-1.7.10-1.1.1.jar"
+sha256 = "065f21b2b70cc705c49beb4bc45a9ba2230481906e12a37f93727a351495a2b5"
+version = "1.1.1"
+modids = ["extremesoundmuffler"]
+kind = "git"
+folder = "ExtremeSoundMuffler-Legacy"
+repo = "https://github.com/Lyfts/ExtremeSoundMuffler-Legacy"
+tag = "1.1.1"
+commit = "7f2f17a9aeb6312eb1b565976a6031e526be8c7f"
+evidence = "Lyfts/ExtremeSoundMuffler-Legacy tag 1.1.1."
+
+[[jars]]
+jar = "eternalsingularity-1.4.3.jar"
+sha256 = "9c14074b0749ecddab62e2b16921de23360149e3bda9fb4fbf870efc3b5fd4a9"
+version = "1.4.3"
+modids = ["eternalsingularity"]
+kind = "git"
+folder = "Eternal-Singularity"
+repo = "https://github.com/GTNewHorizons/Eternal-Singularity"
+tag = "1.4.3"
+commit = "7f2cb7aa711093cc1ba7da11931b0d7e4a00ff54"
+evidence = "GTNewHorizons/Eternal-Singularity release 1.4.3 ships eternalsingularity-1.4.3.jar (exact size match)."
+
+[[jars]]
+jar = "etfuturum-2.6.68-GTNH.jar"
+sha256 = "d36097451d76729b289bb3507ea7def3d34161dfc31d0f1d4f4eef531f22b1cb"
+version = "2.6.68-GTNH"
+modids = ["etfuturum"]
+kind = "git"
+folder = "Et-Futurum-Requiem"
+repo = "https://github.com/GTNewHorizons/Et-Futurum-Requiem"
+tag = "2.6.68-GTNH"
+commit = "91db926074fe159ed80351f89fc49ff199cbf955"
+evidence = "GTNewHorizons/Et-Futurum-Requiem release 2.6.68-GTNH ships etfuturum-2.6.68-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "extrautilities-1.2.12.jar"
+sha256 = "a1941ee4d4b965c4d2ddc6ec0e0b1eb3f3ff8c8b492a18a25b5fcf27c67ba58b"
+version = "1.2.12"
+modids = ["ExtraUtilities"]
+kind = "unpublished"
+
+[[jars]]
+jar = "falsepatternlib-mc1.7.10-1.12.2.jar"
+sha256 = "bc92d152b2036324b98df0f4510b76b94826b57610f96177e74387b3f399cf39"
+version = "1.12.2"
+modids = ["falsepatternlib"]
+kind = "git"
+folder = "FalsePatternLib"
+repo = "https://github.com/FalsePattern/FalsePatternLib"
+tag = "1.12.2"
+commit = "8bb1ca76f1d33a295bcc6c91db9d56d8cff8f337"
+evidence = "FalsePattern/FalsePatternLib release 1.12.2 ships falsepatternlib-mc1.7.10-1.12.2.jar (exact size match)."
+
+[[jars]]
+jar = "fether-2.0.9.jar"
+sha256 = "554492ba0221f465f5b97411b2953ed508294b4125d6a727e5465418d89c3084"
+version = "2.0.9"
+modids = ["fether"]
+kind = "git"
+folder = "Fether"
+repo = "https://github.com/GTNewHorizons/Fether"
+tag = "2.0.9"
+commit = "d8ec4eb768173785a30e66da5c10a47d0d0f7fbb"
+evidence = "GTNewHorizons/Fether release 2.0.9 ships fether-2.0.9.jar (exact size match)."
+
+[[jars]]
+jar = "findit-1.4.9.jar"
+sha256 = "a33ae134d79f720aa325863c914979d47f9a51b6caabddec210ee0a1c173bc95"
+version = "1.4.9"
+modids = ["findit"]
+kind = "git"
+folder = "FindIt"
+repo = "https://github.com/GTNewHorizons/FindIt"
+tag = "1.4.9"
+commit = "e1fe7324f86bf115065a65f699b109986cc5f610"
+evidence = "GTNewHorizons/FindIt release 1.4.9 ships findit-1.4.9.jar (same SHA-256)."
+
+[[jars]]
+jar = "FloodLights-1.5.6.jar"
+sha256 = "e228b66c0dc90a614e8f436c686b4670243f2790e62376c5fdb757cb2b7c04d5"
+version = "1.5.6"
+modids = ["FloodLights"]
+kind = "git"
+folder = "FloodLights"
+repo = "https://github.com/GTNewHorizons/FloodLights"
+tag = "1.5.6"
+commit = "7b8a805df5b2014869a59c3fbbc90b873d7b6a15"
+evidence = "GTNewHorizons/FloodLights release 1.5.6 ships FloodLights-1.5.6.jar (exact size match)."
+
+[[jars]]
+jar = "Forbidden.Magic-0.9.21-GTNH.jar"
+sha256 = "6b6eca464f54125448bf1105907e40c646e8edede3bc19e73b059b063ded925b"
+version = "0.9.21-GTNH"
+modids = ["ForbiddenMagic"]
+kind = "git"
+folder = "ForbiddenMagic"
+repo = "https://github.com/GTNewHorizons/ForbiddenMagic"
+tag = "0.9.21-GTNH"
+commit = "ab10480d4d7dc283935c9814befb566806b9f040"
+evidence = "GTNewHorizons/ForbiddenMagic release 0.9.21-GTNH ships Forbidden.Magic-0.9.21-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "Forestry-4.11.42.jar"
+sha256 = "64b7abb02e7d53fe0f1c4a25ae9741386f28a77fd38c2c5931deadb0c77f94ac"
+version = "4.11.42"
+modids = ["Forestry"]
+kind = "git"
+folder = "ForestryMC"
+repo = "https://github.com/GTNewHorizons/ForestryMC"
+tag = "4.11.42"
+commit = "baad92797e5a442292bf1814fe9afda8d54f1f8b"
+evidence = "GTNewHorizons/ForestryMC release 4.11.42 ships Forestry-4.11.42.jar (exact size match)."
+
+[[jars]]
+jar = "forgelin-2.0.3-GTNH.jar"
+sha256 = "cba9b27b6c6277f60c44e2bf0987bbcaf43f4191fab8b346401ddcd37d6d987a"
+version = "2.0.3-GTNH"
+modids = ["forgelin"]
+kind = "git"
+folder = "Forgelin"
+repo = "https://github.com/GTNewHorizons/Forgelin"
+tag = "2.0.3-GTNH"
+commit = "f346204b8f667ccadf5a9c6f9e9cfcca6510a682"
+evidence = "GTNewHorizons/Forgelin release 2.0.3-GTNH ships forgelin-2.0.3-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "ForgeMultipart-1.7.18.jar"
+sha256 = "5e57550b5e81062fdf3100c0f404d010d06da1e603c60f159c4f4519f1b44c94"
+version = "1.7.18"
+modids = ["ForgeMicroblock","ForgeMultipart","McMultipart"]
+kind = "git"
+folder = "ForgeMultipart"
+repo = "https://github.com/GTNewHorizons/ForgeMultipart"
+tag = "1.7.18"
+commit = "b42613eca8fe16a30e4a4d27bfcf23decf40be59"
+evidence = "GTNewHorizons/ForgeMultipart release 1.7.18 ships ForgeMultipart-1.7.18.jar (exact size match)."
+
+[[jars]]
+jar = "ForgeRelocation-0.3.8.jar"
+sha256 = "a39488f54503ecfa1b3b9230f3887da2dbab8ced390e808bd68e0c4e0d3d6561"
+version = "0.3.8"
+modids = ["ForgeRelocation","MCFrames"]
+kind = "git"
+folder = "ForgeRelocation"
+repo = "https://github.com/GTNewHorizons/ForgeRelocation"
+tag = "0.3.8"
+commit = "d3deba8b4205ab1593a9d1905e08094fbad31bf6"
+evidence = "GTNewHorizons/ForgeRelocation release 0.3.8 ships ForgeRelocation-0.3.8.jar (exact size match)."
+
+[[jars]]
+jar = "ForgeRelocationFMP-0.2.1.jar"
+sha256 = "1fae46cac628785091a6a8bbb938dbfe4f6cc3b215e6ee45b6ca842588970f85"
+version = "0.2.1"
+modids = ["RelocationFMP"]
+kind = "git"
+folder = "ForgeRelocationFMP"
+repo = "https://github.com/GTNewHorizons/ForgeRelocationFMP"
+tag = "0.2.1"
+commit = "aaa040276eef5214d0e862234e387b946a6dfd2d"
+evidence = "GTNewHorizons/ForgeRelocationFMP release 0.2.1 ships ForgeRelocationFMP-0.2.1.jar (exact size match)."
+
+[[jars]]
+jar = "freecam-gtnh-1.0.14.jar"
+sha256 = "7dae573ab348c1c694c574da4dd96bee80f133be24b88260c895aef6dd11e498"
+version = "1.0.14"
+modids = ["freecam-gtnh"]
+kind = "git"
+folder = "Freecam"
+repo = "https://github.com/GTNewHorizons/Freecam"
+tag = "1.0.14"
+commit = "b28a1de7789993e68b058add0262ec47edf4a56b"
+evidence = "GTNewHorizons/Freecam release 1.0.14 ships freecam-gtnh-1.0.14.jar (same SHA-256)."
+
+[[jars]]
+jar = "gadomancy-1.5.20.jar"
+sha256 = "67bef7aacb643304b1531b530561d8089dee2fee88f97470162fb40797b6909f"
+version = "1.5.20"
+modids = ["gadomancy"]
+kind = "git"
+folder = "Gadomancy"
+repo = "https://github.com/GTNewHorizons/Gadomancy"
+tag = "1.5.20"
+commit = "a3b160bdbdf241b38b1d3e10883bd2ca90949ce4"
+evidence = "GTNewHorizons/Gadomancy release 1.5.20 ships gadomancy-1.5.20.jar (exact size match)."
+
+[[jars]]
+jar = "Galacticraft-3.4.41-GTNH.jar"
+sha256 = "32489c155276596798011f15f27b5ba52fa32272b7065d9707209a10f19a4888"
+version = "3.4.41-GTNH"
+modids = ["GalacticraftCore","GalacticraftMars"]
+kind = "git"
+folder = "Galacticraft"
+repo = "https://github.com/GTNewHorizons/Galacticraft"
+tag = "3.4.41-GTNH"
+commit = "cea0a934dbd1565946b2f171066af431a432e0ac"
+evidence = "GTNewHorizons/Galacticraft release 3.4.41-GTNH ships Galacticraft-3.4.41-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "GalaxySpace-1.1.144.4-GTNH.jar"
+sha256 = "276eb12eaddfdfe5984cf8da118e2785ddfec0714d76f94b1cde52d7d82520a5"
+version = "1.1.144.4-GTNH"
+modids = ["GalaxySpace"]
+kind = "unpublished"
+
+[[jars]]
+jar = "gendustry-1.9.14-GTNH.jar"
+sha256 = "763b1f2714cdf3da98215805d59af2daa05a6d68c9fa75e4c3420275242cb8dd"
+version = "1.9.14-GTNH"
+modids = ["gendustry"]
+kind = "git"
+folder = "gendustry"
+repo = "https://github.com/GTNewHorizons/gendustry"
+tag = "1.9.14-GTNH"
+commit = "9267e2b3b8a761b9db602bd713e68eee27a7b035"
+evidence = "GTNewHorizons/gendustry release 1.9.14-GTNH ships gendustry-1.9.14-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "GraviSuite-1.7.10-2.0.3.jar"
+sha256 = "713dc2248488934fc04d6bd62eb27be374bdc4baf428eeabcb2fd98257496a3b"
+version = "1.7.10-2.0.3"
+modids = ["GraviSuite"]
+kind = "unpublished"
+
+[[jars]]
+jar = "gravisuiteneo-1.3.17.jar"
+sha256 = "f0fefb160b866ef4527e0d441befb088c3ce2e2a43dbf90b1f63c6251e1278b7"
+version = "1.3.17"
+modids = ["gravisuiteneo"]
+kind = "git"
+folder = "Gravitation-Suite-Neo"
+repo = "https://github.com/GTNewHorizons/Gravitation-Suite-Neo"
+tag = "1.3.17"
+commit = "53d6e7956593c42a2578ec437960d09fce5cbd38"
+evidence = "GTNewHorizons/Gravitation-Suite-Neo release 1.3.17 ships gravisuiteneo-1.3.17.jar (same SHA-256)."
+
+[[jars]]
+jar = "gregtech-5.09.54.279.jar"
+sha256 = "2a41d8fb2efa751d8e00db95ad137d459526084010dac2818d8fd295c3c48071"
+version = "5.09.54.279"
+modids = ["GoodGenerator","ToxicEverglades","bartworks","bartworkscrossmod","bartworkscrossmodtgregworkscontainer","detravscannermod","galacticgreg","ggfab","gregtech","gregtech_nh","gtneioreplugin","gtnhintergalactic","gtnhlanth","kekztech","kubatech","miscutils","tectech"]
+kind = "git"
+folder = "GT5-Unofficial"
+repo = "https://github.com/GTNewHorizons/GT5-Unofficial"
+tag = "5.09.54.279"
+commit = "ce34dd2936a93ef72e6e333b15e5cbf5508215d8"
+evidence = "GTNewHorizons/GT5-Unofficial release 5.09.54.279 ships gregtech-5.09.54.279.jar (same SHA-256)."
+
+[[jars]]
+jar = "GTNewHorizonsCoreMod-2.9.108.jar"
+sha256 = "033fbe30911500b24cb6dd2d6bbe4bed4757975c4fb8c2010ab14c22007b7f11"
+version = "2.9.108"
+modids = ["dreamcraft"]
+kind = "git"
+folder = "NewHorizonsCoreMod"
+repo = "https://github.com/GTNewHorizons/NewHorizonsCoreMod"
+tag = "2.9.108"
+commit = "e9ea4dc11439035cf601eb1dfad7bd70f0bd5963"
+evidence = "GTNewHorizons/NewHorizonsCoreMod release 2.9.108 ships GTNewHorizonsCoreMod-2.9.108.jar (same SHA-256)."
+
+[[jars]]
+jar = "GTNH-TC-Wands-1.4.14.jar"
+sha256 = "2fd54cd4cf0352819018ce627e8f391b6c2a842118dfc5f1702ea053fc082e05"
+version = "1.4.14"
+modids = ["gtnhtcwands"]
+kind = "git"
+folder = "GTNH-TC-Wands"
+repo = "https://github.com/GTNewHorizons/GTNH-TC-Wands"
+tag = "1.4.14"
+commit = "8c1fd7600984ee7841df09cb03159d319f91f8d0"
+evidence = "GTNewHorizons/GTNH-TC-Wands release 1.4.14 ships GTNH-TC-Wands-1.4.14.jar (exact size match)."
+
+[[jars]]
+jar = "gtnhcredits-1.4.0.jar"
+sha256 = "ce6bbd0d372c6810ae6d450edf91dfa6e21333de8f4ece4cfd1bef231be1598a"
+version = "1.4.0"
+modids = ["gtnhcredits"]
+kind = "git"
+folder = "GTNH-Credits"
+repo = "https://github.com/GTNewHorizons/GTNH-Credits"
+tag = "1.4.0"
+commit = "cff1e56883271dcead5414029dc0f1de6101ec9e"
+evidence = "GTNewHorizons/GTNH-Credits release 1.4.0 ships gtnhcredits-1.4.0.jar (exact size match)."
+
+[[jars]]
+jar = "gtnhextlib-1.0.7.jar"
+sha256 = "43c2dd5134015d59248dbcadad3a3d80849f20ca8e895537b23141be2c56bc66"
+version = "1.0.7"
+modids = ["gtnhextlib"]
+kind = "git"
+folder = "GTNHExtLib"
+repo = "https://github.com/GTNewHorizons/GTNHExtLib"
+tag = "1.0.7"
+commit = "48ec8cbbc84b7139a671c95cc0300f1261070b2d"
+evidence = "GTNewHorizons/GTNHExtLib release 1.0.7 ships gtnhextlib-1.0.7.jar (same SHA-256)."
+
+[[jars]]
+jar = "gtnhlib-0.11.60.jar"
+sha256 = "e9cee40462483cfc64bf24ea456bafaa9273d8408ea089daeecca6ff7299cd47"
+version = "0.11.60"
+modids = ["gtnhlib"]
+kind = "git"
+folder = "GTNHLib"
+repo = "https://github.com/GTNewHorizons/GTNHLib"
+tag = "0.11.60"
+commit = "3dc140a3503520a555db0fb6fb03620ed604caea"
+evidence = "GTNewHorizons/GTNHLib release 0.11.60 ships gtnhlib-0.11.60.jar (same SHA-256)."
+
+[[jars]]
+jar = "GTTweaker-2.3.4.jar"
+sha256 = "c65f524ee75ff0b7e483214e9040d9bc32ae54adc64ce739a88b018d73c6f72c"
+version = "2.3.4"
+modids = ["GTTweaker"]
+kind = "git"
+folder = "Minetweaker-Gregtech-5-Addon"
+repo = "https://github.com/GTNewHorizons/Minetweaker-Gregtech-5-Addon"
+tag = "2.3.4"
+commit = "a6e5080a3ddc38cf613e1e6f34c4d80d8a5661f0"
+evidence = "GTNewHorizons/Minetweaker-Gregtech-5-Addon release 2.3.4 ships GTTweaker-2.3.4.jar (exact size match)."
+
+[[jars]]
+jar = "guidenh-1.3.61.jar"
+sha256 = "553afd42123869b826d9dccdf51ce7eae613f2fd43ee7509de5c0fea01796c27"
+version = "1.3.61"
+modids = ["guidenh"]
+kind = "git"
+folder = "GuideNH"
+repo = "https://github.com/GTNewHorizons/GuideNH"
+tag = "1.3.61"
+commit = "84e00e0f81817dd3eb97dc6cade185a09f12f6e4"
+evidence = "GTNewHorizons/GuideNH release 1.3.61 ships guidenh-1.3.61.jar (same SHA-256)."
+
+[[jars]]
+jar = "HardcoreEnderExpansion-1.12.34-GTNH.jar"
+sha256 = "23f1d2fe409ac2dd9ee3b6395853041f188699eb896544f3eec8e946123b1456"
+version = "1.12.34-GTNH"
+modids = ["HardcoreEnderExpansion"]
+kind = "git"
+folder = "Hardcore-Ender-Expansion"
+repo = "https://github.com/GTNewHorizons/Hardcore-Ender-Expansion"
+tag = "1.12.34-GTNH"
+commit = "3639b5a13b1bffc37317705d5d1e3b4ba5171f4f"
+evidence = "GTNewHorizons/Hardcore-Ender-Expansion release 1.12.34-GTNH ships HardcoreEnderExpansion-1.12.34-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "harvestcraft-1.3.15-GTNH.jar"
+sha256 = "c5f5c10bca3448c65749b7bd5adb9fa803d40cabc4e07fd3a401a01eff3ac732"
+version = "1.3.15-GTNH"
+modids = ["harvestcraft"]
+kind = "unpublished"
+
+[[jars]]
+jar = "Healer-1.2.1.jar"
+sha256 = "db046268d6dd862c21d85374c4c5c18d149554d6cb43a4578ccc8057f44baefc"
+version = "Healer-1.2.1"
+modids = []
+kind = "git"
+folder = "Healer"
+repo = "https://github.com/Glease/Healer"
+tag = "1.2.1"
+commit = "5a2093fa96a9b10a352092840c943d5cc959e016"
+evidence = "Glease/Healer release 1.2.1 ships Healer-1.2.1.jar (exact size match)."
+
+[[jars]]
+jar = "HelpFixer-1.3.2.jar"
+sha256 = "1f0ec139283a53c7b7361dbe044404d844793714de285546bee8ddd9907ecd7a"
+version = "1.3.2"
+modids = ["HelpFixer"]
+kind = "git"
+folder = "HelpFixer"
+repo = "https://github.com/GTNewHorizons/HelpFixer"
+tag = "1.3.2"
+commit = "d464568b007bed6e4cae712e7d812c236ad9285f"
+evidence = "GTNewHorizons/HelpFixer release 1.3.2 ships HelpFixer-1.3.2.jar (exact size match)."
+
+[[jars]]
+jar = "hodgepodge-2.7.229.jar"
+sha256 = "5790ca88520a4e006709c9cebddf7eb5db2d686efca13c67beabae45e56c7b6b"
+version = "2.7.229"
+modids = ["hodgepodge"]
+kind = "git"
+folder = "Hodgepodge"
+repo = "https://github.com/GTNewHorizons/Hodgepodge"
+tag = "2.7.229"
+commit = "2b94cfe21fa3ab0a4a25e603c11d1b8d82bf78fd"
+evidence = "GTNewHorizons/Hodgepodge release 2.7.229 ships hodgepodge-2.7.229.jar (same SHA-256)."
+
+[[jars]]
+jar = "holoinventory-2.5.18-GTNH.jar"
+sha256 = "57431e7539279fb087cc375397a500b37ebd56196543062b76ae068f7b1402b2"
+version = "2.5.18-GTNH"
+modids = ["holoinventory"]
+kind = "git"
+folder = "HoloInventory"
+repo = "https://github.com/GTNewHorizons/HoloInventory"
+tag = "2.5.18-GTNH"
+commit = "b1c32f5279726f6e346676d8ffc907c36d9aa3d9"
+evidence = "GTNewHorizons/HoloInventory release 2.5.18-GTNH ships holoinventory-2.5.18-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "HungerOverhaul-1.7.10-1.0.0.jenkins104.jar"
+sha256 = "800e55c375575941e7eb6ce1f5c13be518453016171af1ba77a7b607c92641f9"
+version = "1.7.10-1.0.0.jenkins104"
+modids = ["HungerOverhaul"]
+kind = "git"
+folder = "HungerOverhaul"
+repo = "https://github.com/progwml6/HungerOverhaul"
+commit = "f099fe89d8b2eee33910e3f82dfa5f41347978b4"
+evidence = "progwml6/HungerOverhaul branch master final commit (PR #125); javap confirms float regrowth multipliers and RandomHelper.nextFloat(Random, float) added in this commit."
+
+[[jars]]
+jar = "hydroenergy-1.4.26.jar"
+sha256 = "acff3e49ecca627be855059ea95015918f63334dbbdfd8bd0b92a4d88a46db7e"
+version = "1.4.26"
+modids = ["hydroenergy"]
+kind = "git"
+folder = "HydroEnergy"
+repo = "https://github.com/GTNewHorizons/HydroEnergy"
+tag = "1.4.26"
+commit = "768739a0c71da3580aa1d3f36a68e631b89fb668"
+evidence = "GTNewHorizons/HydroEnergy release 1.4.26 ships hydroenergy-1.4.26.jar (exact size match)."
+
+[[jars]]
+jar = "IC2NuclearControl-2.7.17.jar"
+sha256 = "756399c8ce18a155382af4929d1a609aee61cb80f536511ae95fa337222b1d00"
+version = "2.7.17"
+modids = ["IC2NuclearControl"]
+kind = "git"
+folder = "Nuclear-Control"
+repo = "https://github.com/GTNewHorizons/Nuclear-Control"
+tag = "2.7.17"
+commit = "da2278ed0a2cd810e2366d81fb7a24d7de8b349e"
+evidence = "GTNewHorizons/Nuclear-Control release 2.7.17 ships IC2NuclearControl-2.7.17.jar (exact size match)."
+
+[[jars]]
+jar = "ifu-1.12.4.jar"
+sha256 = "1c36cb51575c6f996aab862e45eacc003f0f7d3a6c84159f82a6affaa2b61a30"
+version = "1.12.4"
+modids = ["ifu"]
+kind = "git"
+folder = "IFU"
+repo = "https://github.com/GTNewHorizons/IFU"
+tag = "1.12.4"
+commit = "be0be08cdde7071ae0d96cf9acf60d176826a69d"
+evidence = "GTNewHorizons/IFU release 1.12.4 ships ifu-1.12.4.jar (exact size match)."
+
+[[jars]]
+jar = "IguanaTweaksTConstruct-2.7.15.jar"
+sha256 = "0f2b62dd3dfa348c3ab5392402b324a43ba365fe972d3c7604b1511adc320c79"
+version = "2.7.15"
+modids = ["IguanaTweaksTConstruct"]
+kind = "git"
+folder = "IguanaTweaksTConstruct"
+repo = "https://github.com/GTNewHorizons/IguanaTweaksTConstruct"
+tag = "2.7.15"
+commit = "da10fea1b7f9503e57004171e8fab9f28e86d173"
+evidence = "GTNewHorizons/IguanaTweaksTConstruct release 2.7.15 ships IguanaTweaksTConstruct-2.7.15.jar (exact size match)."
+
+[[jars]]
+jar = "industrialcraft-2-2.2.828-experimental.jar"
+sha256 = "de1d4597972be036eccd1c3b37e9980c3c9d9cdb92f52df2bf470971873893f6"
+version = "2.2.828-experimental"
+modids = ["IC2"]
+kind = "api-only"
+
+[[jars]]
+jar = "InfernalMobs-1.10.7-GTNH.jar"
+sha256 = "af06f45f91a70c0221d11b838d19f80d5e19872f2d2d889a766abbce4ca4dc7e"
+version = "1.10.7-GTNH"
+modids = ["InfernalMobs"]
+kind = "git"
+folder = "Infernal-Mobs"
+repo = "https://github.com/GTNewHorizons/Infernal-Mobs"
+tag = "1.10.7-GTNH"
+commit = "7427bdd1490dbdc54ef5983de3c671ae055cf38c"
+evidence = "GTNewHorizons/Infernal-Mobs release 1.10.7-GTNH ships InfernalMobs-1.10.7-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "InGameInfoXML-2.9.10.jar"
+sha256 = "4fca0a942f0f658201f57a13305da10cbf6d95242f4ff6f7a5df1d3c0675c4aa"
+version = "2.9.10"
+modids = ["InGameInfoXML"]
+kind = "git"
+folder = "InGame-Info-XML"
+repo = "https://github.com/GTNewHorizons/InGame-Info-XML"
+tag = "2.9.10"
+commit = "cd450936b14d22896f60dfa97a095fe608a9c864"
+evidence = "GTNewHorizons/InGame-Info-XML release 2.9.10 ships InGameInfoXML-2.9.10.jar (same SHA-256)."
+
+[[jars]]
+jar = "IronChest-6.1.13.jar"
+sha256 = "eaadb2b27192d1ec086c59bde8c216a7aabd967f7b84ca2d389b05989c096735"
+version = "6.1.13"
+modids = ["IronChest"]
+kind = "git"
+folder = "ironchest"
+repo = "https://github.com/GTNewHorizons/ironchest"
+tag = "6.1.13"
+commit = "7681237c5c3739558404b7e9e13f670575cee599"
+evidence = "GTNewHorizons/ironchest release 6.1.13 ships IronChest-6.1.13.jar (exact size match)."
+
+[[jars]]
+jar = "IronChestMinecarts-1.2.1.jar"
+sha256 = "5844b2387306981e5997076e869b33376e1673fb9f276a87db279066f1c062a0"
+version = "1.2.1"
+modids = ["ironchestminecarts"]
+kind = "git"
+folder = "IronChestMinecarts"
+repo = "https://github.com/GTNewHorizons/IronChestMinecarts"
+tag = "1.2.1"
+commit = "7c6507516649475769711d1b743fe81cbe18a3f9"
+evidence = "GTNewHorizons/IronChestMinecarts release 1.2.1 ships IronChestMinecarts-1.2.1.jar (exact size match)."
+
+[[jars]]
+jar = "irontankminecarts-1.0.12.jar"
+sha256 = "a16b445270f12999b24264e3ac946d9f9206a846ad6735e59bf8114f8928beb7"
+version = "1.0.12"
+modids = ["irontankminecarts"]
+kind = "git"
+folder = "IronTankMinecarts"
+repo = "https://github.com/GTNewHorizons/IronTankMinecarts"
+tag = "1.0.12"
+commit = "b013486b3f3419261848e1c63ef2fcae694b9fe0"
+evidence = "GTNewHorizons/IronTankMinecarts release 1.0.12 ships irontankminecarts-1.0.12.jar (exact size match)."
+
+[[jars]]
+jar = "irontanks-1.4.7.jar"
+sha256 = "64e8b58781a0ad8416e35f3f3ecf0939710841232ec62603de41d885e3492ab0"
+version = "1.4.7"
+modids = ["irontank"]
+kind = "git"
+folder = "Irontanks"
+repo = "https://github.com/GTNewHorizons/Irontanks"
+tag = "1.4.7"
+commit = "f3132d21f44ca6aa53ad2dd83a1e9edfb84d74cb"
+evidence = "GTNewHorizons/Irontanks release 1.4.7 ships irontanks-1.4.7.jar (exact size match)."
+
+[[jars]]
+jar = "JABBA-1.5.25.jar"
+sha256 = "fea9df8b43fdc2509879ec715d65c4931852a1f609697579f63e70f4195a9013"
+version = "1.5.25"
+modids = ["JABBA"]
+kind = "git"
+folder = "Jabba"
+repo = "https://github.com/GTNewHorizons/Jabba"
+tag = "1.5.25"
+commit = "d77ffda5d6d6c970c6f7c0f179fdab3602558ee8"
+evidence = "GTNewHorizons/Jabba release 1.5.25 ships JABBA-1.5.25.jar (exact size match)."
+
+[[jars]]
+jar = "jarjar-0.4.1-beta.jar"
+sha256 = "43a32d9bf896e015fab246a4dcbeb43b6a862dddc2fd12bd2927ca22194d4f9f"
+version = "0.4.1-beta"
+modids = ["jarjar"]
+kind = "git"
+folder = "JarJar"
+repo = "https://github.com/GTNewHorizons/JarJar"
+tag = "0.4.1-beta"
+commit = "47a82b1d20eb38abb3a277eb9e4a0eb5c5952659"
+evidence = "GTNewHorizons/JarJar release 0.4.1-beta ships jarjar-0.4.1-beta.jar (exact size match)."
+
+[[jars]]
+jar = "journeymap-1.7.10-5.2.24-unlimited.jar"
+sha256 = "3c4bd4824733917003c1fe0f808baef08cc0eb69fe9ba482b3efc34cb9d674e2"
+version = "5.2.24"
+modids = ["journeymap"]
+kind = "git"
+folder = "journeymap-legacy"
+repo = "https://github.com/TeamJM/journeymap-legacy"
+tag = "5.2.24"
+commit = "c2d084ad6146cafbf625ac22070a3497fd7452e6"
+evidence = "TeamJM/journeymap-legacy release 5.2.24 ships journeymap-1.7.10-5.2.24-unlimited.jar (same SHA-256)."
+
+[[jars]]
+jar = "JourneyMapServer1.0.5_MC1.7.10.jar"
+sha256 = "e1aced3c5634c830db064631d9d945025ff3d3c1dd35fa67d1b6f09bf38d6d30"
+kind = "unpublished"
+evidence = "Not in the earlier list."
+
+[[jars]]
+jar = "littletiles-1.6.67.jar"
+sha256 = "9672a7b217fe7737c987a911a234427f4a87eb8b06d49b2972d58162c27cf7b1"
+version = "1.6.67"
+modids = ["creativecore","littletiles"]
+kind = "git"
+folder = "LittleTiles"
+repo = "https://github.com/GTNewHorizons/LittleTiles"
+tag = "1.6.67"
+commit = "0d00dabf5ec06006a4f6a3927b3e547c8b82362d"
+evidence = "GTNewHorizons/LittleTiles release 1.6.67 ships littletiles-1.6.67.jar (exact size match)."
+
+[[jars]]
+jar = "logisticspipes-1.5.39-GTNH.jar"
+sha256 = "8db7c68d0691bb637618cd069d7be911c5cff29a8b55ae75892a1d29d24c82d9"
+version = "1.5.39-GTNH"
+modids = ["LogisticsPipes"]
+kind = "git"
+folder = "LogisticsPipes"
+repo = "https://github.com/GTNewHorizons/LogisticsPipes"
+tag = "1.5.39-GTNH"
+commit = "672ec6cb10e79e2949726755d057d3285ce13c52"
+evidence = "GTNewHorizons/LogisticsPipes release 1.5.39-GTNH ships logisticspipes-1.5.39-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "lootgames-2.2.15.jar"
+sha256 = "571d26d9ba1b6e7a23d5e54ae5a167e0ed00a27174ac4a21ab547bc0b8ad0155"
+version = "2.2.15"
+modids = ["lootgames"]
+kind = "git"
+folder = "LootGames"
+repo = "https://github.com/GTNewHorizons/LootGames"
+tag = "2.2.15"
+commit = "1528984d15ae4921965bd8163a1e35a8648ec742"
+evidence = "GTNewHorizons/LootGames release 2.2.15 ships lootgames-2.2.15.jar (same SHA-256)."
+
+[[jars]]
+jar = "LunatriusCore-1.2.1-GTNH.jar"
+sha256 = "65fca1d048e23798bc9f644e6d18bf51b2b77b5b3055e961b8ce49dad94e3cac"
+version = "1.2.1-GTNH"
+modids = ["LunatriusCore"]
+kind = "git"
+folder = "LunatriusCore"
+repo = "https://github.com/GTNewHorizons/LunatriusCore"
+tag = "1.2.1-GTNH"
+commit = "46c85534334d825b0d269dea31d065cc7fe07c51"
+evidence = "GTNewHorizons/LunatriusCore release 1.2.1-GTNH ships LunatriusCore-1.2.1-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "lwjgl3ify-3.1.0.jar"
+sha256 = "ca1b5a8cbc2312189b722e0352f7eea22247ac8bfc639bdd5de3313071baf0c1"
+version = "3.1.0"
+modids = ["lwjgl3ify"]
+kind = "git"
+folder = "lwjgl3ify"
+repo = "https://github.com/GTNewHorizons/lwjgl3ify"
+tag = "3.1.0"
+commit = "b2545808e6e6a50f8b7f84a0388532a9d4076f61"
+evidence = "GTNewHorizons/lwjgl3ify release 3.1.0 ships lwjgl3ify-3.1.0.jar (exact size match)."
+
+[[jars]]
+jar = "magicbees-2.10.15-GTNH.jar"
+sha256 = "8060fe2e0d842beb1a6cf542613967e35adc55871c62440ab3d3c76d8183d0d2"
+version = "2.10.15-GTNH"
+modids = ["MagicBees"]
+kind = "git"
+folder = "MagicBees"
+repo = "https://github.com/GTNewHorizons/MagicBees"
+tag = "2.10.15-GTNH"
+commit = "aae90342e5197aa87e454a0e6a29536973476c2a"
+evidence = "GTNewHorizons/MagicBees release 2.10.15-GTNH ships magicbees-2.10.15-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "malisisdoors-1.19.13-GTNH.jar"
+sha256 = "49ee04dbfe9e124640bbc4ddafc3a75c35dd66f72e06f59d193cbde13051375b"
+version = "1.19.13-GTNH"
+modids = ["malisiscore","malisisdoors"]
+kind = "git"
+folder = "MalisisDoors"
+repo = "https://github.com/GTNewHorizons/MalisisDoors"
+tag = "1.19.13-GTNH"
+commit = "c47a538602cfc118c5993752d5948e938ca6e453"
+evidence = "GTNewHorizons/MalisisDoors release 1.19.13-GTNH ships malisisdoors-1.19.13-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "Mantle-0.5.4.jar"
+sha256 = "6e5c4b0699888b54d81ec9e2a2ac0fbd2905a08766a819b8f823ff3e1bd6b9ee"
+version = "0.5.4"
+modids = ["Mantle"]
+kind = "git"
+folder = "Mantle"
+repo = "https://github.com/GTNewHorizons/Mantle"
+tag = "0.5.4"
+commit = "a907b5d4c2dfce6932556b0beecbb1ef52aa3640"
+evidence = "GTNewHorizons/Mantle release 0.5.4 ships Mantle-0.5.4.jar (exact size match)."
+
+[[jars]]
+jar = "matter-manipulator-0.1.79-GTNH.jar"
+sha256 = "2d6d62cdddb13d1507c237178ae5642770f7ca70096be7527e5743f0afb52189"
+version = "0.1.79-GTNH"
+modids = ["matter-manipulator"]
+kind = "git"
+folder = "MatterManipulator"
+repo = "https://github.com/GTNewHorizons/MatterManipulator"
+tag = "0.1.79-GTNH"
+commit = "14f532579731a97c382577e4a7c287697ce5bbfd"
+evidence = "GTNewHorizons/MatterManipulator release 0.1.79-GTNH ships matter-manipulator-0.1.79-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "mobsinfo-0.6.3.jar"
+sha256 = "2e741d6893fbf605f3b531779034a9386acd631134ff0d6105aa112017aaf5f1"
+version = "0.6.3"
+modids = ["mobsinfo"]
+kind = "git"
+folder = "Mobs-Info"
+repo = "https://github.com/kuba6000/Mobs-Info"
+tag = "0.6.3"
+commit = "cef386641f6a88308518d8a6b344c126322c08e4"
+evidence = "kuba6000/Mobs-Info release 0.6.3 ships mobsinfo-0.6.3.jar (same SHA-256)."
+
+[[jars]]
+jar = "modernmarkings-0.3.13-1.7.10.jar"
+sha256 = "b40ed4b95b143d28b64d895b54dd89adec418af5f599b2787ec6acac9e7d0e28"
+version = "0.3.13-1.7.10"
+modids = ["modernmarkings"]
+kind = "git"
+folder = "ModernMarkings"
+repo = "https://github.com/GTNewHorizons/ModernMarkings"
+tag = "0.3.13-1.7.10"
+commit = "83d645e8db232ef8e2bb77c7df82800e21a44be3"
+evidence = "GTNewHorizons/ModernMarkings release 0.3.13-1.7.10 ships modernmarkings-0.3.13-1.7.10.jar (exact size match)."
+
+[[jars]]
+jar = "ModTweaker2-0.14.0.jar"
+sha256 = "35e85c7fcb0c1950ba6909ba01b3c443bc1cb832f24431aed38b0314a575963d"
+version = "0.14.0"
+modids = ["modtweaker2"]
+kind = "git"
+folder = "ModTweaker"
+repo = "https://github.com/GTNewHorizons/ModTweaker"
+tag = "0.14.0"
+commit = "24793fc83232e088558a297d494f44178eadda9b"
+evidence = "GTNewHorizons/ModTweaker release 0.14.0 ships ModTweaker2-0.14.0.jar (exact size match)."
+
+[[jars]]
+jar = "modularui-1.3.5.jar"
+sha256 = "5f96ebc14bce67fdd63e6aef5c1dcd46e87982ebcfc2a57a966c40ff91aeb28e"
+version = "1.3.5"
+modids = ["modularui"]
+kind = "git"
+folder = "ModularUI"
+repo = "https://github.com/GTNewHorizons/ModularUI"
+tag = "1.3.5"
+commit = "26c2c910779d15524f05d36ed301e71ca77acff8"
+evidence = "GTNewHorizons/ModularUI release 1.3.5 ships modularui-1.3.5.jar (same SHA-256)."
+
+[[jars]]
+jar = "modularui2-2.3.99-1.7.10.jar"
+sha256 = "941823db9138bf65f8e4a0f3bea9bf3b1378e39f30268ee0fd9432f9e4c35f90"
+version = "2.3.99-1.7.10"
+modids = ["modularui2"]
+kind = "git"
+folder = "ModularUI2"
+repo = "https://github.com/GTNewHorizons/ModularUI2"
+tag = "2.3.99-1.7.10"
+commit = "a572ab1659299b7c7837693651dd1c03b0c15de5"
+evidence = "GTNewHorizons/ModularUI2 release 2.3.99-1.7.10 ships modularui2-2.3.99-1.7.10.jar (same SHA-256)."
+
+[[jars]]
+jar = "MouseTweaks-2.5.4-GTNH.jar"
+sha256 = "70aef2ec156a61aaf52ef430165bc4bb0cad27cb279b59542f99844f960df43b"
+version = "2.5.4-GTNH"
+modids = ["MouseTweaks"]
+kind = "git"
+folder = "MouseTweaks"
+repo = "https://github.com/GTNewHorizons/MouseTweaks"
+tag = "2.5.4-GTNH"
+commit = "b7a923483164cb868c7bc539a4dd08cf0ccae1a4"
+evidence = "GTNewHorizons/MouseTweaks release 2.5.4-GTNH ships MouseTweaks-2.5.4-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "MrTJPCore-1.3.8.jar"
+sha256 = "5f0c81ca65a0fe238bb8f0cd063eea5777438e3a5c93c78db50085a9a423c403"
+version = "1.3.8"
+modids = ["MrTJPCoreMod"]
+kind = "git"
+folder = "MrTJPCore"
+repo = "https://github.com/GTNewHorizons/MrTJPCore"
+tag = "1.3.8"
+commit = "f4aa337fa69dda37b8e3b65ef59b18d2ab150f0a"
+evidence = "GTNewHorizons/MrTJPCore release 1.3.8 ships MrTJPCore-1.3.8.jar (exact size match)."
+
+[[jars]]
+jar = "myctmlib-1.6.2-292.jar"
+sha256 = "4696735ea992a5d2fb228e27fa47d9152c98379dfcb57e3f85ea370c6688dd50"
+kind = "unpublished"
+evidence = "Not in the earlier list."
+
+[[jars]]
+jar = "Natura-2.8.26.jar"
+sha256 = "dd5119a8023f9b2fe2ba39341903ac5cf3fa5c8ba0f6ebcfd11214ab6ecdb689"
+version = "2.8.26"
+modids = ["Natura"]
+kind = "git"
+folder = "Natura"
+repo = "https://github.com/GTNewHorizons/Natura"
+tag = "2.8.26"
+commit = "f45add19f7f494051318c1392fef2cc1b099de94"
+evidence = "GTNewHorizons/Natura release 2.8.26 ships Natura-2.8.26.jar (same SHA-256)."
+
+[[jars]]
+jar = "naturescompass-1.5.2-GTNH.jar"
+sha256 = "aea94f65e5828b4d66c86a6cb19fd9fc1d45be09f9dd055980567f3ed56729b6"
+version = "1.5.2-GTNH"
+modids = ["naturescompass"]
+kind = "git"
+folder = "NaturesCompass"
+repo = "https://github.com/GTNewHorizons/NaturesCompass"
+tag = "1.5.2-GTNH"
+commit = "d267e919d494a86ce3921fbbfd46d4d10e759c2c"
+evidence = "GTNewHorizons/NaturesCompass release 1.5.2-GTNH ships naturescompass-1.5.2-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "navigator-1.1.10.jar"
+sha256 = "fab10ecae96449a75d3049cdd8d12cbf1fb7883763d7b29bdc30e40590227543"
+version = "1.1.10"
+modids = ["navigator"]
+kind = "git"
+folder = "Navigator"
+repo = "https://github.com/GTNewHorizons/Navigator"
+tag = "1.1.10"
+commit = "8c9087ca0283b360b1077dcdc84778f48b98d6ca"
+evidence = "GTNewHorizons/Navigator release 1.1.10 ships navigator-1.1.10.jar (exact size match)."
+
+[[jars]]
+jar = "NEIAddons-1.18.8.jar"
+sha256 = "640d4eab1b3dbe85995b30b0eb737aacc1f985df1f779c009ba82f92c3f94b32"
+version = "1.18.8"
+modids = ["NEIAddons","NEIAddons|AppEng","NEIAddons|Botany","NEIAddons|CraftingTables","NEIAddons|Developer","NEIAddons|ExNihilo","NEIAddons|ExtraBees","NEIAddons|Forestry","NEIAddons|MiscPeripherals"]
+kind = "git"
+folder = "neiaddons"
+repo = "https://github.com/GTNewHorizons/neiaddons"
+tag = "1.18.8"
+commit = "adb51104f997c22d95a9ad8709b5814156fae835"
+evidence = "GTNewHorizons/neiaddons release 1.18.8 ships NEIAddons-1.18.8.jar (exact size match)."
+
+[[jars]]
+jar = "NEICustomDiagram-1.8.38.jar"
+sha256 = "ffe6ccd25588759b99692281804c40f5f2d11a9aca8ec9d601fc087b9ee7e4b2"
+version = "1.8.38"
+modids = ["neicustomdiagram"]
+kind = "git"
+folder = "nei-custom-diagram"
+repo = "https://github.com/GTNewHorizons/nei-custom-diagram"
+tag = "1.8.38"
+commit = "803d79db85578db9c003a557b2c09c48ea728fb5"
+evidence = "GTNewHorizons/nei-custom-diagram release 1.8.38 ships NEICustomDiagram-1.8.38.jar (exact size match)."
+
+[[jars]]
+jar = "NEIIntegration-1.5.3.jar"
+sha256 = "dcb47385a4c5cb4e01e1a6464285b581e565dbee0a6d8e4166c6c5b4eb1e53d5"
+version = "1.5.3"
+modids = ["neiintegration"]
+kind = "git"
+folder = "NEI-Integration"
+repo = "https://github.com/GTNewHorizons/NEI-Integration"
+tag = "1.5.3"
+commit = "dda5dad9aa96a3dcfe63cc34b1de7d65df5743f6"
+evidence = "GTNewHorizons/NEI-Integration release 1.5.3 ships NEIIntegration-1.5.3.jar (exact size match)."
+
+[[jars]]
+jar = "netherportalfix-1.4.0.jar"
+sha256 = "406ebffcc216a9cde9f503d411239c79ad672a1d634ec32ec7f696aa7405c6b4"
+version = "1.4.0"
+modids = ["netherportalfix"]
+kind = "git"
+folder = "NetherPortalFix"
+repo = "https://github.com/GTNewHorizons/NetherPortalFix"
+tag = "1.4.0"
+commit = "e8ba5275c145168fce90765e701c4ce73e5578c5"
+evidence = "GTNewHorizons/NetherPortalFix release 1.4.0 ships netherportalfix-1.4.0.jar (exact size match)."
+
+[[jars]]
+jar = "NodalMechanics-1.3.4-GTNH.jar"
+sha256 = "462f3cedbcd17a40e41e902f786889894c0f36ba9506c198ad229faf157eb2b6"
+version = "1.3.4-GTNH"
+modids = ["NodalMechanics"]
+kind = "git"
+folder = "Nodal-Mechanics"
+repo = "https://github.com/GTNewHorizons/Nodal-Mechanics"
+tag = "1.3.4-GTNH"
+commit = "db058cff7cc885c542e6aa910bd7ac8e886cd066"
+evidence = "GTNewHorizons/Nodal-Mechanics release 1.3.4-GTNH ships NodalMechanics-1.3.4-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "nohotbarneeded-0.0.6.jar"
+sha256 = "dc7a050014a7358f1f0950776eb28070b835005970395f2b1eeba37e4891c967"
+version = "0.0.6"
+modids = ["nohotbarneeded"]
+kind = "git"
+folder = "NoHotbarNeeded"
+repo = "https://github.com/GTNewHorizons/NoHotbarNeeded"
+tag = "0.0.6"
+commit = "57ff1d5feb35896bd0e30bc1e9ab0b1228ddbc0e"
+evidence = "GTNewHorizons/NoHotbarNeeded release 0.0.6 ships nohotbarneeded-0.0.6.jar (exact size match)."
+
+[[jars]]
+jar = "NotEnoughEnergistics-1.8.0.jar"
+sha256 = "5c574fa020357393f69dece6f0e2dd450c37b5e87ebc41d9839b96f6764d9f0d"
+version = "1.8.0"
+modids = ["neenergistics"]
+kind = "git"
+folder = "NotEnoughEnergistics"
+repo = "https://github.com/GTNewHorizons/NotEnoughEnergistics"
+tag = "1.8.0"
+commit = "c22a5f8355af823e2c2eb6a005969796d1bf2715"
+evidence = "GTNewHorizons/NotEnoughEnergistics release 1.8.0 ships NotEnoughEnergistics-1.8.0.jar (exact size match)."
+
+[[jars]]
+jar = "NotEnoughItems-2.8.178-GTNH.jar"
+sha256 = "e46d5f5c03bbf94e34efa28c45146c9d1b7b0f16d726149681801ee99c4edf7b"
+version = "2.8.178-GTNH"
+modids = ["NotEnoughItems"]
+kind = "git"
+folder = "NotEnoughItems"
+repo = "https://github.com/GTNewHorizons/NotEnoughItems"
+tag = "2.8.178-GTNH"
+commit = "a6fffeef798a8bb9d5325d9edeaf361d030826bf"
+evidence = "GTNewHorizons/NotEnoughItems release 2.8.178-GTNH ships NotEnoughItems-2.8.178-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "nutrition-1.0.3.jar"
+sha256 = "d21247a197c22aedced16f9be62fccc601a51506acc42009c6504cd588cfd5b3"
+version = "1.0.3"
+modids = ["nutrition"]
+kind = "git"
+folder = "Nutrition"
+repo = "https://github.com/GTNewHorizons/Nutrition"
+tag = "1.0.3"
+commit = "dbeaab2aac76aadffa7d79079d7a673c7cbff92b"
+evidence = "GTNewHorizons/Nutrition release 1.0.3 ships nutrition-1.0.3.jar (exact size match)."
+
+[[jars]]
+jar = "oauth-1.3.4-GTNH.jar"
+sha256 = "cf4cbbd84fb66b8e5ec67d63dfbb7a0c9bc48ff6607af5967458d4583097ffeb"
+version = "1.3.4-GTNH"
+modids = ["oauth"]
+kind = "git"
+folder = "oauth"
+repo = "https://github.com/GTNewHorizons/oauth"
+tag = "1.3.4-GTNH"
+commit = "9cd28cc8f53c8798f6e75dcc79b5779c570b881a"
+evidence = "GTNewHorizons/oauth release 1.3.4-GTNH ships oauth-1.3.4-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "OpenBlocks-1.12.26-GTNH.jar"
+sha256 = "76d2b2a08a9fb4a09f8406db4a2cc712e2e6f939a5c2e92ab8a0ee55de8cdf5b"
+version = "1.12.26-GTNH"
+modids = ["OpenBlocks"]
+kind = "git"
+folder = "OpenBlocks"
+repo = "https://github.com/GTNewHorizons/OpenBlocks"
+tag = "1.12.26-GTNH"
+commit = "d7058e990cdb2cf03b487f77a1e1c8cc558abc24"
+evidence = "GTNewHorizons/OpenBlocks release 1.12.26-GTNH ships OpenBlocks-1.12.26-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "OpenComputers-1.12.72-GTNH.jar"
+sha256 = "f44ab68cffd609d4628ee4b7f2f7f259c3bf43cf97527cbd1b8ed23f8d9af0d1"
+version = "1.12.72-GTNH"
+modids = ["OpenComputers"]
+kind = "git"
+folder = "OpenComputers"
+repo = "https://github.com/GTNewHorizons/OpenComputers"
+tag = "1.12.72-GTNH"
+commit = "d7ab0ba83197e98d2280b960716c3de94cb87b9a"
+evidence = "GTNewHorizons/OpenComputers release 1.12.72-GTNH ships OpenComputers-1.12.72-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "OpenGlasses-1.6.9-GTNH.jar"
+sha256 = "dfaa33b17d2493653fa256476c7127cc1f5f64b83c8ded0ec07b4439362b177a"
+version = "1.6.9-GTNH"
+modids = ["openglasses"]
+kind = "git"
+folder = "OCGlasses"
+repo = "https://github.com/GTNewHorizons/OCGlasses"
+tag = "1.6.9-GTNH"
+commit = "bb1a1bb0c410a7243495b0967188c7f027ba2200"
+evidence = "GTNewHorizons/OCGlasses release 1.6.9-GTNH ships OpenGlasses-1.6.9-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "OpenModsLibs-0.10.15.jar"
+sha256 = "b9bd3adacea71cb2c4c52143d513d2570fd33e9d5ac7a071c7e94edbfb1ed283"
+version = "0.10.15"
+modids = ["OpenMods","OpenModsCore"]
+kind = "git"
+folder = "OpenModsLib"
+repo = "https://github.com/GTNewHorizons/OpenModsLib"
+tag = "0.10.15"
+commit = "25d19b63f6d84fd09a784abb9c7b412d008ea684"
+evidence = "GTNewHorizons/OpenModsLib release 0.10.15 ships OpenModsLibs-0.10.15.jar (exact size match)."
+
+[[jars]]
+jar = "OpenModularTurrets-2.4.8.jar"
+sha256 = "f7e505b76f3ed93fab1cdb22ffbdc89401d2b1f0c9f8ab4f11742a83dec80a8b"
+version = "2.4.8"
+modids = ["openmodularturrets"]
+kind = "git"
+folder = "OpenModularTurrets"
+repo = "https://github.com/GTNewHorizons/OpenModularTurrets"
+tag = "2.4.8"
+commit = "d68cad3b91a4ef9bc8c7c6ca124ebe03db4834a0"
+evidence = "GTNewHorizons/OpenModularTurrets release 2.4.8 ships OpenModularTurrets-2.4.8.jar (exact size match)."
+
+[[jars]]
+jar = "openprinter-0.3.1-GTNH.jar"
+sha256 = "c72465d029b12edc0bdaee1e1361ec18b29e51e2270ef11c997ac16efe74a6ad"
+version = "0.3.1-GTNH"
+modids = ["openprinter"]
+kind = "git"
+folder = "OpenPrinter"
+repo = "https://github.com/GTNewHorizons/OpenPrinter"
+tag = "0.3.1-GTNH"
+commit = "2ac6e82b099c9d62e9e01560465c34e18639bcd6"
+evidence = "GTNewHorizons/OpenPrinter release 0.3.1-GTNH ships openprinter-0.3.1-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "opensecurity-1.2.2-GTNH.jar"
+sha256 = "7c4617caccbc3ccff63ae6cffbce7e7a9129be38b31db3111847b00d0988755f"
+version = "1.2.2-GTNH"
+modids = ["opensecurity"]
+kind = "git"
+folder = "OpenSecurity"
+repo = "https://github.com/GTNewHorizons/OpenSecurity"
+tag = "1.2.2-GTNH"
+commit = "d94ead80992a7294362b45781f9b37a510c2f543"
+evidence = "GTNewHorizons/OpenSecurity release 1.2.2-GTNH ships opensecurity-1.2.2-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "Opis-1.4.12-mapless.jar"
+sha256 = "50db7e9b67813511f5c1103d251ef3bdcd87dc41158eddf765a253b84bdc6cb1"
+version = "1.4.12-mapless"
+modids = ["Opis"]
+kind = "git"
+folder = "Opis"
+repo = "https://github.com/GTNewHorizons/Opis"
+tag = "1.4.12-mapless"
+commit = "747bdcba3bd3d85b72570a50b446746bb649ea9c"
+evidence = "GTNewHorizons/Opis release 1.4.12-mapless ships Opis-1.4.12-mapless.jar (exact size match)."
+
+[[jars]]
+jar = "overloadedarmorbar-1.1.2.jar"
+sha256 = "457af72e4b119eb8dc78ca3e83dc17ca449c436ea236cfef6b1073c83cc1da2a"
+version = "1.1.2"
+modids = ["overloadedarmorbar"]
+kind = "git"
+folder = "OverloadedArmorBar"
+repo = "https://github.com/GTNewHorizons/OverloadedArmorBar"
+tag = "1.1.2"
+commit = "993cd02f33aad7876ff77d1177fc11455974bb66"
+evidence = "GTNewHorizons/OverloadedArmorBar release 1.1.2 ships overloadedarmorbar-1.1.2.jar (exact size match)."
+
+[[jars]]
+jar = "personalspace-1.0.42.jar"
+sha256 = "b4be7c2bd81254697ab65aeb092a9aac39c2c9b783fe18865bc006ef020c8d0a"
+version = "1.0.42"
+modids = ["personalspace"]
+kind = "git"
+folder = "PersonalSpace"
+repo = "https://github.com/GTNewHorizons/PersonalSpace"
+tag = "1.0.42"
+commit = "0cbdfbb6fcff948b3b2b2b20fc12953e9b9bc216"
+evidence = "GTNewHorizons/PersonalSpace release 1.0.42 ships personalspace-1.0.42.jar (exact size match)."
+
+[[jars]]
+jar = "PlayerAPI-1.5.0.jar"
+sha256 = "13cec0ea69288c38e3174864439889d7c2da611409d7520fc276929cb74215d6"
+version = "1.5.0"
+modids = ["PlayerAPI"]
+kind = "git"
+folder = "Player-API"
+repo = "https://github.com/GTNewHorizons/Player-API"
+tag = "1.5.0"
+commit = "515f66ee426be11f660a39773186914cde1e03c2"
+evidence = "GTNewHorizons/Player-API release 1.5.0 ships PlayerAPI-1.5.0.jar (exact size match)."
+
+[[jars]]
+jar = "postea-1.2.9.jar"
+sha256 = "e3905c46400b8e648a784eea08f563dc33c9f6a6da8b399cf1d9238474325ce6"
+version = "1.2.9"
+modids = ["postea"]
+kind = "git"
+folder = "Postea"
+repo = "https://github.com/GTNewHorizons/Postea"
+tag = "1.2.9"
+commit = "59a3dfc6236f9e59d113690b7878ff54290edd49"
+evidence = "GTNewHorizons/Postea release 1.2.9 ships postea-1.2.9.jar (exact size match)."
+
+[[jars]]
+jar = "ProjectBlue-1.2.14-GTNH.jar"
+sha256 = "13456a5c30b3b9ab9ab842bd12e16d5867accbd0dd085831c11b1699fbb97904"
+version = "1.2.14-GTNH"
+modids = ["ProjectBlue"]
+kind = "git"
+folder = "ProjectBlue"
+repo = "https://github.com/GTNewHorizons/ProjectBlue"
+tag = "1.2.14-GTNH"
+commit = "f25271dea560a3c6a0247e04a8959a6839982688"
+evidence = "GTNewHorizons/ProjectBlue release 1.2.14-GTNH ships ProjectBlue-1.2.14-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "ProjRed-4.12.53-GTNH.jar"
+sha256 = "0890465c97af650bcb421e4418a05e2ef85f0a3de0be4b44b0af0895d63e067e"
+version = "4.12.53-GTNH"
+modids = ["ProjRed|Compatibility","ProjRed|Core","ProjRed|Expansion","ProjRed|Exploration","ProjRed|Fabrication","ProjRed|Illumination","ProjRed|Integration","ProjRed|Transmission","ProjRed|Transportation"]
+kind = "git"
+folder = "ProjectRed"
+repo = "https://github.com/GTNewHorizons/ProjectRed"
+tag = "4.12.53-GTNH"
+commit = "4ce2f4e4c61dfd6eedd51fe33e9eb7c226827a6c"
+evidence = "GTNewHorizons/ProjectRed release 4.12.53-GTNH ships ProjRed-4.12.53-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "Railcraft-9.17.39.jar"
+sha256 = "1941c6846ae554802bfbf2f51ec43e1526a7e85c8980087febc07df4aad42f1f"
+version = "9.17.39"
+modids = ["Railcraft"]
+kind = "git"
+folder = "Railcraft"
+repo = "https://github.com/GTNewHorizons/Railcraft"
+tag = "9.17.39"
+commit = "d6f19c7c8bc6ccfce0cefbe4d3ddba2b76269ab8"
+evidence = "GTNewHorizons/Railcraft release 9.17.39 ships Railcraft-9.17.39.jar (same SHA-256)."
+
+[[jars]]
+jar = "randomboubles-1.1.7.jar"
+sha256 = "3770773a3975ac8ae6fc062bf3f44dfd683cc8671712dce9efd02af1f832cdee"
+version = "1.1.7"
+modids = ["randomboubles"]
+kind = "git"
+folder = "RandomBoubles"
+repo = "https://github.com/GTNewHorizons/RandomBoubles"
+tag = "1.1.7"
+commit = "2712fa771405056212b88aa9162d45b9a0b7908e"
+evidence = "GTNewHorizons/RandomBoubles release 1.1.7 ships randomboubles-1.1.7.jar (exact size match)."
+
+[[jars]]
+jar = "RandomThings-2.7.15.jar"
+sha256 = "2f25fd1126335f7140ddabe633d24c8d3fd8211d004293b798034af1e21013a2"
+version = "2.7.15"
+modids = ["RandomThings"]
+kind = "git"
+folder = "Random-Things"
+repo = "https://github.com/GTNewHorizons/Random-Things"
+tag = "2.7.15"
+commit = "b0b722b5299f11ae8a1673972725bcfff82d139f"
+evidence = "GTNewHorizons/Random-Things release 2.7.15 ships RandomThings-2.7.15.jar (same SHA-256)."
+
+[[jars]]
+jar = "RemoteIO-2.7.12.jar"
+sha256 = "aa2c70fd429a97182881b2448a8bcfa05d0cfe707b249d0bfbc6bfb7a835a6b7"
+version = "2.7.12"
+modids = ["RIO"]
+kind = "git"
+folder = "RemoteIO"
+repo = "https://github.com/GTNewHorizons/RemoteIO"
+tag = "2.7.12"
+commit = "6ce35dd8e97da999714deccfe3f24294e62d4549"
+evidence = "GTNewHorizons/RemoteIO release 2.7.12 ships RemoteIO-2.7.12.jar (exact size match)."
+
+[[jars]]
+jar = "roguelike-1.6.6-GTNH.jar"
+sha256 = "4fd9a362e517d3096432a7c9664d3bbcbb39b9e337c0175903a3a04ea8632f60"
+version = "1.6.6-GTNH"
+modids = ["Roguelike"]
+kind = "git"
+folder = "Roguelike-Dungeons"
+repo = "https://github.com/GTNewHorizons/Roguelike-Dungeons"
+tag = "1.6.6-GTNH"
+commit = "9ed3801fab3af2d39929b03d242ea08660c8b53d"
+evidence = "GTNewHorizons/Roguelike-Dungeons release 1.6.6-GTNH ships roguelike-1.6.6-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "RTG-1.2.1-GTNH.jar"
+sha256 = "cb63e4d1027097f55c5861617f32d531d905016326a94b05f28d4898762c712e"
+version = "1.2.1-GTNH"
+kind = "git"
+folder = "Realistic-Terrain-Generation"
+repo = "https://github.com/GTNewHorizons/Realistic-Terrain-Generation"
+tag = "1.2.1-GTNH"
+commit = "dc71af0fbacdee2edc4c8d7dba43abd672a4b951"
+evidence = "GTNewHorizons/Realistic-Terrain-Generation release 1.2.1-GTNH ships RTG-1.2.1-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "RWG-alpha-1.5.3.jar"
+sha256 = "fb5ee6c9927729c7dc82967542205084bd54bc032139502c69967b07268925fd"
+version = "alpha-1.5.3"
+modids = ["RWG"]
+kind = "git"
+folder = "Realistic-World-Gen"
+repo = "https://github.com/GTNewHorizons/Realistic-World-Gen"
+tag = "alpha-1.5.3"
+commit = "90d0d6cf9ea038a827f99efe77d6c94b205b6cfb"
+evidence = "GTNewHorizons/Realistic-World-Gen release alpha-1.5.3 ships RWG-alpha-1.5.3.jar (exact size match)."
+
+[[jars]]
+jar = "rwg2-2.0.10.jar"
+sha256 = "1a1030566de5d62c7e54569ae2d89ced5ba63825da557f94d77d70e8ba0b4781"
+version = "2.0.10"
+modids = ["rwg2"]
+kind = "git"
+folder = "Realistic-World-Gen-2"
+repo = "https://github.com/GTNewHorizons/Realistic-World-Gen-2"
+tag = "2.0.10"
+commit = "0fc67eec022b50bb3a6cad70c074732cad8b1201"
+evidence = "GTNewHorizons/Realistic-World-Gen-2 release 2.0.10 ships rwg2-2.0.10.jar (same SHA-256)."
+
+[[jars]]
+jar = "salisarcana-v2.10.0.jar"
+sha256 = "d24e266c2abe782b147321e830e026032a81b765b5cbd421e91cd9e5dd877451"
+version = "v2.10.0"
+modids = ["salisarcana"]
+kind = "git"
+folder = "Salis-Arcana"
+repo = "https://github.com/rndmorris/Salis-Arcana"
+tag = "v2.10.0"
+commit = "ac4bc6b2d30b578fb8f9868b22d265d9adfe99e8"
+evidence = "rndmorris/Salis-Arcana release v2.10.0 ships salisarcana-v2.10.0.jar (same SHA-256)."
+
+[[jars]]
+jar = "Schematica-1.12.9-GTNH.jar"
+sha256 = "f68dc2ff612a2e580514446d008d3a0b1fce2d6725f576d6c19b696f28652827"
+version = "1.12.9-GTNH"
+modids = ["Schematica"]
+kind = "git"
+folder = "Schematica"
+repo = "https://github.com/GTNewHorizons/Schematica"
+tag = "1.12.9-GTNH"
+commit = "6fb14389e83cb3b4af976ee2687384f62b6e9088"
+evidence = "GTNewHorizons/Schematica release 1.12.9-GTNH ships Schematica-1.12.9-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "ServerUtilities-2.5.12.jar"
+sha256 = "7ba8797a0385d30ea21ac3c29fcbbfb02b1e63b083c0d90d15af66c10acfffe7"
+version = "2.5.12"
+modids = ["serverutilities"]
+kind = "git"
+folder = "ServerUtilities"
+repo = "https://github.com/GTNewHorizons/ServerUtilities"
+tag = "2.5.12"
+commit = "2b9a2e3821471bb8778ebeae0395d882127d9837"
+evidence = "GTNewHorizons/ServerUtilities release 2.5.12 ships ServerUtilities-2.5.12.jar (same SHA-256)."
+
+[[jars]]
+jar = "SGCraft-1.4.16-GTNH.jar"
+sha256 = "a455e2c4f865b2210c8c3ac87cb08c70d75d17f9a2bc99685165cbde7a9d1c73"
+version = "1.4.16-GTNH"
+modids = ["SGCraft"]
+kind = "git"
+folder = "SGCraft"
+repo = "https://github.com/GTNewHorizons/SGCraft"
+tag = "1.4.16-GTNH"
+commit = "631c0502849ed40166f8600f728a0d14e0d3deeb"
+evidence = "GTNewHorizons/SGCraft release 1.4.16-GTNH ships SGCraft-1.4.16-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "sharewhereiam-2.1.11.jar"
+sha256 = "6c5cfb3bcc87e64a6a38d7fd1458c42def6df69f545b0fe1d4f9adc0005dc0ee"
+version = "2.1.11"
+modids = ["sharewhereiam"]
+kind = "git"
+folder = "Share-Where-I-am"
+repo = "https://github.com/GTNewHorizons/Share-Where-I-am"
+tag = "2.1.11"
+commit = "f0210336590dedc3da1ae34d4f69a914ae67d140"
+evidence = "GTNewHorizons/Share-Where-I-am release 2.1.11 ships sharewhereiam-2.1.11.jar (exact size match)."
+
+[[jars]]
+jar = "simpleskinbackport-1.0.6-GTNH.jar"
+sha256 = "ae6bc70931d6bc5923277438cfc487cb3c80190785cda5629184f4ca96f69f36"
+version = "1.0.6-GTNH"
+modids = ["simpleskinbackport"]
+kind = "git"
+folder = "SimpleSkinBackport"
+repo = "https://github.com/GTNewHorizons/SimpleSkinBackport"
+tag = "1.0.6-GTNH"
+commit = "a28893417b2c4a341fb6255a93937b9272699b07"
+evidence = "GTNewHorizons/SimpleSkinBackport release 1.0.6-GTNH ships simpleskinbackport-1.0.6-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "sleepingbag-0.3.2.jar"
+sha256 = "fe75b3d755bece34580f21f77ccbe079c171646be9352c40f2a5f3ef18ec8ebf"
+version = "0.3.2"
+modids = ["sleepingbag"]
+kind = "git"
+folder = "SleepingBags"
+repo = "https://github.com/GTNewHorizons/SleepingBags"
+tag = "0.3.2"
+commit = "3ad74ad1ccdd4a81064385e858d0eb23743b2ecc"
+evidence = "GTNewHorizons/SleepingBags release 0.3.2 ships sleepingbag-0.3.2.jar (exact size match)."
+
+[[jars]]
+jar = "sparkNH-1.0.5.jar"
+sha256 = "dfc0bf2055e9da18c301fbb120019a1fddbf9d2ba73b672c98e22e6c2055f2de"
+kind = "unpublished"
+evidence = "Not in the earlier list."
+
+[[jars]]
+jar = "SpecialMobs-3.7.10.jar"
+sha256 = "9097cc21fe5956cdba704edff7b2b3d38a1b72a401b066f419d435ce25a786ad"
+version = "3.7.10"
+modids = ["SpecialMobs"]
+kind = "git"
+folder = "SpecialMobs"
+repo = "https://github.com/GTNewHorizons/SpecialMobs"
+tag = "3.7.10"
+commit = "1ac272eefb54b2571cd8f0c5fa8783079562ea4c"
+evidence = "GTNewHorizons/SpecialMobs release 3.7.10 ships SpecialMobs-3.7.10.jar (exact size match)."
+
+[[jars]]
+jar = "SpiceOfLife-2.2.13-carrot.jar"
+sha256 = "a26c304316659fdb9c66f0eea56dd6653ecf0023a1c587724cf70b21c8858216"
+version = "2.2.13-carrot"
+modids = ["SpiceOfLife"]
+kind = "git"
+folder = "SpiceOfLife"
+repo = "https://github.com/GTNewHorizons/SpiceOfLife"
+tag = "2.2.13-carrot"
+commit = "b4776933867f413742241099e1b3405cc5baa036"
+evidence = "GTNewHorizons/SpiceOfLife release 2.2.13-carrot ships SpiceOfLife-2.2.13-carrot.jar (exact size match)."
+
+[[jars]]
+jar = "StevesAddons-0.15.5.jar"
+sha256 = "111dd1a4862c46e1d7adf592ddf612440d6f274a1c134a1fcd8bc029ab338809"
+version = "0.15.5"
+modids = ["StevesAddons"]
+kind = "git"
+folder = "StevesAddons"
+repo = "https://github.com/GTNewHorizons/StevesAddons"
+tag = "0.15.5"
+commit = "05bdfe222d5f2e5dd6bc70ebce7e23e07196e35b"
+evidence = "GTNewHorizons/StevesAddons release 0.15.5 ships StevesAddons-0.15.5.jar (exact size match)."
+
+[[jars]]
+jar = "StevesCarts-2.3.15.jar"
+sha256 = "9943eb6a0bcb38442884fbde7fce7811f0f0b79e3ae1475d6d606692d3a271b6"
+version = "2.3.15"
+modids = ["StevesCarts"]
+kind = "git"
+folder = "SC2"
+repo = "https://github.com/GTNewHorizons/SC2"
+tag = "2.3.15"
+commit = "6b774314024503c3ab444c1b0411eecf78bd0bd6"
+evidence = "GTNewHorizons/SC2 release 2.3.15 ships StevesCarts-2.3.15.jar (exact size match)."
+
+[[jars]]
+jar = "StevesFactoryManager-1.3.13-GTNH.jar"
+sha256 = "8e19d468227d5c80859b31bc42b9abe3f4de04d338b0bd68a566f579fcb4039c"
+version = "1.3.13-GTNH"
+modids = ["StevesFactoryManager"]
+kind = "git"
+folder = "Steve-s-Factory-Manager"
+repo = "https://github.com/GTNewHorizons/Steve-s-Factory-Manager"
+tag = "1.3.13-GTNH"
+commit = "d746b5910d9a2290f808d350d6a72f7b202d8b0b"
+evidence = "GTNewHorizons/Steve-s-Factory-Manager release 1.3.13-GTNH ships StevesFactoryManager-1.3.13-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "StorageDrawers-2.2.31-GTNH.jar"
+sha256 = "c665572acefc4b6e36e82f960e4fe8dfa05a9ba30e9ae5c96bdde4640a27488b"
+version = "2.2.31-GTNH"
+modids = ["StorageDrawers","StorageDrawersBop","StorageDrawersErebus","StorageDrawersForestry","StorageDrawersMisc","StorageDrawersNatura"]
+kind = "git"
+folder = "StorageDrawers"
+repo = "https://github.com/GTNewHorizons/StorageDrawers"
+tag = "2.2.31-GTNH"
+commit = "b8c869a418e23cb4e94ca3431065ccf191097652"
+evidence = "GTNewHorizons/StorageDrawers release 2.2.31-GTNH ships StorageDrawers-2.2.31-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "structurecompat-0.7.5.jar"
+sha256 = "667c6e0ef5a498606045005a449aee8224419285f039e963579bddcfa07b5758"
+version = "0.7.5"
+modids = ["structurecompat"]
+kind = "git"
+folder = "StructureCompat"
+repo = "https://github.com/GTNewHorizons/StructureCompat"
+tag = "0.7.5"
+commit = "93da3e1caeef366d3cd1ff25e823d9ede46806a4"
+evidence = "GTNewHorizons/StructureCompat release 0.7.5 ships structurecompat-0.7.5.jar (exact size match)."
+
+[[jars]]
+jar = "structurelib-1.4.47.jar"
+sha256 = "b434f3fa8be3e3f9d27bbba028a6284654bead5d4a5eb5ada88b5116187b9d90"
+version = "1.4.47"
+modids = ["structurelib"]
+kind = "git"
+folder = "StructureLib"
+repo = "https://github.com/GTNewHorizons/StructureLib"
+tag = "1.4.47"
+commit = "0b5f4aa433e52fc8338e7f26ab520044bbb69c27"
+evidence = "GTNewHorizons/StructureLib release 1.4.47 ships structurelib-1.4.47.jar (exact size match)."
+
+[[jars]]
+jar = "supersolarpanel-1.1.5.jar"
+sha256 = "bd33fbdaa3f467838dfa996aa5bb382f46d045e5558fbe09976b614e56f0789b"
+version = "1.1.5"
+modids = ["supersolarpanel"]
+kind = "git"
+folder = "supersolarpanels"
+repo = "https://github.com/GTNewHorizons/supersolarpanels"
+tag = "1.1.5"
+commit = "ae2a5d9e56472f838f6af49cf78066cf44a8c32b"
+evidence = "GTNewHorizons/supersolarpanels release 1.1.5 ships supersolarpanel-1.1.5.jar (exact size match)."
+
+[[jars]]
+jar = "SuperTic-1.5.6.jar"
+sha256 = "414800517724323e1209403d4530868439055392c7b8ac8cd98b300b8ecbd626"
+version = "1.5.6"
+modids = ["SuperTic"]
+kind = "git"
+folder = "Super-TiC"
+repo = "https://github.com/GTNewHorizons/Super-TiC"
+tag = "1.5.6"
+commit = "518ab3c8d36ac824d50efbde9c05005c272a5b8c"
+evidence = "GTNewHorizons/Super-TiC release 1.5.6 ships SuperTic-1.5.6.jar (exact size match)."
+
+[[jars]]
+jar = "Tainted-Magic-7.7.9-GTNH.jar"
+sha256 = "e8c0503124b6e86909afa857850b5c089ed610e2c8f336474dcbd4f8124c078e"
+version = "7.7.9-GTNH"
+modids = ["TaintedMagic"]
+kind = "git"
+folder = "Tainted-Magic"
+repo = "https://github.com/GTNewHorizons/Tainted-Magic"
+tag = "7.7.9-GTNH"
+commit = "14588b041ff9cb3d2b505771ef48bbf2f7716ff5"
+evidence = "GTNewHorizons/Tainted-Magic release 7.7.9-GTNH ships Tainted-Magic-7.7.9-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "tasknh-0.14.6.jar"
+sha256 = "fd0337f13090eb945583bc755a8488e9bcc130a1608097d299bea49df651b4cd"
+version = "0.14.6"
+modids = ["tasknh"]
+kind = "git"
+folder = "TaskNH"
+repo = "https://github.com/GTNewHorizons/TaskNH"
+tag = "0.14.6"
+commit = "a5319aa5c802fedfa6051cdea872044ebd391848"
+evidence = "GTNewHorizons/TaskNH release 0.14.6 ships tasknh-0.14.6.jar (same SHA-256)."
+
+[[jars]]
+jar = "tcnodetracker-1.4.6.jar"
+sha256 = "4cfc64856bdceee954dcb43d87d6bd1603f17342ba95b6357fd28234e95c8156"
+version = "1.4.6"
+modids = ["tcnodetracker"]
+kind = "git"
+folder = "TCNodeTracker"
+repo = "https://github.com/GTNewHorizons/TCNodeTracker"
+tag = "1.4.6"
+commit = "070c0226be6189dcfc003a99106ff0b6ab902fea"
+evidence = "GTNewHorizons/TCNodeTracker release 1.4.6 ships tcnodetracker-1.4.6.jar (exact size match)."
+
+[[jars]]
+jar = "TConstruct-1.14.126-GTNH.jar"
+sha256 = "9f7d657d8211b217b41db0a54b4b45806e0756776dd378400e7c307878f2b4d9"
+version = "1.14.126-GTNH"
+modids = ["TConstruct"]
+kind = "git"
+folder = "TinkersConstruct"
+repo = "https://github.com/GTNewHorizons/TinkersConstruct"
+tag = "1.14.126-GTNH"
+commit = "54b88aafc3662c422f5a0b26f581b716eb120348"
+evidence = "GTNewHorizons/TinkersConstruct release 1.14.126-GTNH ships TConstruct-1.14.126-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "Textures_Patcher-1.0.8-release-93de93f.jar"
+sha256 = "e8e0f23cacf190167832d9c6b8f36658e7e282dd64598995f7454aacbdb832b7"
+kind = "unpublished"
+evidence = "Not in the earlier list."
+
+[[jars]]
+jar = "TGregworks-1.7.10-GTNH-1.0.34.jar"
+sha256 = "2ec79a3ff66d91be086fe425deacebda0d2f12e2aa08d7ea08d07b0f0b39745f"
+version = "1.7.10-GTNH-1.0.34"
+modids = ["TGregworks"]
+kind = "git"
+folder = "TinkersGregworks"
+repo = "https://github.com/Vexatos/TinkersGregworks"
+commit = "7ce0402fe4a46a9783104bec2697ab43f3e2ede4"
+evidence = "Vexatos/TinkersGregworks branch GT-NH commit 7ce0402f (PR #70, 2026-10-27 21:11Z), matching files.vexatos.com JAR built 2026-10-27 22:11 CET."
+
+[[jars]]
+jar = "Thaumcraft-1.7.10-4.2.3.5.jar"
+sha256 = "3dba9786966974701578a658d1bb369bf35bdf5f363079f5ac9c4910a39113be"
+version = "4.2.3.5"
+modids = ["Thaumcraft"]
+kind = "api-only"
+
+[[jars]]
+jar = "Thaumcraft4Tweaks-1.5.48.jar"
+sha256 = "e9db8af4ac27d3cc9e38e436d1b3eded33ba78e322b686e8722a3afdb184b984"
+version = "1.5.48"
+modids = ["tc4tweak"]
+kind = "git"
+folder = "TC4Tweaks"
+repo = "https://github.com/Glease/TC4Tweaks"
+tag = "1.5.48"
+commit = "b82251dc1c1dda4a4f2d15e1748324a0c8ead952"
+evidence = "Glease/TC4Tweaks tag 1.5.48."
+
+[[jars]]
+jar = "ThaumcraftMobAspects-1.2.1-GTNH.jar"
+sha256 = "929e86ec61d65850c18524e5153f5ecec4c8e9b08374fe21dd269bf2e66dfa65"
+version = "1.2.1-GTNH"
+modids = ["ThaumcraftMobAspects"]
+kind = "git"
+folder = "ThaumcraftMobAspects"
+repo = "https://github.com/GTNewHorizons/ThaumcraftMobAspects"
+tag = "1.2.1-GTNH"
+commit = "56dbe77359083f3122d20d7126222b1e30ff2256"
+evidence = "GTNewHorizons/ThaumcraftMobAspects release 1.2.1-GTNH ships ThaumcraftMobAspects-1.2.1-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "ThaumcraftResearchTweaks-1.4.1.jar"
+sha256 = "ddd589af29d228e5b141123d4540c3cebbe3712a61a1258e52a9d71a39dad7ff"
+version = "1.4.1"
+modids = ["ThaumcraftResearchTweaks"]
+kind = "git"
+folder = "thaumcraft-research-tweaks"
+repo = "https://github.com/GTNewHorizons/thaumcraft-research-tweaks"
+tag = "1.4.1"
+commit = "eefb52dc8e68c386b0a6c1702ff02f17251e5207"
+evidence = "GTNewHorizons/thaumcraft-research-tweaks release 1.4.1 ships ThaumcraftResearchTweaks-1.4.1.jar (exact size match)."
+
+[[jars]]
+jar = "Thaumic-Based-1.9.24.jar"
+sha256 = "6274475160b9ce325227366dcd763bbf2110e63a7a930273b83a4192e0b1fbc2"
+version = "1.9.24"
+modids = ["thaumicbases"]
+kind = "git"
+folder = "ThaumicBases"
+repo = "https://github.com/GTNewHorizons/ThaumicBases"
+tag = "1.9.24"
+commit = "746a31c0a8cd56c1128a3474fba903a5c09532a9"
+evidence = "GTNewHorizons/ThaumicBases release 1.9.24 ships Thaumic-Based-1.9.24.jar (same SHA-256)."
+
+[[jars]]
+jar = "Thaumic-Exploration-1.5.29-GTNH.jar"
+sha256 = "9a6f242ef439ef264a8ad5ecb686ff037161e5837b06eb9a2ab0b871b7adb8f5"
+version = "1.5.29-GTNH"
+modids = ["ThaumicExploration"]
+kind = "git"
+folder = "Thaumic_Exploration"
+repo = "https://github.com/GTNewHorizons/Thaumic_Exploration"
+tag = "1.5.29-GTNH"
+commit = "16723f1eceab6bb2da267ae92ed96a57d1c5948b"
+evidence = "GTNewHorizons/Thaumic_Exploration release 1.5.29-GTNH ships Thaumic-Exploration-1.5.29-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "thaumicboots-1.5.13.jar"
+sha256 = "753a9589b128c86fcd24bccfe13f4fc83d25e2efbfc832031e948d8bcac6206e"
+version = "1.5.13"
+modids = ["thaumicboots"]
+kind = "git"
+folder = "ThaumicBoots"
+repo = "https://github.com/GTNewHorizons/ThaumicBoots"
+tag = "1.5.13"
+commit = "8444b734ae3891c15af56e0c3c40242d664cc41a"
+evidence = "GTNewHorizons/ThaumicBoots release 1.5.13 ships thaumicboots-1.5.13.jar (exact size match)."
+
+[[jars]]
+jar = "thaumicenergistics-1.8.2-GTNH.jar"
+sha256 = "46260b92d68420584a7825d7611810fceead57ca41fb4c31c4d8bfc000ea41db"
+version = "1.8.2-GTNH"
+modids = ["thaumicenergistics"]
+kind = "git"
+folder = "ThaumicEnergistics"
+repo = "https://github.com/GTNewHorizons/ThaumicEnergistics"
+tag = "1.8.2-GTNH"
+commit = "2743978b76ff3afdd348730e818baecc06eab474"
+evidence = "GTNewHorizons/ThaumicEnergistics release 1.8.2-GTNH ships thaumicenergistics-1.8.2-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "ThaumicHorizons-1.8.30.jar"
+sha256 = "bf5aea5185490156ab18e3d5f57c07e0f300a1d325f45a5206ff84eabf4e841d"
+version = "1.8.30"
+modids = ["ThaumicHorizons"]
+kind = "git"
+folder = "ThaumicHorizons"
+repo = "https://github.com/GTNewHorizons/ThaumicHorizons"
+tag = "1.8.30"
+commit = "b8a1ef9188840ebf8ed47ca152cfb66254bd16f6"
+evidence = "GTNewHorizons/ThaumicHorizons release 1.8.30 ships ThaumicHorizons-1.8.30.jar (same SHA-256)."
+
+[[jars]]
+jar = "thaumicinsurgence-0.4.1.jar"
+sha256 = "0fe98f8e0b07a1749ad518954e00b7322d4f78b36dac6ff6da79962ac7b512e8"
+version = "0.4.1"
+modids = ["thaumicinsurgence"]
+kind = "git"
+folder = "thaumicinsurgence"
+repo = "https://github.com/GTNewHorizons/thaumicinsurgence"
+tag = "0.4.1"
+commit = "77193fa3b1dc111607b5b826e490b7d78e1335f9"
+evidence = "GTNewHorizons/thaumicinsurgence release 0.4.1 ships thaumicinsurgence-0.4.1.jar (exact size match)."
+
+[[jars]]
+jar = "ThaumicMachina-0.2.7-GTNH.jar"
+sha256 = "010a2fbbd461ff80879fb307bbcb60ca5951052106594b7cd03d16d3cd5f5444"
+version = "0.2.7-GTNH"
+modids = ["ThaumicMachina"]
+kind = "git"
+folder = "ThaumicMachina"
+repo = "https://github.com/GTNewHorizons/ThaumicMachina"
+tag = "0.2.7-GTNH"
+commit = "8afbcb9fd43c31b21fb7e8231d8a2566d0b9819a"
+evidence = "GTNewHorizons/ThaumicMachina release 0.2.7-GTNH ships ThaumicMachina-0.2.7-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "ThaumicTinkerer-2.12.36.jar"
+sha256 = "40e95d7c9208da283e3d3fba68720520f95ff91b2d46c1c6e1d1223303ae67f2"
+version = "2.12.36"
+modids = ["ThaumicTinkerer"]
+kind = "git"
+folder = "ThaumicTinkerer"
+repo = "https://github.com/GTNewHorizons/ThaumicTinkerer"
+tag = "2.12.36"
+commit = "ed3256c53168b749ec398c5c330576787b6a9718"
+evidence = "GTNewHorizons/ThaumicTinkerer release 2.12.36 ships ThaumicTinkerer-2.12.36.jar (same SHA-256)."
+
+[[jars]]
+jar = "TiCTooltips-1.4.2.jar"
+sha256 = "e95b5acc13f37a6be7752c52b4ef59955b1b0ee2eeedd8ae7475594987b13f47"
+version = "1.4.2"
+modids = ["TiCTooltips"]
+kind = "git"
+folder = "TiC-Tooltips"
+repo = "https://github.com/GTNewHorizons/TiC-Tooltips"
+tag = "1.4.2"
+commit = "c3e1b6036ee54ad5b8c6bdb6fe0a00206b9e8c2e"
+evidence = "GTNewHorizons/TiC-Tooltips release 1.4.2 ships TiCTooltips-1.4.2.jar (exact size match)."
+
+[[jars]]
+jar = "tinkersdefense-1.3.5.jar"
+sha256 = "fecdcfc8c626b774cb19f7bdee9d1469a22bfb297b174b221db950e695a813a8"
+version = "1.3.5"
+modids = ["tinkersdefense"]
+kind = "git"
+folder = "Tinkers-Defense"
+repo = "https://github.com/GTNewHorizons/Tinkers-Defense"
+tag = "1.3.5"
+commit = "139bc84dd4cdd90e0147b5d0808d8683f29f9b51"
+evidence = "GTNewHorizons/Tinkers-Defense release 1.3.5 ships tinkersdefense-1.3.5.jar (exact size match)."
+
+[[jars]]
+jar = "TMechworks-0.4.2.jar"
+sha256 = "cef6cf59023a70c6f2043bb341332b63c0bd2b2284656f08a1ccd5f49bc8f253"
+version = "0.4.2"
+modids = ["TMechworks"]
+kind = "git"
+folder = "TinkersMechworks"
+repo = "https://github.com/GTNewHorizons/TinkersMechworks"
+tag = "0.4.2"
+commit = "6274195147e30950d6bc8dbca0c1e4f26320f8bf"
+evidence = "GTNewHorizons/TinkersMechworks release 0.4.2 ships TMechworks-0.4.2.jar (exact size match)."
+
+[[jars]]
+jar = "TooMuchLoot-4.3.1-GTNH.jar"
+sha256 = "87c693a2fe07d11fc21388a76a1725c63f022f0fc97aaf997782a1626769b3a6"
+version = "4.3.1-GTNH"
+modids = ["TML"]
+kind = "git"
+folder = "TooMuchLoot"
+repo = "https://github.com/GTNewHorizons/TooMuchLoot"
+tag = "4.3.1-GTNH"
+commit = "bd1390184482009e0a46b1fb0376cdf4437d53fc"
+evidence = "GTNewHorizons/TooMuchLoot release 4.3.1-GTNH ships TooMuchLoot-4.3.1-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "torohealth-1.2.4.jar"
+sha256 = "9701dd64621d1a9776705949c2b561dd3effe9405eaaa7b1ff120d6329988e55"
+version = "1.2.4"
+modids = ["torohealthmod"]
+kind = "git"
+folder = "ToroHealth"
+repo = "https://github.com/GTNewHorizons/ToroHealth"
+tag = "1.2.4"
+commit = "07f4f3b1e4c8d5091a713a0bdff7dee157d7df70"
+evidence = "GTNewHorizons/ToroHealth release 1.2.4 ships torohealth-1.2.4.jar (exact size match)."
+
+[[jars]]
+jar = "Translocator-1.4.5.jar"
+sha256 = "4a79a47b0fe2b1faca406e3ad7cd3986f4411712d32356ab2e57f3e1622bb637"
+version = "1.4.5"
+modids = ["Translocator"]
+kind = "git"
+folder = "Translocators"
+repo = "https://github.com/GTNewHorizons/Translocators"
+tag = "1.4.5"
+commit = "d25e7e8937261c7a59da015d7eabbdad23bbf17a"
+evidence = "GTNewHorizons/Translocators release 1.4.5 ships Translocator-1.4.5.jar (exact size match)."
+
+[[jars]]
+jar = "TwilightForest-2.7.47.jar"
+sha256 = "958d07dbcb66958700eb4acd3a31b5119cccdb5dbf90850a964f51017c0c3130"
+version = "2.7.47"
+modids = ["TwilightForest"]
+kind = "git"
+folder = "twilightforest"
+repo = "https://github.com/GTNewHorizons/twilightforest"
+tag = "2.7.47"
+commit = "3b1f613ae5a66d6ae52dc0407c51cf632defc542"
+evidence = "GTNewHorizons/twilightforest release 2.7.47 ships TwilightForest-2.7.47.jar (exact size match)."
+
+[[jars]]
+jar = "txloader-1.9.2.jar"
+sha256 = "033743d4cc36915ac8257b799853130e4c149dc40905aed97f565285117ffabb"
+version = "1.9.2"
+modids = ["txloader"]
+kind = "git"
+folder = "TX-Loader"
+repo = "https://github.com/GTNewHorizons/TX-Loader"
+tag = "1.9.2"
+commit = "621da97e3b8c552afa5b89504fb111832c0c2a82"
+evidence = "GTNewHorizons/TX-Loader release 1.9.2 ships txloader-1.9.2.jar (exact size match)."
+
+[[jars]]
+jar = "UniLib-1.2.1+1.7.10-forge.jar"
+sha256 = "4270b8afe1a78f1e62542d48344ed3398e55c348de89837af568a4d25a2e0d22"
+version = "1.2.1"
+modids = ["unilib"]
+kind = "git"
+folder = "UniLib"
+repo = "https://gitlab.com/CDAGaming/UniLib"
+tag = "release/v1.2.1"
+commit = "43e518fd3dfa28a1ec030e2486059fc95f6e9ba5"
+evidence = "GitLab CDAGaming/UniLib tag release/v1.2.1."
+
+[[jars]]
+jar = "Universal-Singularities-8.15.4.jar"
+sha256 = "d2b9dec47c2f37cfb4b8d88ce7b9cb82a51331e39b8bef4ac2caba8ac2ee86bc"
+version = "8.15.4"
+modids = ["universalsingularities"]
+kind = "git"
+folder = "Universal-Singularities"
+repo = "https://github.com/GTNewHorizons/Universal-Singularities"
+tag = "8.15.4"
+commit = "113722dad2cf34048b102f9ae9e728783d6a081a"
+evidence = "GTNewHorizons/Universal-Singularities release 8.15.4 ships Universal-Singularities-8.15.4.jar (exact size match)."
+
+[[jars]]
+jar = "vendingmachine-0.4.107.jar"
+sha256 = "38dd2b4376fb7cc06784321d0611e1c5fc96660aa96e174028903cc13302dc22"
+version = "0.4.107"
+modids = ["vendingmachine"]
+kind = "git"
+folder = "VendingMachine"
+repo = "https://github.com/GTNewHorizons/VendingMachine"
+tag = "0.4.107"
+commit = "d8c97f250a97609e653c4330ec5a465ebc718ff5"
+evidence = "GTNewHorizons/VendingMachine release 0.4.107 ships vendingmachine-0.4.107.jar (same SHA-256)."
+
+[[jars]]
+jar = "VillageNames-4.5.22-GTNH.jar"
+sha256 = "1188c84a0c68dfa470c0a52f0e5c2ecc8ebc49f00dd7fef407af2793e01aa573"
+version = "4.5.22-GTNH"
+modids = ["VillageNames"]
+kind = "git"
+folder = "VillageNames"
+repo = "https://github.com/GTNewHorizons/VillageNames"
+tag = "4.5.22-GTNH"
+commit = "f9b05610e37bcfcae84744c1c8c34343fa8a6d27"
+evidence = "GTNewHorizons/VillageNames release 4.5.22-GTNH ships VillageNames-4.5.22-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "visualprospecting-1.5.42.jar"
+sha256 = "62698396e3c840668f541032c9d59966c6d3e19cc55d49f41d02e316f0c13672"
+version = "1.5.42"
+modids = ["visualprospecting"]
+kind = "git"
+folder = "VisualProspecting"
+repo = "https://github.com/GTNewHorizons/VisualProspecting"
+tag = "1.5.42"
+commit = "b85c353704f8bbca70badab5dfce8c41a92f9db6"
+evidence = "GTNewHorizons/VisualProspecting release 1.5.42 ships visualprospecting-1.5.42.jar (exact size match)."
+
+[[jars]]
+jar = "Waila-1.19.37.jar"
+sha256 = "58125fa617366b001cd26725aea101caa77c9d64faeca03b03a2c9d1e33e1713"
+version = "1.19.37"
+modids = ["Waila"]
+kind = "git"
+folder = "waila"
+repo = "https://github.com/GTNewHorizons/waila"
+tag = "1.19.37"
+commit = "0ac3d027dd2ccae4d5a7e56087b967492d0c3434"
+evidence = "GTNewHorizons/waila release 1.19.37 ships Waila-1.19.37.jar (same SHA-256)."
+
+[[jars]]
+jar = "WailaHarvestability-1.3.6-GTNH.jar"
+sha256 = "f947078e58bb765b79bda0100dfb6388b6dff6c8d1098827240f3204405254aa"
+version = "1.3.6-GTNH"
+modids = ["WailaHarvestability"]
+kind = "git"
+folder = "WailaHarvestability"
+repo = "https://github.com/GTNewHorizons/WailaHarvestability"
+tag = "1.3.6-GTNH"
+commit = "620c14b9d977cba2f1df5cf4471776b44e9d78cf"
+evidence = "GTNewHorizons/WailaHarvestability release 1.3.6-GTNH ships WailaHarvestability-1.3.6-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "WAILAPlugins-0.7.3.jar"
+sha256 = "6b73cc3279d8370852385217beacf8b082ff711106ef2cbc06d895493d6faf1a"
+version = "0.7.3"
+modids = ["wailaplugins"]
+kind = "git"
+folder = "WAILAPlugins"
+repo = "https://github.com/GTNewHorizons/WAILAPlugins"
+tag = "0.7.3"
+commit = "9cbc806e6b0b9bd5d06ccf4a9a1f7892b004a641"
+evidence = "GTNewHorizons/WAILAPlugins release 0.7.3 ships WAILAPlugins-0.7.3.jar (same SHA-256)."
+
+[[jars]]
+jar = "WanionLib-1.10.1.jar"
+sha256 = "9a4f227026798fb01cbad249bd489e479429336e082471d00e32cc6a15e12886"
+version = "1.10.1"
+modids = ["wanionlib"]
+kind = "git"
+folder = "WanionLib"
+repo = "https://github.com/GTNewHorizons/WanionLib"
+tag = "1.10.1"
+commit = "3c44ca57f43f3d8c3ce917602c7f08ad7d756c03"
+evidence = "GTNewHorizons/WanionLib release 1.10.1 ships WanionLib-1.10.1.jar (exact size match)."
+
+[[jars]]
+jar = "WarpTheory-1.5.11-GTNH.jar"
+sha256 = "b742a55020482f8003e64744c50d58eb07a0418b44148d4dbdf089ba1eaa4a21"
+version = "1.5.11-GTNH"
+modids = ["WarpTheory"]
+kind = "git"
+folder = "WarpTheory"
+repo = "https://github.com/GTNewHorizons/WarpTheory"
+tag = "1.5.11-GTNH"
+commit = "99edad4b240acefc55f6e92492d8fa97ae3dd47e"
+evidence = "GTNewHorizons/WarpTheory release 1.5.11-GTNH ships WarpTheory-1.5.11-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "Wawla-1.3.5-GTNH.jar"
+sha256 = "7e8f3b9b05b05c9c9e9903ff38a01f578a66f4b61ae256212957cd4fb951d16b"
+version = "1.3.5-GTNH"
+modids = ["wawla"]
+kind = "git"
+folder = "WAWLA"
+repo = "https://github.com/GTNewHorizons/WAWLA"
+tag = "1.3.5-GTNH"
+commit = "12d92802aca16e66cc73d18a240abb52308bbab5"
+evidence = "GTNewHorizons/WAWLA release 1.3.5-GTNH ships Wawla-1.3.5-GTNH.jar (exact size match)."
+
+[[jars]]
+jar = "WirelessCraftingTerminal-1.12.18.jar"
+sha256 = "a1ab563b3e360554626f098e030a86362301795bd046fa6edbb01080594a9574"
+version = "1.12.18"
+modids = ["ae2wct"]
+kind = "git"
+folder = "WirelessCraftingTerminal"
+repo = "https://github.com/GTNewHorizons/WirelessCraftingTerminal"
+tag = "1.12.18"
+commit = "1bc61fb2189bc854809f86107a26f59ba7b1c3b1"
+evidence = "GTNewHorizons/WirelessCraftingTerminal release 1.12.18 ships WirelessCraftingTerminal-1.12.18.jar (same SHA-256)."
+
+[[jars]]
+jar = "witchery-1.7.10-0.24.1.jar"
+sha256 = "68c331f624cea6c0827a31e96a6dce2e75461227c42da70f11ba765a8c6a8cec"
+version = "0.24.1"
+modids = ["witchery"]
+kind = "unpublished"
+
+[[jars]]
+jar = "WitcheryExtras-1.4.21.jar"
+sha256 = "b04bcc61c44295eff98d86d8c59240d2dcfbc48f2ebd9fd0d2c3676aa5d5084f"
+version = "1.4.21"
+modids = ["WitcheryExtras"]
+kind = "git"
+folder = "WitcheryExtras"
+repo = "https://github.com/GTNewHorizons/WitcheryExtras"
+tag = "1.4.21"
+commit = "e30c8648321e71a76e932b3c4513d6ebe973a25f"
+evidence = "GTNewHorizons/WitcheryExtras release 1.4.21 ships WitcheryExtras-1.4.21.jar (same SHA-256)."
+
+[[jars]]
+jar = "WitchingGadgets-1.8.55-GTNH.jar"
+sha256 = "cecabb75775737a5b395d7a9a5eb4b85cf80b663f4f0a524d9db9d48c4849812"
+version = "1.8.55-GTNH"
+modids = ["WitchingGadgets"]
+kind = "git"
+folder = "WitchingGadgets"
+repo = "https://github.com/GTNewHorizons/WitchingGadgets"
+tag = "1.8.55-GTNH"
+commit = "6b34c66598808080b4c75c1efba0161c6816e9b0"
+evidence = "GTNewHorizons/WitchingGadgets release 1.8.55-GTNH ships WitchingGadgets-1.8.55-GTNH.jar (same SHA-256)."
+
+[[jars]]
+jar = "worldedit-1.0.2.jar"
+sha256 = "0b1327662b816bae06d9d1c25c3eb2950d8a9f403a71fa9f15c2a10ba73b5dcc"
+version = "1.0.2"
+kind = "git"
+folder = "worldedit-gtnh"
+repo = "https://github.com/GTNewHorizons/worldedit-gtnh"
+tag = "1.0.2"
+commit = "07f7586287707e246550bea43d0bc7ba0077e7ad"
+evidence = "GTNewHorizons/worldedit-gtnh release 1.0.2 ships worldedit-1.0.2.jar (same SHA-256)."
+
+[[jars]]
+jar = "WorldEditCuiFe-v1.0.7-mf-1.7.10-10.13.4.1566.jar"
+sha256 = "fafc2dc319b50018e63712cfd087f1f32c112443e37dbdc1c09bf84bd2bc514a"
+kind = "unpublished"
+evidence = "Not in the earlier list."
+
+[[jars]]
+jar = "WR-CBE-1.7.13.jar"
+sha256 = "c7b04182edddfbd6088ee31024e4efbc73b88a6ec9be206ec20fe3ea914e03e5"
+version = "1.7.13"
+modids = ["WR-CBE|Addons","WR-CBE|Core","WR-CBE|Logic"]
+kind = "git"
+folder = "WirelessRedstone-CBE"
+repo = "https://github.com/GTNewHorizons/WirelessRedstone-CBE"
+tag = "1.7.13"
+commit = "176083580b3860355677ef45e0fda29de2631111"
+evidence = "GTNewHorizons/WirelessRedstone-CBE release 1.7.13 ships WR-CBE-1.7.13.jar (exact size match)."
+
+[[jars]]
+jar = "YAMCore-0.7.5.jar"
+sha256 = "7ff29db5b66525f9b1fab6d52d25e4c9adfe12aec52f5aa425d152599edaf02b"
+version = "0.7.5"
+modids = ["YAMCore"]
+kind = "git"
+folder = "Yamcl"
+repo = "https://github.com/GTNewHorizons/Yamcl"
+tag = "0.7.5"
+commit = "80ffa3ae9ff12a431092a24c197e9b606deda759"
+evidence = "GTNewHorizons/Yamcl release 0.7.5 ships YAMCore-0.7.5.jar (exact size match)."
+
+[[jars]]
+jar = "Ztones-1.7.10-2.2.2.jar"
+sha256 = "6420fda33493eaadf8a695333fbe5f016935c91d68713c918941a1f7856a0e27"
+version = "1.7.10"
+modids = ["Ztones"]
+kind = "unpublished"

@@ -1,0 +1,1 @@
+[{"modid": "${modId}", "name": "${modName}", "description": "Answers a local assistant's questions about recipes, quests and the world.", "version": "${modVersion}", "mcversion": "${minecraftVersion}", "authorList": []}]

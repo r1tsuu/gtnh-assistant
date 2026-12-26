@@ -1,0 +1,96 @@
+package dev.gtnhassistant.server;
+
+import com.google.gson.JsonObject;
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
+import dev.gtnhassistant.Api;
+import dev.gtnhassistant.GtnhAssistant;
+import dev.gtnhassistant.Machines;
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Properties;
+import net.minecraft.server.MinecraftServer;
+import net.minecraftforge.common.DimensionManager;
+
+public final class ServerHalf {
+    private final Api api;
+    private volatile Recipes recipes;
+    private volatile String indexFailure;
+
+    public ServerHalf(int port, Path token) throws IOException {
+        api = new Api(port, token);
+        api.route("/v1/health", request -> health());
+        api.route("/v1/items", request -> index().items());
+        api.route("/v1/recipes/maps", request -> index().maps());
+        api.route("/v1/recipes/query", request -> index().query(request));
+        api.route("/v1/machines", request -> Machines.describe(request));
+        api.route("/v1/player", request -> api.onGameThread(() -> World.player(request)));
+        api.route("/v1/containers", request -> api.onGameThread(() -> World.containers(request)));
+        if (Loader.isModLoaded("betterquesting")) {
+            api.route("/v1/quests", request -> api.onGameThread(Quests::all));
+            api.route("/v1/quests/progress", request -> api.onGameThread(() -> Quests.progress(request)));
+        }
+        FMLCommonHandler.instance().bus().register(this);
+        var indexer = new Thread(() -> {
+            try {
+                recipes = new Recipes();
+            } catch (Throwable error) {
+                indexFailure = error.toString();
+                GtnhAssistant.LOG.error("Reading the recipes failed", error);
+            }
+        }, "GTNH Assistant recipes");
+        indexer.setDaemon(true);
+        indexer.start();
+        api.start();
+        GtnhAssistant.LOG.info("The server half is on 127.0.0.1:" + port);
+    }
+
+    public void stop() {
+        FMLCommonHandler.instance().bus().unregister(this);
+        api.stop();
+    }
+
+    @SubscribeEvent
+    public void tick(TickEvent.ServerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) api.tick();
+    }
+
+    private Recipes index() throws Api.Refused {
+        if (indexFailure != null) throw new Api.Refused(500, "Reading the recipes failed: " + indexFailure);
+        var ready = recipes;
+        if (ready == null) throw new Api.Refused(503, "Still reading the recipes. Try again in a few seconds.");
+        return ready;
+    }
+
+    private Map<String, Object> health() {
+        var out = new LinkedHashMap<String, Object>();
+        out.put("half", "server");
+        out.put("pack", packVersion());
+        out.put("world", DimensionManager.getCurrentSaveRootDirectory().getAbsoluteFile().toPath().normalize().toString());
+        out.put("players", new ArrayList<>(java.util.List.of(MinecraftServer.getServer().getAllUsernames())));
+        var ready = recipes;
+        out.put("recipes", ready != null ? ready.summary() : indexFailure != null ? "failed: " + indexFailure : "loading");
+        return out;
+    }
+
+    static String packVersion() {
+        var properties = new Properties();
+        try (Reader in = Files.newBufferedReader(Loader.instance().getConfigDir().toPath().resolve("DreamCoreMod.properties"))) {
+            properties.load(in);
+        } catch (IOException missing) {
+            return null;
+        }
+        return properties.getProperty("displayedModpackVersion");
+    }
+
+    static String text(JsonObject request, String key) {
+        return request.has(key) && !request.get(key).isJsonNull() ? request.get(key).getAsString() : null;
+    }
+}

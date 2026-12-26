@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "gtnh": { "command": "bun", "args": ["mcp/src/main.ts"] }
+  }
+}

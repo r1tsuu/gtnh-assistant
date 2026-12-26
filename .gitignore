@@ -1,0 +1,8 @@
+.local/
+.sources/
+node_modules/
+mod/build/
+mod/.gradle/
+mod/run/
+*.token
+config.json

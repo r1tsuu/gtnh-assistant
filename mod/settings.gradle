@@ -1,0 +1,21 @@
+pluginManagement {
+    repositories {
+        maven {
+            // RetroFuturaGradle and GTNHGradle
+            name = 'GTNH Maven'
+            url = 'https://nexus.gtnewhorizons.com/repository/public/'
+            mavenContent {
+                includeGroup('com.gtnewhorizons')
+                includeGroupByRegex(/com\.gtnewhorizons\..+/)
+            }
+        }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+plugins {
+    id 'com.gtnewhorizons.gtnhsettingsconvention' version '2.0.34'
+}
+
+rootProject.name = 'gtnh-assistant'

@@ -1,0 +1,8 @@
+plugins {
+    id 'com.gtnewhorizons.gtnhconvention'
+}
+
+group = 'dev.gtnhassistant'
+// A fixed version, so the jar's name doesn't depend on git tags.
+version = '0.1.0'
+ext.modVersion = version

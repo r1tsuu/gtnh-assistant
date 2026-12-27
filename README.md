@@ -1,64 +1,58 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
-
 # gtnh-assistant
 
-Ask an AI anything about GT New Horizons or your own world, and get the answer from the running game.
+Ask Claude about GT New Horizons or your own world, and get the answer from the running game.
 
-- "I want to build 4 BBFs. How many coke ovens keep up, what do I still need, and what do I have?"
-- "Add a recipe chain for Iron Chest to my NEI bookmarks."
-- "Which roguelike dungeons has this world generated? Show me on a map."
-- "How do I build an Electric Blast Furnace? Draw it layer by layer."
+> [!WARNING]
+> This is very experimental. Expect bugs and breaking changes, and back up your world before you let it move items.
 
-It's a small Forge mod for the server and client, and an MCP server that Claude Code or T3 Code talks to. The mod hands over recipes, quests, containers and NEI. The MCP server searches, plans and reads the save. [docs/spec.md](docs/spec.md) has the design.
+[![Questions asked in the game: how the power is made, what happens to the copper ore, why the blast furnace stopped, where the dungeons are, and what to change about the storage](assets/demo.webp)](assets/demo.mp4)
 
-Built for GTNH 2.9.3 on Java 25, with the server and client on the same machine as the assistant. Nothing listens beyond `127.0.0.1`. The only thing it ever changes in the game is your NEI bookmarks, and only by adding a group.
+*Real answers, with the waiting sped up. Click for the full video, with sound.*
+
+It looks up recipes, quests, guides, what you own and what your machines are doing, plans builds, and draws maps and 3D models. If you ask, it also adds NEI bookmarks and moves or sorts the items in your chests. It never places blocks, makes items or runs commands.
 
 ## Install
 
-You need [Bun](https://bun.sh) and a JDK 25.
+You need GTNH 2.9.3 on Java 25, with the server and client on the same Linux machine or Mac, plus [Bun](https://bun.sh) and [Claude Code](https://claude.com/claude-code), signed in.
 
-1. Build the mod and install the packages:
+Stop the server and the game, then run this in the project's folder:
 
-   ```sh
-   bun install
-   (cd mod && ./gradlew build)
-   ```
+```sh
+bun run setup <server folder> <client folder>
+```
 
-2. Stop the server and the game. Copy `mod/build/libs/gtnh-assistant-0.1.0.jar` into both `mods` folders, then start them again. Players without the mod can still join.
-3. Copy `config.example.json` to `config.json` and set the folders, your player name and your UUID. The UUID is in the server's `usercache.json`.
-4. Open this folder in Claude Code. It picks up the MCP server from `.mcp.json` and the skill from `.claude/skills`. Ask it to run `suggest_base`, and put the base it finds in `config.json`. Only containers in your bases count as yours.
+It asks where your base is, builds the mod and installs it on both sides. Start them again and press `H`.
 
-To use it from other folders, add the same server to that client's MCP settings, with the full path to `mcp/src/main.ts`.
+To update, pull and run `bun run setup` again. Your settings in `config.json` stay.
 
-Each half writes a token to its `config/gtnh-assistant.token` on first start. If a port is taken, change it in `config/gtnhassistant.cfg` and in `config.json`.
+## Use
 
-## Pictures
+Press `H` in the game, or ask from Claude Code in this folder.
 
-The assistant can draw maps, plans with item icons, and multiblocks. The game and JourneyMap do the drawing, so nothing in them is made up. Maps work with the game closed. The rest needs the client in a world, though icons are kept after the first time.
+- Pick the model and how long it thinks next to Send. The - and + at the top change the text size.
+- Drag a 3D model to turn it, or click Expand to see it on the whole screen.
+- Click a chest or machine in an answer to see it outlined through walls.
+- Click an item for its recipes in NEI, or right-click it for its uses.
+- Ask for a page if you want to keep something. It stays in the sidebar.
+- Stay near your chests while it sorts or moves things. Moves can be undone, sorting can't.
 
-Pictures go in `.local/images`, and icons in `.local/icons`. Delete the icons after changing your resource pack. Both have GTNH's textures in them, so git ignores them.
+## Mod sources (optional)
 
-## Sources
-
-`search_source` looks through the code of every mod in the pack. Fetch it once:
+To let it look things up in the code of the pack's mods, fetch that once. It takes about 3 GB, and needs `git`, `curl` and `unzip`.
 
 ```sh
 bun run sources:fetch
 ```
 
-This checks out 230 repositories at the exact commits in `sources/sources.toml`, then decompiles Minecraft and the mods without public source. It needs a JDK 25, `git`, `curl` and `unzip`, about 3 GB of disk, and downloads both GTNH packs unless gtnh-profiles has them cached.
-
-Add `--from <mods folder>` for jars that aren't in the official packs, or `--decompile IC2` to decompile one again. After a pack update, `bun run sources:pin` works out the new commits.
-
-GTNH's code stays in `.sources/`, which git ignores. Don't commit it.
-
 ## Development
 
 ```sh
-bun test mcp sources
+bun run dev         # a GTNH server and client to try it in
+bun run playground  # checks the storage tools in there
+bun run test
 bun run typecheck
-bun mcp/call.ts status plan_build '{"targets":[{"item":"Iron Chest","count":1}]}'
-bun mcp/check-nei.ts 60
 ```
 
-`call.ts` runs tools from a shell. `check-nei.ts` compares the server's recipes with NEI's for random items, and needs both halves running. Point `GTNH_ASSISTANT_CONFIG` at another config file to use a test server. Never develop against a world you care about.
+`bun run dev` needs only Bun. The first time it downloads the pack, textures and shaders (1.5 GB) to `.local/`. Then you're in a small LV base in a real GTNH world, with a dungeon nearby, away from any world you play. Closing the game stops it all.
+
+[docs/spec.md](docs/spec.md) has the design, and [how to add your own base](docs/spec.md#what-was-tested).

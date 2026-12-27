@@ -1,7 +1,8 @@
 // What's in the world: the running server for loaded chunks, and the save files for the rest.
 import { realpath } from "node:fs/promises";
-import { type Container, type Half, type Held, Offline, type Player, Refused, type ServerHealth } from "./api.ts";
+import { type Container, type Half, type Held, Offline, type Player, Refused, type ServerHealth, type Store } from "./api.ts";
 import type { Base, Config } from "./config.ts";
+import type { Flows } from "./flows.ts";
 import type { Save, Stack, Tile } from "./save.ts";
 
 export type Place = {
@@ -12,6 +13,8 @@ export type Place = {
   machine?: string;
   items: Stack[];
   running?: { ticks: number; of: number };
+  /** The same for every ender chest or linked barrel that keeps the same items. */
+  shared?: string;
   live: boolean;
 };
 
@@ -29,6 +32,13 @@ const sum = (held: { item: string; count: number }[]): Stack[] => {
   for (const { item, count } of held) counts.set(item, (counts.get(item) ?? 0) + count);
   return [...counts].map(([item, count]) => ({ item, count }));
 };
+
+/** The places without those that show another one's items. The save can be behind, so a live one stays. */
+export function once(places: Place[]): Place[] {
+  const kept = new Map<string, Place>();
+  for (const place of places) if (place.shared && (!kept.has(place.shared) || (place.live && !kept.get(place.shared)!.live))) kept.set(place.shared, place);
+  return places.filter((place) => !place.shared || kept.get(place.shared) === place);
+}
 
 export const age = (at: Date | undefined): string => {
   if (!at) return "of unknown age";
@@ -72,7 +82,8 @@ export class World {
 
   private async saved(tile: Tile): Promise<Place> {
     const { dimension, position, machine, running } = tile;
-    return { dimension, position, block: machine ?? tile.id, items: await this.save.contents(tile), live: false, ...(machine && { machine }), ...(running && { running }) };
+    const shared = this.save.shared(tile);
+    return { dimension, position, block: machine ?? tile.id, items: sum(await this.save.contents(tile)), live: false, ...(shared && { shared: await this.save.together(shared) }), ...(machine && { machine }), ...(running && { running }) };
   }
 
   /** The containers and machines in a square. Loaded chunks come from the server, the others from the save. */
@@ -83,9 +94,9 @@ export class World {
     if (live) {
       const { chunks, containers } = await this.server.call<{ chunks: [number, number][]; containers: Container[] }>("containers", { dimension, x, z, radius });
       for (const [cx, cz] of chunks) loaded.add(`${cx},${cz}`);
-      for (const { position, block = "unknown", items = [], fluids = [], running } of containers) {
+      for (const { position, block = "unknown", items = [], fluids = [], running, shared } of containers) {
         const machine = block.startsWith("gregtech:gt.blockmachines@") ? block : undefined;
-        places.push({ dimension, position, block, items: sum([...items, ...fluids]), live: true, ...(machine && { machine }), ...(running && { running }) });
+        places.push({ dimension, position, block, items: sum([...items, ...fluids]), live: true, ...(shared && { shared: await this.save.together(shared) }), ...(machine && { machine }), ...(running && { running }) });
       }
     }
     const { chunks, unread } = await this.save.scan(dimension, { x, z, radius });
@@ -96,6 +107,48 @@ export class World {
       }
     }
     return { places, unread, live };
+  }
+
+  /** Chests, barrels, drawers and shulker boxes in the bases, as they are now. The save can't be changed, so it's no help here. */
+  async storage(): Promise<{ stores: (Store & { base: Base })[]; notes: string[] }> {
+    const offline = await this.notLive();
+    if (offline) throw new Error(offline);
+    if (!this.config.bases.length) throw new Error("No base is set in config.json, and only containers in a base count as the player's. suggest_base finds where their machines are.");
+    const stores: (Store & { base: Base })[] = [];
+    const notes: string[] = [];
+    for (const base of this.config.bases) {
+      const [x, z] = base.center;
+      try {
+        const found = await this.server.call<{ stores: Store[]; unloaded: number }>("storage", { dimension: base.dimension, x, z, radius: base.radius });
+        // Bases can overlap.
+        stores.push(...found.stores.filter((store) => !stores.some((other) => other.base.dimension === base.dimension && String(other.positions[0]) === String(store.positions[0]))).map((store) => ({ ...store, base })));
+        if (found.unloaded) notes.push(`${found.unloaded} chunks of ${base.name} aren't loaded, so their containers are missing here. They load when the player is near.`);
+      } catch (error) {
+        if (!(error instanceof Refused) || error.status !== 409) throw error;
+        notes.push(`${base.name}: ${error.message}`);
+      }
+    }
+    return { stores, notes };
+  }
+
+  /** The machines in the bases and what feeds what, as they are now. */
+  async flows(): Promise<{ all: (Flows & { dimension: number })[]; notes: string[] }> {
+    const offline = await this.notLive();
+    if (offline) throw new Error(offline);
+    if (!this.config.bases.length) throw new Error("No base is set in config.json, and this looks at the machines in a base. suggest_base finds where they are.");
+    const all: (Flows & { dimension: number })[] = [];
+    const notes: string[] = [];
+    for (const { name, dimension, center: [x, z], radius } of this.config.bases) {
+      try {
+        const flows = await this.server.call<Flows>("flows", { dimension, x, z, radius });
+        all.push({ ...flows, dimension });
+        if (flows.unloaded) notes.push(`${flows.unloaded} chunks of ${name} aren't loaded, so the machines there are missing here, and don't run either. They load when the player is near.`);
+      } catch (error) {
+        if (!(error instanceof Refused) || error.status !== 409) throw error;
+        notes.push(`${name}: ${error.message}`);
+      }
+    }
+    return { all, notes };
   }
 
   /** What the player carries and what's in containers in the bases. */
@@ -121,7 +174,7 @@ export class World {
     } catch (error) {
       notes.push(`No inventory: ${(error as Error).message}.`);
     }
-    const stock = new Map(sum([...places.flatMap((place) => place.items), ...(player?.items ?? [])]).map(({ item, count }) => [item, count]));
+    const stock = new Map(sum([...once(places).flatMap((place) => place.items), ...(player?.items ?? [])]).map(({ item, count }) => [item, count]));
     return { stock, places, notes, ...(player && { player }) };
   }
 

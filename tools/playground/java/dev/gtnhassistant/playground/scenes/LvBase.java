@@ -3,6 +3,15 @@ package dev.gtnhassistant.playground.scenes;
 import static dev.gtnhassistant.playground.Goods.charged;
 import static dev.gtnhassistant.playground.Goods.gt;
 import static dev.gtnhassistant.playground.Goods.item;
+import static gregtech.api.enums.MetaTileEntityIDs.Controller_SteamCentrifugeMulti;
+import static gregtech.api.enums.MetaTileEntityIDs.Controller_SteamMaceratorMulti;
+import static gregtech.api.enums.MetaTileEntityIDs.Controller_SteamWasherMulti;
+import static gregtech.api.enums.MetaTileEntityIDs.HIGH_PRESSURE_SOLAR_BOILER;
+import static gregtech.api.enums.MetaTileEntityIDs.Hatch_Input_Bus_Steam;
+import static gregtech.api.enums.MetaTileEntityIDs.Hatch_Input_Steam;
+import static gregtech.api.enums.MetaTileEntityIDs.Hatch_Output_Bus_Steam;
+import static gregtech.api.enums.MetaTileEntityIDs.SMALL_COAL_BOILER;
+import static net.minecraftforge.common.util.ForgeDirection.DOWN;
 import static net.minecraftforge.common.util.ForgeDirection.EAST;
 import static net.minecraftforge.common.util.ForgeDirection.NORTH;
 import static net.minecraftforge.common.util.ForgeDirection.SOUTH;
@@ -20,9 +29,12 @@ import net.minecraft.item.ItemStack;
 
 /**
  * A small LV base: a hall with one of every kind of storage, a row of machines on a battery buffer, a boiler and a
- * turbine, a bricked blast furnace, and an electric one that isn't finished.
+ * turbine, a bricked blast furnace, and an electric one that isn't finished. South of it are solar boilers, whose steam runs two
+ * turbines in the hall and a line of steam multiblocks that washes copper ore.
  */
 public final class LvBase {
+    private static final String WATER_PIPE = "pipeMediumPotin", STEAM_PIPE = "pipeLargePotin", ITEM_PIPE = "pipeMediumTin", TIN_CABLE = "cableGt04Tin";
+
     private LvBase() {}
 
     public static void describe(Scene scene) {
@@ -32,6 +44,10 @@ public final class LvBase {
         scene.block("minecraft:furnace").at(-6, 9);
         storage(scene);
         machines(scene);
+        steam(scene);
+        ore(scene);
+        // Its rooms differ a little each time the world is generated.
+        scene.expect("It finds the dungeon next to the base", "find_in_world", "{\"structure\": \"roguelike_dungeon\"}", "\\n(8|9|10)\\d, [2-5]\\d: \\d+ spawners, y 9 to 50\\n");
     }
 
     private static void storage(Scene scene) {
@@ -58,8 +74,8 @@ public final class LvBase {
         scene.chest("Shulker box", "etfuturum:shulker_box").at(2, -9).facing(SOUTH).holds(3, item(Items.ender_pearl, 16));
         scene.chest("Compressed chest", "avaritiaddons:CompressedChest").at(4, -9).facing(SOUTH).holds(242, item(Items.gold_ingot, 64));
         scene.chest("Infinity chest", "avaritiaddons:InfinityChest").at(6, -9).facing(SOUTH).holds(100, item(Items.quartz, 100_000)).countOnly();
-        scene.digitalChest("Super chest", "gregtech:gt.blockmachines@135").at(8, -9).facing(SOUTH).holds(item(Blocks.netherrack, 1), 1_234_567);
-        scene.digitalChest("Quantum chest", "gregtech:gt.blockmachines@125").at(10, -9).facing(SOUTH).holds(item(Blocks.end_stone, 1), 1_234_567);
+        scene.digitalChest("Super chest", ItemList.Super_Chest_LV).at(8, -9).facing(SOUTH).holds(item(Blocks.netherrack, 1), 1_234_567);
+        scene.digitalChest("Quantum chest", ItemList.Quantum_Chest_LV).at(10, -9).facing(SOUTH).holds(item(Blocks.end_stone, 1), 1_234_567);
 
         // Next to each other, so that the controller above reaches them all.
         var drawer = scene.drawers("Drawer", 1).at(-14, -6).facing(EAST).holds(0, cobble, 1000);
@@ -100,14 +116,90 @@ public final class LvBase {
             if (row[i] == ItemList.Machine_LV_E_Furnace) machine.input(item(Blocks.cactus, 64));
         }
         // 4x tin cable, since four batteries give 4 A. A thinner one burns.
-        scene.cable("gregtech:gt.blockmachines@1248").from(-4, 5).to(4, 5);
+        scene.cable(TIN_CABLE).from(-4, 5).to(4, 5);
         var buffer = scene.machine(ItemList.Battery_Buffer_2by2_LV).at(5, 5).facing(WEST);
-        for (int i = 0; i < 4; i++) buffer.input(charged(ItemList.Battery_RE_LV_Lithium));
-        scene.machine("gregtech:gt.blockmachines@100").at(9, 4);
+        // Nearly empty, so that the turbines have something to do for the first minutes.
+        for (int i = 0; i < 4; i++) buffer.input(charged(ItemList.Battery_RE_LV_Lithium, 10_000));
+        scene.machine(SMALL_COAL_BOILER).at(9, 4);
         scene.machine(ItemList.Generator_Steam_Turbine_LV).at(11, 4);
 
         scene.machine(ItemList.Machine_Bricked_BlastFurnace).at(22, 1, -2).multiblock();
         // Its hatches are missing.
         scene.machine(ItemList.Machine_Multi_BlastFurnace).at(22, 7).multiblock();
+    }
+
+    /**
+     * Water comes in at the back of a solar boiler, and steam goes out at the front. The turbines and the ore line have
+     * their own boilers: on one long pipe, the far end gets nothing. What's short of steam switches itself off.
+     */
+    private static void steam(Scene scene) {
+        scene.well().at(-14, -2, 14);
+        scene.cable(WATER_PIPE).at(-14, -1, 14);
+        scene.cable(WATER_PIPE).from(-14, 12).to(-14, 16);
+        scene.cable(WATER_PIPE).from(-13, 12).to(5, 12);
+        scene.cable(WATER_PIPE).from(-13, 16).to(-6, 16);
+
+        // 15 make 5400 L a second for the ore line in the south, which takes up to 4800.
+        for (int x = -12; x <= -5; x++) boiler(scene, x, 13);
+        for (int x = -12; x <= -6; x++) boiler(scene, x, 15);
+        scene.cable(STEAM_PIPE).from(-12, 14).to(-5, 14);
+        scene.cable(STEAM_PIPE).from(-5, 15).to(-5, 17);
+        scene.cable(STEAM_PIPE).from(-10, 18).to(9, 18);
+        for (int x : new int[] {-10, -6, 4}) scene.cable(STEAM_PIPE).at(x, 19);
+
+        // 9 make 3240 L a second for two turbines, which take 2990. Through the wall, and on to the battery buffer.
+        for (int x = -3; x <= 5; x++) boiler(scene, x, 13);
+        scene.cable(STEAM_PIPE).from(-3, 14).to(6, 14);
+        scene.cable(STEAM_PIPE).from(6, 9).to(6, 13);
+        for (int x : new int[] {5, 7}) {
+            scene.cable(STEAM_PIPE).at(x, 9);
+            scene.machine(ItemList.Generator_Steam_Turbine_LV).at(x, 8).facing(NORTH);
+        }
+        scene.cable(TIN_CABLE).from(5, 7).to(7, 7);
+        scene.cable(TIN_CABLE).at(5, 6);
+        scene.expect("It follows the steam from the boilers to the turbines", "machines", "{\"text\": \"turbine\"}", "9 Advanced Solar Boiler #\\d+ -> 17 Large Potin Fluid Pipe -> 2 Basic Steam Turbine");
+    }
+
+    /** A steel one. */
+    private static void boiler(Scene scene, int x, int z) {
+        scene.machine(HIGH_PRESSURE_SOLAR_BOILER).at(x, z).facing(z == 13 ? SOUTH : NORTH).hot();
+    }
+
+    /** Copper ore, crushed, washed, ground to pure dust, and to dust. Each machine starts with something to do. */
+    private static void ore(Scene scene) {
+        scene.supply("minecraft:chest").at(-12, 1, 21).facing(SOUTH).holds(gt(OrePrefixes.ore, Materials.Copper, 64), 27);
+        scene.hopper().at(-12, 21).facing(EAST);
+        grinder(scene, -10, gt(OrePrefixes.ore, Materials.Copper, 64));
+        // Its water comes from right under it.
+        scene.well().at(-6, -1, 21);
+        scene.machine(Controller_SteamWasherMulti).at(-6, 1, 22).facing(SOUTH).multiblock()
+            .hatch(Hatch_Input_Bus_Steam, -1, -1, -1, WEST, gt(OrePrefixes.crushed, Materials.Copper, 64))
+            .hatch(ItemList.Hatch_Input_LV, 0, -1, -1, DOWN)
+            .hatch(Hatch_Input_Steam, 0, -1, -2, NORTH)
+            .hatch(Hatch_Output_Bus_Steam, 7, -1, -1, EAST);
+        // A roof over its pool, which would freeze under the open sky here.
+        for (int x = -2; x <= 0; x++) for (int z = 20; z <= 22; z++) if (x != -1 || z != 21) scene.block("minecraft:glass").at(x, 3, z);
+        grinder(scene, 4, gt(OrePrefixes.crushedPurified, Materials.Copper, 64));
+        scene.machine(Controller_SteamCentrifugeMulti).at(9, 1, 23).facing(SOUTH).multiblock()
+            .hatch(Hatch_Input_Bus_Steam, -2, -1, -2, WEST, gt(OrePrefixes.dustPure, Materials.Copper, 64))
+            .hatch(Hatch_Input_Steam, 0, -1, -4, NORTH)
+            .hatch(Hatch_Output_Bus_Steam, 2, -1, -2, EAST);
+        scene.supply("minecraft:chest").at(12, 21).facing(SOUTH);
+        // What the next machine can't use goes past it, to a chest.
+        for (int x : new int[] {-8, 2, 6}) {
+            scene.cable(ITEM_PIPE).from(x, 21).to(x, 22);
+            scene.supply("minecraft:chest").at(x, 23).facing(SOUTH);
+        }
+        scene.expect("It follows the ore through the line, in order", "machines", "{\"text\": \"steam purifier\"}",
+            "\\nChest .*-> Hopper .*\\nHopper .*-> Steam Grinder .*\\nSteam Grinder .*-> Steam Purifier .*\\nSteam Purifier .*-> Steam Grinder .*\\nSteam Grinder .*-> Steam Separator .*\\nSteam Separator .*-> Chest ");
+        scene.expect("It leaves the ore in the chest that feeds the line", "list_containers", "{}", "^(?![^]*Copper Ore [^\\n]* take up)[^]*It FEEDS Hopper");
+        scene.expect("The whole ore line runs", "machines", "{\"text\": \"steam purifier\"}", "4 working on a recipe, 0 with a problem");
+    }
+
+    private static void grinder(Scene scene, int x, ItemStack ore) {
+        scene.machine(Controller_SteamMaceratorMulti).at(x, 1, 22).facing(SOUTH).multiblock()
+            .hatch(Hatch_Input_Bus_Steam, -1, -1, -1, WEST, ore)
+            .hatch(Hatch_Input_Steam, 0, -1, -2, NORTH)
+            .hatch(Hatch_Output_Bus_Steam, 1, -1, -1, EAST);
     }
 }

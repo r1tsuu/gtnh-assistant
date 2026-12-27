@@ -1,12 +1,13 @@
-// Builds a small base in a world of its own, and tries the assistant's storage tools on it.
+// A small base in a real GTNH world, on a server and client of its own that live in `.local/dev/`.
 //
-//   bun run playground <server folder> [<client folder>]   checks everything, and stops
-//   bun run playground <server folder> --open              leaves it running, to join and look around
-//   bun run playground <server folder> --scene full-chests  another place. lv-base is the usual one
+//   bun run dev                             starts both, and joins. Closing the game stops it all
+//   bun run dev --scene full-chests         another place. lv-base is the usual one
+//   bun run dev --keep                      the world as you left it, instead of a new one
+//   bun run dev --size 1600x900             the size of the game's window
+//   bun run playground                      tries the assistant's storage tools on it, without a client
+//   bun run playground --client             with one too, to compare sorting with a real click
 //
 // Places are described with builders, in java/dev/gtnhassistant/playground/scenes. Every check runs on each of them.
-// Give it a spare GTNH server, not the one you play on: it adds a test mod and changes the world's name while it runs,
-// and puts both back. With a client folder, it waits for that client to join, and compares sorting with a real one.
 import { openSync } from "node:fs";
 import { cp, mkdir, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -18,8 +19,9 @@ import { Half } from "../../mcp/src/api.ts";
 import { type Config, readConfig, root } from "../../mcp/src/config.ts";
 import { Save } from "../../mcp/src/save.ts";
 import { World } from "../../mcp/src/world.ts";
+import { game, once, PLAYER, PORT, PORTS, startClient, withLines } from "../game.ts";
 import { jdk } from "../jdk.ts";
-import { gameFolder, isRunning } from "../setup.ts";
+import { isRunning } from "../setup.ts";
 
 const WORLD = "GTNHAssistantPlayground";
 const MOD = "gtnh-assistant-playground.jar";
@@ -31,14 +33,21 @@ type Expected = { what: string; tool: string; arguments: Record<string, unknown>
 type Scene = { center: [number, number]; radius: number; spots: Spot[]; stock: Stock; expected: Expected[]; breaks: boolean };
 type Stock = Record<string, number>;
 
-const { values, positionals } = parseArgs({
-  allowPositionals: true,
-  options: { open: { type: "boolean", default: false }, scene: { type: "string", default: "lv-base" }, moves: { type: "string", default: "5000" }, seed: { type: "string", default: "1" } },
+const { values } = parseArgs({
+  options: {
+    dev: { type: "boolean", default: false },
+    keep: { type: "boolean", default: false },
+    client: { type: "boolean", default: false },
+    scene: { type: "string", default: "lv-base" },
+    moves: { type: "string", default: "5000" },
+    seed: { type: "string", default: "1" },
+    size: { type: "string", default: "1280x720" },
+  },
 });
-if (!positionals[0]) throw new Error("Usage: bun run playground <server folder> [<client folder>] [--scene lv-base] [--open] [--moves 5000] [--seed 1]");
-const serverDir = await gameFolder(positionals[0]);
-const clientDir = positionals[1] && (await gameFolder(positionals[1]));
-if (await isRunning(serverDir)) throw new Error("That server is running. Stop it first, and be sure it isn't the one you play on");
+const withClient = values.client || values.dev;
+const home = await jdk();
+const dirs = await game(home, withClient);
+for (const dir of [dirs.server, dirs.client]) if (await isRunning(dir).catch(() => false)) throw new Error("It's already running. Close that game first, or stop its server");
 
 let failed = 0;
 const say = (good: boolean, what: string, detail = "") => {
@@ -48,7 +57,7 @@ const say = (good: boolean, what: string, detail = "") => {
 const same = (a: unknown, b: unknown) => Bun.deepEquals(a, b);
 
 /** The real mod, and a second jar with only the playground's own classes. */
-async function buildMods(home: string) {
+async function buildMods() {
   const env = { ...process.env, JAVA_HOME: home };
   const copy = join(here, "mod");
   await $`./gradlew build --console=plain --quiet`.cwd(join(root, "mod")).env(env).quiet();
@@ -69,40 +78,51 @@ async function buildMods(home: string) {
   await $`${join(home, "bin", "jar")} cf ${jar} ${mine}`.cwd(classes);
 }
 
-/** Settings in a file for as long as this runs. */
-const undo: (() => Promise<unknown>)[] = [];
-async function setFile(path: string, change: (text: string) => string) {
-  const old = await Bun.file(path).text();
-  undo.push(() => Bun.write(path, old));
-  await Bun.write(path, change(old));
-}
-
 const main = join(root, "mod/build/libs/gtnh-assistant-0.1.0.jar");
 
-async function install() {
-  for (const dir of [serverDir, ...(clientDir ? [clientDir] : [])]) {
-    const mods = join(dir, "mods");
-    for (const [from, name] of [[main, "gtnh-assistant-0.1.0.jar"], [join(here, MOD), MOD]] as const) await cp(from, join(mods, name));
-    undo.push(() => rm(join(mods, MOD), { force: true }));
+/** Puts both mods in, and the world's settings. Says whether the world has to be built. */
+async function install(): Promise<boolean> {
+  for (const dir of [dirs.server, ...(withClient ? [dirs.client] : [])]) {
+    for (const [from, name] of [[main, "gtnh-assistant-0.1.0.jar"], [join(here, MOD), MOD]] as const) await cp(from, join(dir, "mods", name));
   }
-  await setFile(join(serverDir, "server.properties"), (text) => {
-    const set: Record<string, string> = { "level-name": WORLD, "level-type": "FLAT", "generator-settings": "", gamemode: "1", "force-gamemode": "true", difficulty: "0", "spawn-protection": "0", "online-mode": "false", "server-ip": "127.0.0.1", "max-tick-time": "-1", "generate-structures": "false" };
-    for (const [key, value] of Object.entries(set)) text = `${text.replace(new RegExp(`^${key}=.*\n?`, "m"), "").trimEnd()}\n${key}=${value}\n`;
-    return text;
+  const properties = Bun.file(join(dirs.server, "server.properties"));
+  await Bun.write(properties, withLines(await properties.text(), {
+    "server-ip": "127.0.0.1", "server-port": String(PORT), "online-mode": "false", "white-list": "false", "level-name": WORLD, "level-type": dirs.land.type, "level-seed": String(dirs.land.seed), "generator-settings": "",
+    "generate-structures": "true", gamemode: "1", "force-gamemode": "true", difficulty: "0", "spawn-protection": "0", "max-tick-time": "-1", motd: "GTNH Assistant playground",
+  }));
+  const world = join(dirs.server, WORLD);
+  if (values.dev && values.keep && (await Bun.file(join(world, "level.dat")).exists())) return false;
+  await rm(world, { recursive: true, force: true });
+  await cp(dirs.world, world, { recursive: true }).catch((error) => {
+    if (error.code !== "ENOENT") throw error;
   });
-  await rm(join(serverDir, WORLD), { recursive: true, force: true });
+  return true;
 }
 
-async function ports(dir: string): Promise<Record<string, number>> {
-  const text = await Bun.file(join(dir, "config/gtnhassistant.cfg")).text().catch(() => "");
-  return Object.fromEntries([...text.matchAll(/I:(serverPort|clientPort)=(\d+)/g)].map(([, key, port]) => [key, Number(port)]));
+/** The first time only: all the land, kept as it is for the next worlds. */
+async function generate(play: Half) {
+  await once(dirs.world, async (part) => {
+    let [next, of, told] = [0, 1, -1];
+    while (next < of) {
+      ({ next, of } = await play.call<{ next: number; of: number }>("play/generate", { radius: dirs.land.radius, from: next }));
+      const tenth = Math.floor((next / of) * 10);
+      if (tenth > told) console.log(`Generating the world, only this once: ${tenth * 10}%`);
+      told = tenth;
+    }
+    await cp(join(dirs.server, WORLD), part, { recursive: true });
+  });
 }
 
-async function start(home: string, server: Half, play: Half) {
+/** The client takes about as long to start as the server, and only joins once the base is there. */
+async function letIn(player: Bun.Subprocess, hands: Half) {
+  while (player.exitCode === null && !(await hands.call("play/join", { address: `127.0.0.1:${PORT}` }).then(() => true, () => false))) await Bun.sleep(500);
+}
+
+async function start(server: Half, play: Half) {
   const logFile = join(here, "server.log");
   const log = openSync(logFile, "a");
   const child = Bun.spawn([join(home, "bin/java"), "-Xms4G", "-Xmx4G", "-Dfml.readTimeout=180", "-Duser.language=en", "@java9args.txt", "-jar", "lwjgl3ify-forgePatches.jar", "nogui"], {
-    cwd: serverDir,
+    cwd: dirs.server,
     // The chat in the game answers from this config too.
     env: { ...process.env, GTNH_ASSISTANT_CONFIG: configFile },
     stdin: "pipe",
@@ -120,8 +140,11 @@ async function start(home: string, server: Half, play: Half) {
 }
 
 async function stop(child: Bun.Subprocess<"pipe">) {
-  child.stdin.write("stop\n");
-  child.stdin.flush();
+  // Ctrl+C reaches it as well, and then it's stopping already.
+  try {
+    child.stdin.write("stop\n");
+    child.stdin.flush();
+  } catch {}
   await Promise.race([child.exited, Bun.sleep(90_000).then(() => child.kill(9))]);
 }
 
@@ -197,31 +220,34 @@ async function checkSorting(play: Half, hands: Half, spots: Spot[], assistant: C
 
 async function run() {
   await mkdir(here, { recursive: true });
-  const home = await jdk();
   console.log("Building the mods");
-  await buildMods(home);
-  await install();
-  const [serverPorts, clientPorts] = [await ports(serverDir), clientDir ? await ports(clientDir) : {}];
+  await buildMods();
+  const isNew = await install();
   const written = {
-    server: { dir: serverDir, port: serverPorts.serverPort ?? 25590 },
-    ...(clientDir && { client: { dir: clientDir, port: clientPorts.clientPort ?? 25591 } }),
+    server: { dir: dirs.server, port: PORTS.server },
+    ...(withClient && { client: { dir: dirs.client, port: PORTS.client }, player: { name: PLAYER } }),
   };
   await Bun.write(configFile, JSON.stringify(written, null, 2));
-  let config = await readConfig(configFile);
-  const server = new Half("server", serverDir, config.server.port);
-  const play = new Half("server", serverDir, 25592);
+  const server = new Half("server", dirs.server, PORTS.server);
+  const play = new Half("server", dirs.server, 25592);
 
-  console.log("Starting the server");
-  await rm(join(here, "server.log"), { force: true });
-  let child = await start(home, server, play);
+  console.log(withClient ? "Starting the server and the client" : "Starting the server");
+  for (const name of ["server.log", "client.log"]) await rm(join(here, name), { force: true });
+  // Both take a while, so neither waits for the other.
+  const player = withClient ? await startClient(home, dirs, openSync(join(here, "client.log"), "a"), values.size) : undefined;
+  let child: Awaited<ReturnType<typeof start>> | undefined;
   try {
-    const { spots, stock, expected, breaks, center, radius } = await play.call<Scene>("play/build", { scene: values.scene });
+    child = await start(server, play);
+    if (isNew) await generate(play);
+    const { spots, stock, expected, breaks, center, radius } = await play.call<Scene>(isNew ? "play/build" : "play/find", { scene: values.scene });
     await Bun.write(configFile, JSON.stringify({ ...written, bases: [{ name: values.scene, dimension: 0, center, radius }] }, null, 2));
-    config = await readConfig(configFile);
-    const port = (await Bun.file(join(serverDir, "server.properties")).text()).match(/^server-port=(\d+)/m)?.[1];
-    if (values.open) {
-      console.log(`The base is ready. Join 127.0.0.1:${port}, and press Ctrl+C here when you're done`);
-      await new Promise<void>((done) => process.once("SIGINT", done));
+    const config = await readConfig(configFile);
+    const hands = new Half("client", dirs.client, 25593);
+    if (player) void letIn(player, hands);
+    if (values.dev) {
+      console.log(`The server is up on 127.0.0.1:${PORT}, and the client joins by itself. Close the game or press Ctrl+C to stop both.\nLogs are in ${here}`);
+      await Promise.race([player!.exited, child.exited, new Promise((done) => process.once("SIGINT", done))]);
+      console.log("Stopping");
       return;
     }
 
@@ -229,8 +255,15 @@ async function run() {
     const assistant = new Client({ name: "playground", version: "1" });
     await assistant.connect(new StdioClientTransport({ command: "bun", args: [join(root, "mcp/src/main.ts")], env: { ...(process.env as Record<string, string>), GTNH_ASSISTANT_CONFIG: configFile } }));
     for (const { what, tool, arguments: args, answer } of expected) {
-      const text = ((await assistant.callTool({ name: tool, arguments: args })).content as { text: string }[])[0]!.text;
-      const good = new RegExp(answer).test(text);
+      const ask = async () => ((await assistant.callTool({ name: tool, arguments: args })).content as { text: string }[])[0]!.text;
+      const right = new RegExp(answer);
+      let text = await ask();
+      // Multiblocks take five seconds to check their structure, and then some to start.
+      for (let more = 0; tool === "machines" && !right.test(text) && more < 20; more++) {
+        await Bun.sleep(1000);
+        text = await ask();
+      }
+      const good = right.test(text);
       say(good, what, good ? "" : text.slice(-600));
     }
 
@@ -257,9 +290,7 @@ async function run() {
       }
     }
 
-    if (clientDir) {
-      const hands = new Half("client", clientDir, 25593);
-      console.log(`Waiting for the client to join 127.0.0.1:${port}`);
+    if (withClient) {
       let joined = false;
       for (let i = 0; i < 300 && !joined; i++) {
         joined = await server.call<{ players: string[] }>("health").then(({ players }) => players.length === 1);
@@ -268,8 +299,8 @@ async function run() {
       if (joined) {
         await Bun.sleep(9000);
         await checkSorting(play, hands, spots, assistant).catch((error: Error) => say(false, "Sorting", error.message));
-      } else say(false, "Sorting: no client joined in 5 minutes");
-    } else console.log("  --   Sorting like a real click wasn't checked. That needs a client folder");
+      } else say(false, `Sorting: the client didn't join in 5 minutes. See ${join(here, "client.log")}`);
+    } else console.log("  --   Sorting like a real click wasn't checked. Add --client for that");
     await assistant.close();
 
     const world = new World(config, server, new Save(config.world));
@@ -279,19 +310,16 @@ async function run() {
     const saved = held((await new World(config, server, new Save(config.world)).belongings()).places);
     const differ = (other: typeof before) => Object.keys(before).filter((name) => !same(before[name], other[name])).map((name) => `${name} has ${JSON.stringify(other[name])}, not ${JSON.stringify(before[name])}`).join("; ").slice(0, 1500);
     say(same(saved, before), "Server off: the save has the same in every block", differ(saved));
-    child = await start(home, server, play);
+    child = await start(server, play);
     await play.call("play/find", { scene: values.scene });
     const after = held((await new World(config, server, new Save(config.world)).belongings()).places);
     say(same(after, before), "Server on again: still the same in every block", differ(after));
   } finally {
-    await stop(child);
+    player?.kill();
+    if (child) await stop(child);
   }
 }
 
-try {
-  await run();
-} finally {
-  for (const step of undo.reverse()) await step();
-}
-if (!values.open) console.log(failed ? `\n${failed} failed` : "\nAll good");
+await run();
+if (!values.dev) console.log(failed ? `\n${failed} failed` : "\nAll good");
 process.exit(failed ? 1 : 0);

@@ -24,6 +24,8 @@ const number = (tag: Tag | undefined): number | undefined => (typeof tag === "nu
 export class Save {
   private ids?: Promise<Map<number, string>>;
   private level?: Promise<Compound>;
+  private ender?: Promise<Compound>;
+  private barrels?: Promise<Compound>;
 
   constructor(readonly dir: string) {}
 
@@ -39,7 +41,7 @@ export class Save {
   }
 
   /** Registry names by the numbers this world gave them. */
-  private itemIds(): Promise<Map<number, string>> {
+  itemIds(): Promise<Map<number, string>> {
     return (this.ids ??= this.readLevel().then((level) => {
       const fml = level.FML;
       const data = isCompound(fml) ? fml.ItemData : undefined;
@@ -109,9 +111,34 @@ export class Save {
     return { chunks, unread };
   }
 
+  /** What EnderStorage and JABBA keep for linked chests and barrels. They write two files in turn, and note which was last. */
+  private async twin(folder: string): Promise<Compound> {
+    const last = (await Bun.file(join(this.dir, folder, "lock.dat")).bytes().catch(() => undefined))?.[0];
+    const file = Bun.file(join(this.dir, folder, `data${(last ?? 0) + 1}.dat`));
+    return (await file.exists()) ? readNbt(Buffer.from(await file.bytes())) : {};
+  }
+
   /** What a tile entity holds. */
   async contents(tile: Tile): Promise<Stack[]> {
-    return stacks(tile.nbt, await this.itemIds());
+    const ids = await this.itemIds();
+    if (tile.id !== "Ender Chest") return stacks(tile.nbt, ids);
+    const kept = (await (this.ender ??= this.twin("EnderStorage")))[enderChest(tile.nbt)];
+    return isCompound(kept) ? stacks(kept, ids) : [];
+  }
+
+  /** What a tile entity shares its items with, as the running server names it. Undefined when they're its own. */
+  shared(tile: Tile): string | undefined {
+    if (tile.id === "Ender Chest") return `ender:${enderChest(tile.nbt)}`;
+    return tile.nbt.linked === 1 && isBarrel(tile.nbt) ? `jabba:${number(tile.nbt.bspaceid)}` : undefined;
+  }
+
+  /** One name for all the barrels that are linked. Each only knows its own number. */
+  async together(shared: string): Promise<string> {
+    const id = shared.match(/^jabba:(\d+)$/)?.[1];
+    if (!id) return shared;
+    const { links } = await (this.barrels ??= this.twin("JABBA"));
+    const others = isCompound(links) && Array.isArray(links[id]) ? links[id].map(Number) : [];
+    return `jabba:${Math.min(Number(id), ...others)}`;
   }
 
   /** A player as of the last save. */
@@ -141,6 +168,27 @@ function tile(dimension: number, nbt: Compound): Tile {
   return out;
 }
 
+const enderChest = (nbt: Compound) => `${number(nbt.freq)}|${nbt.owner}|item`;
+const isBarrel = (nbt: Compound) => isCompound(nbt.storage) && nbt.storage.maxstacks !== undefined;
+
+/** A stack's item key, from the NBT the game writes for it. */
+function stackKey(tag: Tag | undefined, ids: Map<number, string>): string | undefined {
+  const name = isCompound(tag) ? ids.get(number(tag.id) ?? -1) : undefined;
+  return name && `${name}@${number((tag as Compound).Damage) ?? 0}`;
+}
+
+function drawers(nbt: Compound, slots: Compound[], ids: Map<number, string>): Stack[] {
+  // A creative upgrade gives items without end.
+  const upgrades = Array.isArray(nbt.Upgrades) ? nbt.Upgrades : [];
+  if (upgrades.some((upgrade) => stackKey(upgrade as Tag, ids) === "StorageDrawers:upgradeCreative@1")) return [];
+  return slots.flatMap((slot) => {
+    // Older saves have the item's number and damage beside the count.
+    const item = stackKey(slot.ItemStack ?? (slot.Item === undefined ? undefined : { id: slot.Item, Damage: slot.Meta ?? 0 }), ids);
+    const count = number(slot.Count) ?? 0;
+    return item && count > 0 ? [{ item, count }] : [];
+  });
+}
+
 /**
  * The stacks in every inventory inside `nbt`. An inventory is a list whose entries have a slot, which leaves out the
  * ghost items that filters and covers keep. Fluids are any compound with a fluid's name and an amount.
@@ -148,6 +196,15 @@ function tile(dimension: number, nbt: Compound): Tile {
 function stacks(nbt: Compound, ids: Map<number, string>): Stack[] {
   const counts = new Map<string, number>();
   const add = (item: string, count: number) => count > 0 && counts.set(item, (counts.get(item) ?? 0) + count);
+  if (nbt.Cap !== undefined && Array.isArray(nbt.Slots)) return drawers(nbt, (nbt.Slots as Tag[]).filter(isCompound), ids);
+  if (isBarrel(nbt)) {
+    const { alwaysProvide, amount, current_item } = nbt.storage as Compound;
+    const item = stackKey(current_item, ids);
+    return item && !alwaysProvide && number(amount)! > 0 ? [{ item, count: number(amount)! }] : [];
+  }
+  // A GregTech super or quantum chest, on top of its slots for what goes in and out.
+  const stored = stackKey(nbt.mItemStack, ids);
+  if (stored) add(stored, number(nbt.mItemCount) ?? 0);
   const walk = (tag: Tag, inList: boolean): void => {
     if (Array.isArray(tag)) {
       for (const each of tag) if (typeof each === "object") walk(each, true);
@@ -158,12 +215,8 @@ function stacks(nbt: Compound, ids: Map<number, string>): Stack[] {
     const id = number(tag.id);
     if (inList && id !== undefined && tag.Damage !== undefined && Object.keys(tag).some((key) => /slot$/i.test(key))) {
       const name = ids.get(id);
-      // Counts over a byte are kept beside the short one.
-      if (name) add(`${name}@${number(tag.Damage)}`, number(tag.Count) ?? 0);
-    } else if (inList && number(tag.Item) !== undefined && tag.Meta !== undefined) {
-      // Storage Drawers.
-      const name = ids.get(number(tag.Item)!);
-      if (name) add(`${name}@${number(tag.Meta)}`, number(tag.Count) ?? 0);
+      // Avaritia's infinity chest has stacks too big for the usual count.
+      if (name) add(`${name}@${number(tag.Damage)}`, number(tag.intCount) ?? number(tag.Count) ?? 0);
     }
     for (const [key, each] of Object.entries(tag)) if (typeof each === "object" && key !== "id") walk(each, false);
   };

@@ -18,13 +18,15 @@ import java.util.Map;
 import java.util.Properties;
 import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.common.DimensionManager;
+import org.apache.logging.log4j.Level;
 
 public final class ServerHalf {
     private final Api api;
     private volatile Recipes recipes;
     private volatile String indexFailure;
 
-    public ServerHalf(int port, Path token) throws IOException {
+    /** @param folder this project's folder, for the program that answers the chat. Empty when it isn't set. */
+    public ServerHalf(int port, Path token, String folder) throws IOException {
         api = new Api(port, token);
         api.route("/v1/health", request -> health());
         api.route("/v1/items", request -> index().items());
@@ -32,7 +34,14 @@ public final class ServerHalf {
         api.route("/v1/recipes/query", request -> index().query(request));
         api.route("/v1/machines", request -> Machines.describe(request));
         api.route("/v1/player", request -> api.onGameThread(() -> World.player(request)));
+        api.route("/v1/inspect", request -> api.onGameThread(() -> Inspect.answer(request)));
         api.route("/v1/containers", request -> api.onGameThread(() -> World.containers(request)));
+        api.route("/v1/storage", request -> api.onGameThread(() -> Storage.list(request)));
+        api.route("/v1/flows", request -> api.onGameThread(() -> Flows.read(request)));
+        api.route("/v1/storage/move", request -> api.onGameThread(() -> Storage.move(request)));
+        api.route("/v1/storage/kinds", request -> api.onGameThread(() -> Storage.kinds(request)));
+        api.route("/v1/storage/sort", request -> api.onGameThread(() -> Storage.sort(request)));
+        api.route("/v1/chat", request -> Chat.answer(folder, request));
         if (Loader.isModLoaded("betterquesting")) {
             api.route("/v1/quests", request -> api.onGameThread(Quests::all));
             api.route("/v1/quests/progress", request -> api.onGameThread(() -> Quests.progress(request)));
@@ -43,7 +52,7 @@ public final class ServerHalf {
                 recipes = new Recipes();
             } catch (Throwable error) {
                 indexFailure = error.toString();
-                GtnhAssistant.LOG.error("Reading the recipes failed", error);
+                GtnhAssistant.log(Level.ERROR, "Reading the recipes failed", error);
             }
         }, "GTNH Assistant recipes");
         indexer.setDaemon(true);

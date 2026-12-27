@@ -7,6 +7,7 @@ import com.google.gson.JsonParser;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -26,6 +27,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.apache.logging.log4j.Level;
 
 /**
  * JSON over HTTP on 127.0.0.1, for callers with the token. A route runs on an HTTP thread, and hands anything that
@@ -37,8 +40,13 @@ public final class Api {
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
 
     public interface Route {
-        /** What to answer, as anything Gson can write. */
+        /** What to answer, as anything Gson can write, or a {@link Stream}. */
         Object answer(JsonObject request) throws Exception;
+    }
+
+    /** An answer that's written while it's being made, on a thread of its own. */
+    public interface Stream {
+        void to(OutputStream out) throws IOException;
     }
 
     public interface Work<T> {
@@ -90,7 +98,15 @@ public final class Api {
     }
 
     public void route(String path, Route route) {
-        http.createContext(path, exchange -> handle(path, route, exchange));
+        http.createContext(path, exchange -> {
+            Stream stream = null;
+            try {
+                stream = handle(path, route, exchange);
+            } finally {
+                if (stream == null) exchange.close();
+            }
+            if (stream != null) start(stream, exchange);
+        });
     }
 
     public void start() {
@@ -109,10 +125,12 @@ public final class Api {
         if (next != null) next.run();
     }
 
+    /** Either the work runs and this gives its answer, or this says it didn't run. */
     public <T> T onGameThread(Work<T> work) throws Exception {
         var result = new CompletableFuture<T>();
+        var taken = new AtomicBoolean();
         waiting.add(() -> {
-            if (result.isDone()) return;
+            if (!taken.compareAndSet(false, true)) return;
             try {
                 result.complete(work.run());
             } catch (Throwable error) {
@@ -120,46 +138,66 @@ public final class Api {
             }
         });
         try {
-            return result.get(30, TimeUnit.SECONDS);
-        } catch (TimeoutException late) {
-            result.cancel(false);
-            throw new Refused(504, "The game didn't answer in 30 seconds. It may be paused or loading.");
+            try {
+                return result.get(30, TimeUnit.SECONDS);
+            } catch (TimeoutException late) {
+                if (taken.compareAndSet(false, true)) throw new Refused(504, "The game didn't answer in 30 seconds, so nothing was done. It may be paused or loading.");
+                return result.get();
+            }
         } catch (ExecutionException failure) {
             if (failure.getCause() instanceof Exception cause) throw cause;
             throw failure;
         }
     }
 
-    private void handle(String path, Route route, HttpExchange exchange) throws IOException {
-        try (exchange) {
-            String bearer = exchange.getRequestHeaders().getFirst("Authorization");
-            if (bearer == null || !MessageDigest.isEqual(authorization, bearer.getBytes(StandardCharsets.UTF_8))) {
-                send(exchange, 401, error("Missing or wrong token"));
-                return;
+    /** A long answer mustn't take a worker: what's writing it may need them to ask the game something. */
+    private static void start(Stream stream, HttpExchange exchange) {
+        var thread = new Thread(() -> {
+            try (exchange) {
+                exchange.getResponseHeaders().set("Content-Type", "application/x-ndjson; charset=utf-8");
+                exchange.sendResponseHeaders(200, 0);
+                try (var out = exchange.getResponseBody()) {
+                    stream.to(out);
+                }
+            } catch (IOException gone) {
+                GtnhAssistant.log(Level.DEBUG, "The caller left before the answer was done", gone);
             }
-            if (!exchange.getRequestURI().getPath().equals(path)) {
-                send(exchange, 404, error("Unknown path"));
-                return;
-            }
-            byte[] body = exchange.getRequestBody().readNBytes(MAX_BODY + 1);
-            if (body.length > MAX_BODY) {
-                send(exchange, 413, error("Request too large"));
-                return;
-            }
-            Object answer;
-            try {
-                String text = new String(body, StandardCharsets.UTF_8);
-                answer = route.answer(text.isBlank() ? new JsonObject() : new JsonParser().parse(text).getAsJsonObject());
-            } catch (Refused refused) {
-                send(exchange, refused.status, error(refused.getMessage()));
-                return;
-            } catch (Throwable failure) {
-                GtnhAssistant.LOG.error("A request failed on " + path, failure);
-                send(exchange, 500, error(failure.toString()));
-                return;
-            }
-            send(exchange, 200, answer);
+        }, "GTNH Assistant stream");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /** @return what's still to be written, or null when it has been answered */
+    private Stream handle(String path, Route route, HttpExchange exchange) throws IOException {
+        String bearer = exchange.getRequestHeaders().getFirst("Authorization");
+        if (bearer == null || !MessageDigest.isEqual(authorization, bearer.getBytes(StandardCharsets.UTF_8))) {
+            send(exchange, 401, error("Missing or wrong token"));
+            return null;
         }
+        if (!exchange.getRequestURI().getPath().equals(path)) {
+            send(exchange, 404, error("Unknown path"));
+            return null;
+        }
+        byte[] body = exchange.getRequestBody().readNBytes(MAX_BODY + 1);
+        if (body.length > MAX_BODY) {
+            send(exchange, 413, error("Request too large"));
+            return null;
+        }
+        Object answer;
+        try {
+            String text = new String(body, StandardCharsets.UTF_8);
+            answer = route.answer(text.isBlank() ? new JsonObject() : new JsonParser().parse(text).getAsJsonObject());
+        } catch (Refused refused) {
+            send(exchange, refused.status, error(refused.getMessage()));
+            return null;
+        } catch (Throwable failure) {
+            GtnhAssistant.log(Level.ERROR, "A request failed on " + path, failure);
+            send(exchange, 500, error(failure.toString()));
+            return null;
+        }
+        if (answer instanceof Stream stream) return stream;
+        send(exchange, 200, answer);
+        return null;
     }
 
     private static JsonObject error(String message) {

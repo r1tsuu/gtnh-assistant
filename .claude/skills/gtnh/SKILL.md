@@ -1,6 +1,6 @@
 ---
 name: gtnh
-description: Answer questions about GT New Horizons or the user's world with the gtnh MCP tools. Use for recipes, build costs, machine counts, what they own, where things are, quests, NEI bookmarks and how the pack's mods work.
+description: Answer questions about GT New Horizons or the user's world with the gtnh MCP tools. Use for recipes, build costs, machine counts, what they own, where things are, quests, NEI bookmarks, pages shown in the game, moving or sorting items in chests, and how the pack's mods work.
 ---
 
 # Answering GTNH questions
@@ -27,9 +27,58 @@ Run `plan_build` first, with `use_stock` false so the chain is complete. Then pa
 
 `find_in_world` reads the saved world. Things outside the player's bases may be natural chests they haven't found, so say how many there are and ask before giving coordinates. Dungeons they ask for by name are fine to list. Don't mention places the seed will put things in chunks they haven't generated.
 
+## Anything else about the world
+
+`inspect` shows what the game itself keeps, for questions the other tools weren't made for: the weather, the time, a game rule, health and effects, what they're looking at, why a machine stopped, the mobs around, lag, how often they died. Never say you can't see something about the world before trying it.
+
+1. Pick the closest of `world`, `player`, `block`, `entities` and `file`. "This" and "that machine" usually mean the block they look at, so leave out `position`.
+2. The answer is an outline. Go deeper with `path`, or use `find` with a word from the question.
+3. Not there? List the save's files with `of: "file"` and `find`. Mods keep teams, statistics, power networks and death inventories there. They're as old as the answer says.
+4. Names in raw data are the mod's own. If you don't know what a value means, look it up with `search_source` rather than guessing.
+
+Say it in the player's words: "rain in about 4 minutes", not `rainTime: 4800`. Leave out the seed, and places they haven't found, unless they ask.
+
+## "What are my machines doing" and "how is my power made"
+
+`machines` shows what each one does now, why it stopped, and what feeds what. It has already followed the pipes, so don't look at blocks one by one. With `text` it shows only the lines through one machine or product, from the source to the end.
+
+- For a line, give the chain in order with the pipes between, such as 9 Advanced Solar Boilers → large potin pipes → 2 Basic Steam Turbines → battery buffer. Machines side by side on one pipe are one step.
+- Lead with the answer, then what's wrong. Leave idle machines and byproduct chests to a few words. Link each step to its place where links work.
+- The rates are for this moment. A generator gives nothing while the batteries are full, and that's not a fault.
+- Compare what's made with what's used when they ask whether there's enough. A machine uses nothing between recipes, so what's used now can be less than what they all need.
+- If a line ends at AE2, EnderIO conduits or BuildCraft pipes, say that you can't see past them.
+
+## "Sort my chests" and "move X to Y"
+
+`sort_containers` tidies inside each chest, in the order of the player's own middle click. `move_items` moves things between chests, JABBA barrels and drawers, and to or from the player. Both change the world, so use them only when the user asks for it, never because it would help with something else.
+
+1. Read `list_containers` first. Use the keys and positions from it. Leave out `count` to move all of an item.
+2. If the user said exactly what goes where, do it. If you decide what goes where, such as a cleanup of the whole base, first show which chest gets what, and wait for a yes. "Sort my chests" on its own only needs `sort_containers`.
+3. Put everything that belongs together in one `move_items` call. It all happens or none of it does. Moves run in order, so empty a full chest before filling it.
+4. If it's refused, nothing moved. Read the reasons, look at `list_containers` again, and fix the plan. Don't move a smaller part instead without saying so.
+5. To undo a move, send it again with `from` and `to` swapped, last one first, with the counts from the answer. Sorting can't be undone.
+6. After sorting, say in a few words that it's in the order of their middle click. If the answer says some rules were left out, say that instead.
+
+It can't place or break blocks, and it can't touch machines, AE2, ender chests or GregTech's super and quantum chests. Say so when asked.
+
+## Suggesting storage
+
+`list_containers` ends with ideas when something could use a barrel, drawers or another chest. Mention the best one or two after the answer, in a sentence each, and leave the rest.
+
+- If a barrel or drawer they own has the item or is empty, offer to move it there.
+- If not, name one block, and check with `plan_build` that they can make it now. They place it. Then offer to fill it.
+- Don't bring up an idea again once they've said no.
+
 ## "How do I make X"
 
 `get_recipes` with the default source covers GregTech, crafting and smelting. For Thaumcraft, Botania, bees and other mods, use source `nei`, which needs the client in a world. If NEI has nothing either, try `quests` and `search_source`.
+
+## "How does X work" and "how do I set up Y"
+
+Start with `guides`: search it, then read the page or the section you need. It has the pack's own guides to GregTech multiblocks, power, overclocking and dimensions, AE2 and Thaumcraft, and the changelog of the latest big update, which is right where older advice isn't. Many multiblocks have no guide yet, and neither do most other mods. For those, use `machine_info`, `quests` and `search_source`.
+
+- A guide explains, and the other tools count. Take recipes, amounts and block counts from those, and say so when a guide has it different.
+- Give the user what they asked for, not the whole page. In the game, end with the page's link as `guides` gives it, such as `[Cable Loss](gregtech:power/cable_loss.md)`. Elsewhere, name the page.
 
 ## Pictures
 
@@ -40,6 +89,40 @@ Draw one when it shows something words don't: where things are (`draw_map`), a c
 - Only put dungeons on a map when the user asks about them.
 - Look at the picture before you send it. Then show it with `![what it shows](the path)`, using the full path. In a plain terminal, give the path instead.
 - Never make up a picture of the game another way.
+
+## Pages in the game
+
+`show_page` puts a page in the game, with the user's own item icons, NEI recipes and models they can turn. Use it only when the user asks for a page, or for something in the game they can come back to. In the game's own chat, `show_here` puts models and flowcharts right in the answer, so use that for everything else. The markup is the same. Both need GuideNH, which the pack has.
+
+- Give it an id such as `fourBlastFurnaces`. To change a page, send the same id again.
+- Get the numbers from `plan_build` first, as for any answer. The page doesn't update itself, so if it says what they have, say when that was.
+- If it comes back with errors, fix all of them and send it again.
+- Put the answer at the top and recipes in `<details>`, so the page stays short.
+
+The markup is Markdown with tags. Items are `modid:name:damage`, with a colon where the other tools have `@`.
+
+| For | Write |
+| --- | --- |
+| An item with its name | `<ItemLink id="gregtech:gt.blockcasings4:15" showIcon="left" />` |
+| Only its icon | `<ItemImage id="minecraft:clay_ball" />` |
+| A recipe | `<RecipesFor id="minecraft:brick" input="dreamcraft:UnfiredClayBrick" handlerId="smelting" limit="1" />` |
+| Something folded away | `<details>`, `<summary>Its title</summary>`, a blank line, the content, a blank line, `</details>` |
+| A model | `<GameScene interactive={true} width="200" height="190">` around `<ImportStructure src="./model.snbt" />`. With `wrap="square" align="right"` the text goes beside it, until `<br clear="all" />` |
+| A flowchart | `<Mermaid src="./flow.mmd" height="300">`, closed with `</Mermaid>` |
+| The pack's own page | `[here](gregtech:multiblocks/bricked_blast_furnace.md)` |
+| A tip | `> [!TIP]`, then a line of text. A list right after `[!TIP]` breaks it, so put a sentence between them |
+
+Recipes: `handlerId` picks the machine (`gt.recipe.macerator`, `gt.recipe.compressor`, `smelting`) and `handlerBlacklist="gt.recipe"` leaves crafting. `input` narrows it to the recipe you planned with, and `&` joins two inputs. Always set `limit`, or every recipe for the item shows up.
+
+Models: an asset such as `{size:[5,4,5],palette:[{Name:"gregtech:gt.blockcasings4"}],blocks:[{pos:[0,0,0],state:0,meta:15}]}`. `state` is the place in the palette. A GregTech machine is a `gregtech:gt.blockmachines` block that also has `nbt:{id:"BaseMetaTileEntity",mID:140,mFacing:2s}`, where `mID` is the item's damage. 2 faces north, which is the side the page shows first, and 3 is south, 4 west, 5 east.
+
+Flowcharts: the page is about 340 wide and a chart can't shrink to fit, so make several small ones. Two columns of named items fit with `flowchart TB`. With many inputs, use `flowchart LR` and only icons and amounts. Set `height` to fit the whole chart: about 620 for seven rows. To put an icon in a node, add this inside the `<Mermaid>` tag, for each node, and give the node about the same text in the chart so that it gets the right size. The tags have to be on their own lines, or the icon doesn't show up:
+
+```
+<NodeContent id="clay">
+  <ItemImage id="minecraft:clay_ball" /> **2,800** Clay
+</NodeContent>
+```
 
 ## When something's off
 

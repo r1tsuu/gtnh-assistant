@@ -1,6 +1,6 @@
 // Maps, from the tiles JourneyMap has already drawn. Only ground the player has seen is on them.
 import { readdir, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { type Canvas, type Image, loadImage } from "@napi-rs/canvas";
 import { COLOR, font, sheet } from "./pictures.ts";
 
@@ -14,11 +14,11 @@ export type Area = { x: number; z: number; width: number; height: number };
 const entries = (dir: string) => readdir(dir).catch(() => [] as string[]);
 
 /** JourneyMap's folder for the server's world. It's named after the ID that JourneyMapServer gives the world. */
-export async function mapFolder(clientDir: string, serverDir: string): Promise<string> {
+export async function mapFolder(clientDir: string, serverDir: string, world: string): Promise<string> {
   const all = join(clientDir, "journeymap", "data", "mp");
   const folders = await entries(all);
   if (!folders.length) throw new Error(`JourneyMap has no maps in ${all}`);
-  const id = ((await Bun.file(join(serverDir, "config/JourneyMapServer/World.cfg")).json().catch(() => ({}))) as { WorldID?: string }).WorldID;
+  const id = ((await Bun.file(join(serverDir, "config/JourneyMapServer", `${basename(world)}.cfg`)).json().catch(() => ({}))) as { WorldID?: string }).WorldID;
   const ours = id && folders.find((name) => name.endsWith(`_${id.replaceAll("-", "~")}`));
   if (ours) return join(all, ours);
   if (id) throw new Error(`JourneyMap has no map of this world yet (ID ${id}) in ${all}`);

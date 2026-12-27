@@ -5,6 +5,7 @@ import dev.gtnhassistant.Api;
 import dev.gtnhassistant.Stacks;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import gregtech.common.tileentities.storage.MTEDigitalChestBase;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,15 +33,54 @@ final class World {
         var out = new ArrayList<Held>();
         int slots = Math.min(inventory.getSizeInventory(), MOST_SLOTS);
         for (int slot = 0; slot < slots; slot++) {
-            ItemStack stack = inventory.getStackInSlot(slot);
+            ItemStack stack;
+            try {
+                stack = inventory.getStackInSlot(slot);
+            } catch (IndexOutOfBoundsException end) {
+                // An Infinity Chest says it has one more slot than it does.
+                break;
+            }
             if (Stacks.isReal(stack) && stack.stackSize > 0) out.add(new Held(slot, Stacks.key(stack), Stacks.name(stack), stack.stackSize));
         }
         return out;
     }
 
-    /** {@code {"name": optional}}. Without a name, the only player online. */
-    static Object player(JsonObject request) throws Api.Refused {
-        String name = ServerHalf.text(request, "name");
+    /**
+     * What a block holds. The slots of drawers, barrels and super chests show only part of it, and some show items that
+     * aren't there. {@code shared} names what's kept once for several blocks, so that it's counted once.
+     */
+    private static void contents(TileEntity tile, Map<String, Object> out) {
+        Storage.Kind kind = Storage.kind(tile);
+        if (kind == Storage.Kind.JABBA || kind == Storage.Kind.DRAWERS) {
+            boolean endless = Storage.isEndless(tile, kind);
+            if (endless) out.put("endless", true);
+            var held = new ArrayList<Held>();
+            for (Slot slot : Storage.bulk(tile, kind)) {
+                ItemStack stack = slot.now;
+                if (!endless && stack != null) held.add(new Held(held.size(), Stacks.key(stack), Stacks.name(stack), stack.stackSize));
+            }
+            out.put("items", held);
+            Integer link = kind == Storage.Kind.JABBA ? Jabba.link(tile) : null;
+            if (link != null) out.put("shared", "jabba:" + link);
+            return;
+        }
+        String type = tile.getClass().getName();
+        // These only show what's in the drawers around them.
+        if (type.startsWith("com.jaquadro.minecraft.storagedrawers.")) return;
+        if (tile instanceof IInventory inventory) {
+            var held = contents(inventory);
+            if (tile instanceof IGregTechTileEntity gregtech && gregtech.getMetaTileEntity() instanceof MTEDigitalChestBase chest) {
+                ItemStack stored = chest.getItemStack();
+                // On top of its slots, which are for what goes in and out.
+                if (Stacks.isReal(stored) && chest.getItemCount() > 0) held.add(new Held(held.size(), Stacks.key(stored), Stacks.name(stored), chest.getItemCount()));
+            }
+            out.put("items", held);
+            if (type.equals("codechicken.enderstorage.storage.item.TileEnderChest")) out.put("shared", Ender.link(tile));
+        }
+    }
+
+    /** Without a name, the only player online. */
+    static EntityPlayerMP online(String name) throws Api.Refused {
         var online = MinecraftServer.getServer().getConfigurationManager().playerEntityList;
         EntityPlayerMP player = null;
         for (Object each : online) {
@@ -48,6 +88,12 @@ final class World {
             if (name == null ? online.size() == 1 : candidate.getCommandSenderName().equalsIgnoreCase(name)) player = candidate;
         }
         if (player == null) throw new Api.Refused(404, name == null ? online.size() + " players are online, so say which" : name + " isn't online");
+        return player;
+    }
+
+    /** {@code {"name": optional}} */
+    static Object player(JsonObject request) throws Api.Refused {
+        EntityPlayerMP player = online(ServerHalf.text(request, "name"));
         var out = new LinkedHashMap<String, Object>();
         out.put("name", player.getCommandSenderName());
         out.put("uuid", player.getUniqueID().toString());
@@ -102,7 +148,7 @@ final class World {
                 out.put("block", Stacks.key(block));
                 out.put("name", Stacks.name(block));
             }
-            if (tile instanceof IInventory inventory) out.put("items", contents(inventory));
+            contents(tile, out);
             if (tile instanceof IFluidHandler handler) {
                 var fluids = new ArrayList<Object>();
                 FluidTankInfo[] tanks = handler.getTankInfo(ForgeDirection.UNKNOWN);

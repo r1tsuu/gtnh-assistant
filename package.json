@@ -4,11 +4,13 @@
   "type": "module",
   "workspaces": ["mcp"],
   "scripts": {
+    "setup": "bun install && bun tools/setup.ts",
     "mcp": "bun mcp/src/main.ts",
     "sources:pin": "bun sources/pin.ts",
     "sources:fetch": "bun sources/fetch.ts",
+    "dev": "bun install && bun tools/playground/run.ts --dev",
     "playground": "bun tools/playground/run.ts",
-    "test": "bun test mcp sources",
+    "test": "bun test mcp sources tools",
     "check:nei": "bun mcp/check-nei.ts",
     "typecheck": "tsc --noEmit -p ."
   },

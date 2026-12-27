@@ -1,0 +1,219 @@
+// Turns Claude's text into the parts the game's chat shows. The game compiles each part as GuideNH markdown, which reads
+// < and { as code, so a stray one is escaped. A part never changes once the next one has started.
+
+export type Part = { kind: "text" | "tool"; text: string } | { kind: "view"; text: string; view: object };
+
+/** The only tags that go through. Any other < is a plain character. */
+const TAGS = /^<(\/?)(ItemLink|ItemImage|RecipesFor|details|summary|br)\b[^<>]*?(\/?)>/;
+const CODE = /(`+)(?:(?!\1)[\s\S])*?\1(?!`)/y;
+const ITEM = /^\[\[([^\s\][@"]+:[^\][@"]+)@(\d+)\]\]/;
+const LINK = /^\[([^[\]\n]+)\]\(([^()\n]+)\)/;
+/** A place in the world: blocks, and a dimension when it isn't the overworld. */
+const PLACE = /^at:(-?\d+,-?\d+,-?\d+(?:;-?\d+,-?\d+,-?\d+)*)(?:\/(-?\d+))?$/;
+const LIST = /^\s*(?:[-*+]|\d+[.)])\s/;
+
+/** Where a link goes in the game, or undefined when it goes nowhere. */
+function target(text: string, to: string, pages: ReadonlySet<string>): string | undefined {
+  if (pages.has(to.replace(/#.*$/, ""))) return to;
+  const [, blocks, dimension = "0"] = PLACE.exec(to.replace(/\s/g, "")) ?? [];
+  if (!blocks) return undefined;
+  // The mod's Pins reads this, and shows the text over the place. GuideNH only takes real URLs.
+  const name = encodeURIComponent(text.replace(/[*_`\\]/g, "")).replace(/[()']/g, (char) => `%${char.charCodeAt(0).toString(16)}`);
+  return `https://at.invalid/${dimension}/${blocks}#${name}`;
+}
+
+/**
+ * Escapes what isn't meant as markup, and turns [[modid:name@damage]] into an item with its icon. A link that's
+ * neither to a guide page nor to a place becomes its text: GuideNH would refuse the whole block for it.
+ */
+function clean(block: string, pages: ReadonlySet<string>): string {
+  if (/^\s*(```|~~~)/.test(block)) return block;
+  let out = "";
+  for (let at = 0; at < block.length; ) {
+    CODE.lastIndex = at;
+    const rest = block.slice(at);
+    const kept = (block[at] === "`" && CODE.exec(block)?.[0]) || (block[at] === "\\" && rest.slice(0, 2)) || TAGS.exec(rest)?.[0];
+    const item = ITEM.exec(rest);
+    const link = item ? null : LINK.exec(rest);
+    if (kept) out += kept;
+    else if (item) out += `<ItemLink id="${item[1]}:${item[2]}" showIcon="left" />`;
+    else if (link) {
+      const to = target(link[1]!, link[2]!, pages);
+      out += to ? `[${clean(link[1]!, pages)}](${to})` : clean(link[1]!, pages);
+    }
+    else out += "<{}".includes(block[at]!) ? `\\${block[at]}` : block[at];
+    at += kept ? kept.length : (item ?? link)?.[0].length ?? 1;
+  }
+  return out;
+}
+
+/** How many <details> are still open. */
+const open = (text: string) => (text.match(/<details\b/g)?.length ?? 0) - (text.match(/<\/details>/g)?.length ?? 0);
+
+/** Cuts text at blank lines, but not inside code, a list or <details>. */
+function blocks(text: string): string[] {
+  const out: string[] = [];
+  let lines: string[] = [];
+  let fence = "";
+  let gap = false;
+  for (const line of text.split("\n")) {
+    const mark = /^\s*(```|~~~)/.exec(line)?.[1] ?? "";
+    if (!fence && !line.trim()) {
+      gap = true;
+      lines.push(line);
+      continue;
+    }
+    const inside = fence || open(lines.join("\n")) > 0 || (LIST.test(lines[0] ?? "") && (LIST.test(line) || /^\s{2,}/.test(line)));
+    if (gap && !inside) {
+      out.push(lines.join("\n"));
+      lines = [];
+    }
+    gap = false;
+    lines.push(line);
+    if (mark && (!fence || fence === mark)) fence = fence ? "" : mark;
+  }
+  out.push(lines.join("\n"));
+  return out.map((block) => block.replace(/^\n+|\s+$/g, "")).filter(Boolean);
+}
+
+/** What can be shown of a block that's still being written. */
+function unfinished(block: string): string {
+  if (/^\s*(```|~~~)/.test(block)) return block;
+  // Half a tag, half an item or link, or a <details> that isn't closed yet.
+  let shown = block.replace(/<\/?[A-Za-z]?[^<>]*$/, "").replace(/\[\[?[^\]]*\]?$/, "").replace(/\[[^[\]]*\]\([^()]*$/, "");
+  if (open(shown) > 0) shown = shown.slice(0, shown.indexOf("<details"));
+  if (/^\s*\|/.test(shown)) {
+    // A table counts as one from its second line on, and a row once it's whole.
+    const rows = shown.split("\n").slice(0, -1);
+    return rows.length < 2 ? "" : rows.join("\n");
+  }
+  shown = shown.replace(/[*_`]+$/, "").trimEnd();
+  if ((shown.match(/`/g)?.length ?? 0) % 2) shown += "`";
+  else if ((shown.match(/\*\*/g)?.length ?? 0) % 2) shown += "**";
+  return shown;
+}
+
+export function textParts(text: string, finished: boolean, pages: ReadonlySet<string> = new Set()): Part[] {
+  const all = blocks(text);
+  if (!finished && all.length) all.push(unfinished(all.pop()!));
+  return all.filter((block) => block.trim()).map((block) => ({ kind: "text", text: clean(block, pages) }));
+}
+
+type Call = { name: string; input: Record<string, unknown> };
+
+const said = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim().slice(0, 40) : "");
+
+/** What a tool call looked at or did, for the line between two pieces of text. */
+export function describe({ name, input }: Call): string {
+  const item = said(input.item) || said(input.machine) || said(input.text);
+  // A key says less to a player than a plain word.
+  const about = /\w/.test(item) && !/^[^\s:]+:.+/.test(item) ? item : "";
+  switch (name.replace(/^mcp__gtnh__/, "")) {
+    case "list_containers":
+      return about ? `Looked for ${about} in your chests` : "Looked in your chests";
+    case "machines":
+      return about ? `Followed the pipes of your ${about}` : "Checked your machines";
+    case "list_owned":
+      return about ? `Counted your ${about}` : "Counted what you own";
+    case "move_items":
+      return "Moved items";
+    case "sort_containers":
+      return "Sorted chests";
+    case "get_player":
+      return "Checked where you are";
+    case "inspect":
+      return { world: "Checked the world", player: "Checked on you", block: "Looked at a block", entities: "Looked around", file: "Read the save" }[String(input.of)] ?? "Checked the game";
+    case "find_items":
+      return about ? `Looked up ${about}` : "Looked up items";
+    case "get_recipes":
+      return about ? `Read recipes for ${about}` : "Read recipes";
+    case "plan_build":
+      return "Planned a build";
+    case "plan_rate":
+      return "Worked out machine counts";
+    case "find_in_world":
+      return about ? `Searched the world for ${about}` : "Searched the world";
+    case "quests":
+      return "Read the quest book";
+    case "machine_info":
+      return about ? `Read about ${about}` : "Read about a machine";
+    case "bookmark_recipes":
+      return "Added NEI bookmarks";
+    case "show_here":
+      return "Made a preview";
+    case "draw_map":
+      return "Drew a map";
+    case "draw_plan":
+      return "Drew a plan";
+    case "show_page":
+      return "Made a page";
+    case "guides":
+      return said(input.search) ? `Searched the guides for ${said(input.search)}` : "Read a guide";
+    case "search_source":
+    case "read_source":
+      return "Read the mods' code";
+    case "suggest_base":
+      return "Looked for your base";
+    default:
+      return "Checked the game";
+  }
+}
+
+/** A reply as it comes in: stretches of text, with tool calls and what they show between them. */
+export class Reply {
+  private readonly stretches: ({ text: string } | { calls: Map<string, string> } | { title: string; view: object })[] = [];
+  private finished = false;
+
+  /** @param pages the guide pages a link can go to */
+  constructor(private readonly pages: ReadonlySet<string> = new Set()) {}
+
+  /** A new content block, so text after it doesn't run on from the last one. */
+  start() {
+    const last = this.stretches.at(-1);
+    if (last && "text" in last && last.text) last.text += "\n\n";
+  }
+
+  write(text: string) {
+    const last = this.stretches.at(-1);
+    if (last && "text" in last) last.text += text;
+    else this.stretches.push({ text });
+  }
+
+  call(id: string, call: Call) {
+    // The question itself shows up.
+    if (call.name === "mcp__gtnh__ask_user") return;
+    let last = this.stretches.at(-1);
+    if (last && "text" in last && !last.text.trim()) {
+      this.stretches.pop();
+      last = this.stretches.at(-1);
+    }
+    if (last && "calls" in last) last.calls.set(id, describe(call));
+    else this.stretches.push({ calls: new Map([[id, describe(call)]]) });
+  }
+
+  /** The line would say it was done, so it goes. */
+  failed(id: string) {
+    for (const stretch of this.stretches) if ("calls" in stretch) stretch.calls.delete(id);
+  }
+
+  /** A model or picture for the chat, after what's there so far. */
+  show({ title, ...view }: { title: string }) {
+    this.stretches.push({ title, view });
+  }
+
+  finish() {
+    this.finished = true;
+  }
+
+  /** A question goes last, so the buttons are under everything there is to know. */
+  parts(): Part[] {
+    const asks = (stretch: object) => "view" in stretch && "ask" in (stretch.view as object);
+    return [...this.stretches.filter((stretch) => !asks(stretch)), ...this.stretches.filter(asks)].flatMap((stretch): Part[] => {
+      if ("text" in stretch) return textParts(stretch.text, this.finished || stretch !== this.stretches.at(-1), this.pages);
+      if ("view" in stretch) return [{ kind: "view", text: stretch.title, view: stretch.view }];
+      const done = [...new Set(stretch.calls.values())];
+      if (!done.length) return [];
+      return [{ kind: "tool", text: done.length > 3 ? `${done.slice(0, 3).join(", ")} and ${done.length - 3} more` : done.join(", ") }];
+    });
+  }
+}

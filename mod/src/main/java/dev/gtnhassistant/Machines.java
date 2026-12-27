@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.apache.logging.log4j.Level;
 
 /**
  * GregTech machines' own descriptions, with a multiblock's structure. Both halves offer it: some of the text needs
@@ -52,7 +53,7 @@ public final class Machines {
             if (lines == null) return List.of();
             return new ArrayList<>(Arrays.stream(lines).filter(line -> line != null).map(Stacks::plain).toList());
         } catch (Throwable clientOnly) {
-            GtnhAssistant.LOG.info("Can't read a machine's text here", clientOnly);
+            GtnhAssistant.log(Level.INFO, "Can't read a machine's text here", clientOnly);
             return List.of("(not readable here: " + clientOnly + ")");
         }
     }

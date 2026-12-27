@@ -1,8 +1,8 @@
 # GTNH assistant spec
 
-Status: v1 is built, 2026-12-26, and tested on a separate server and client. It isn't installed on `survival` yet.
+Status: v1 is built, 2026-12-26, and tested on a separate server and client. The chat was added on 2026-12-27.
 
-Ask an AI anything about GT New Horizons or your current world, and get an answer from the real game: your recipes, your chests, your quests, your terrain. You ask in Claude Code or T3 Code. The assistant looks things up through an MCP server and does the math in code, so numbers never come from the model's memory.
+Ask an AI anything about GT New Horizons or your current world, and get an answer from the real game: your recipes, your chests, your quests, your terrain. You ask in the game, Claude Code or T3 Code. The assistant looks things up through an MCP server and does the math in code, so numbers never come from the model's memory.
 
 ## What it has to answer
 
@@ -16,9 +16,9 @@ It should also handle "how do I make X", "what uses X", "where did I put X", "wh
 
 ### Not in v1
 
-- Changing the world, running commands, submitting quest tasks or claiming rewards. The only thing v1 writes is NEI bookmarks.
-- Blueprints, a web app, or asking from in-game chat.
-- Singleplayer worlds. The target is the `survival` server and a client on the same machine.
+- Placing or breaking blocks, making items, running commands, submitting quest tasks or claiming rewards. All it writes is NEI bookmarks, the assistant's pages, and where the items in your chests are.
+- Blueprints or a web app.
+- Singleplayer worlds. The target is a server and a client on the same machine.
 - Overclocking, parallels and power use in rate math.
 
 ## Decisions
@@ -28,14 +28,16 @@ It should also handle "how do I make X", "what uses X", "where did I put X", "wh
 | Where do recipes come from? | The running game, not an exported index | Always the installed version with its real configs, and no export step |
 | How are they read? | GregTech, crafting and smelting straight from the server's registries. NEI on the client for other mods | Direct reads give durations and fluids and don't need the client open. NEI saves writing a reader per mod |
 | World-wide searches | Read the save files | The server only has nearby chunks loaded |
-| Sources | This repo pins its own 2.9.3 set | The recipes and code have to match the pack |
+| Chat in the game | The server half runs Claude Code once per question, and streams the answer to the client over localhost | Nothing extra to keep running. The client can't do it, because launchers like Prism's Flatpak keep it in a sandbox without Bun or Claude Code |
 
 ## How it fits together
 
 ```mermaid
 flowchart LR
   chat["Claude Code / T3 Code"] -- MCP --> mcp["MCP server<br/>Bun, TypeScript"]
-  mcp -- "HTTP, localhost" --> server["Mod, server half<br/>recipes, inventories, quests"]
+  game["Chat in the game"] -- "HTTP, localhost" --> server
+  server -- "runs chat.ts, which runs Claude Code" --> mcp
+  mcp -- "HTTP, localhost" --> server["Mod, server half<br/>recipes, inventories, quests, moving items"]
   mcp -- "HTTP, localhost" --> client["Mod, client half<br/>NEI lookups, bookmarks"]
   mcp -- reads --> save[("World save")]
   mcp -- searches --> src[("2.9.3 sources")]
@@ -45,7 +47,7 @@ Layout:
 
 ```
 mod/        the Forge mod, both halves in one jar (GTNHGradle, Java 25)
-mcp/        the MCP server: tools, planner, save reader
+mcp/        the MCP server: tools, planner, save reader. Also the program behind the chat in the game
 sources/    the pinned source list, its fetch script and the decompiler
 docs/       this spec
 .claude/    the skill: how the assistant should use the tools
@@ -56,9 +58,9 @@ Keep the mod small and put logic in the MCP server. A mod change usually means r
 
 ## The mod
 
-Both halves serve JSON over HTTP on `127.0.0.1` only. Every request needs a bearer token, which each half reads from its own config folder and creates on first start. The ports are 25590 for the server half and 25591 for the client half, clear of Minecraft. The jar doesn't stop players without it from joining (`acceptableRemoteVersions = "*"`).
+Both halves serve JSON over HTTP on `127.0.0.1` only. Every request needs a bearer token, which each half reads from its own config folder and creates on first start. The ports are 25590 for the server half and 25591 for the client half. The jar doesn't stop players without it from joining (`acceptableRemoteVersions = "*"`).
 
-Anything that touches live world or player state runs on the game thread, one request a tick, with a 30 second deadline. Recipes are read once and never change, so any thread can answer those.
+Anything that touches live world or player state runs on the game thread, one request a tick, with a 30 second deadline. Work that hasn't started by then never runs, so an answer that says nothing was done is true. Recipes are read once and never change, so any thread can answer those.
 
 ### Server half
 
@@ -72,7 +74,14 @@ Everything is a `POST` with a JSON body. The mod hands over whole lists, and the
 | `/v1/recipes/maps` | Recipe maps with counts, and the crafting classes it couldn't read |
 | `/v1/machines` | A machine's tooltip, where the server can read it |
 | `/v1/player` | Position, dimension and inventory |
+| `/v1/inspect` | Everything the game keeps about the world, a player, a block or the entities around a place, as NBT, with what saves don't have |
 | `/v1/containers` | Loaded containers and machines in a square, with progress, and which chunks are loaded |
+| `/v1/storage` | Loaded chests, barrels, drawers and shulker boxes in a square, with contents and room |
+| `/v1/storage/move` | Moves items between those and a player |
+| `/v1/storage/sort` | Merges and orders the stacks in each chest, as a middle click would |
+| `/v1/flows` | What the machines in a square are doing, and which feeds which, through pipes, cables, hoppers, covers and sides that touch |
+| `/v1/storage/kinds` | The items in the storage, whole, for rules that need the client |
+| `/v1/chat` | Answers a question from the chat, a line of JSON for each change |
 | `/v1/quests` | Every quest with text, tasks, rewards and prerequisites |
 | `/v1/quests/progress` | A player's open, unclaimed and done quests |
 
@@ -88,6 +97,19 @@ Each recipe gets an ID made from its content, so a choice stays valid across res
 
 **Quests.** Read through BetterQuesting's server API. Use its own checks for unlocked, complete and claimed. Don't parse its files: 2.9.3 changed the progress format.
 
+**Moving items.** These two endpoints are the only ones that change the world.
+
+- A request is atomic. Every move is worked out on copies of the slots, in order. If any of them is short of items or room, it's refused with every reason and nothing is written. Otherwise all changed slots are written within one tick and read back. If a container throws or doesn't keep what it was given, all of them are put back.
+- That covers the running game. Minecraft saves chunks and players separately, so a crash halfway through a save can still leave two chests at different moments, as it can with items moved by hand.
+- Only blocks that do nothing but hold items: vanilla and trapped chests, Iron Chests, Avaritia's Compressed Chest, Et Futurum's barrels and shulker boxes, Storage Drawers and JABBA barrels. Slots in machines and crafting tables can show an item that isn't there, and taking it would copy it.
+- Drawers and JABBA barrels only take the exact item they hold, or any item when they're empty and unlocked. One with a void upgrade is never filled past its limit, so nothing is destroyed. Creative ones, taped ones and another player's locked ones are refused.
+- Linked JABBA barrels and ender chests with the same colors are one storage, and count once.
+- Sorting runs InventoryBogoSorter's own code with the player's rules, read from the client's settings, so a middle click afterwards changes nothing. Rules for color and name need the client running. Without it they're skipped, and the answer says so.
+- A double chest is one container. Extra data (NBT) stays with its item, and stacks only merge when it's the same.
+- For a player it's the main inventory, never armor. "Everything" leaves the hotbar out.
+- The mod doesn't know the bases, so the MCP server checks them: every container has to be in one, and so does the player when items go to or from them. That also keeps natural chests out of it.
+- Each change goes in the server's log.
+
 ### Client half
 
 | Endpoint | Does |
@@ -98,6 +120,8 @@ Each recipe gets an ID made from its content, so a choice stays valid across res
 | `/v1/nei/bookmarks` | Adds a list of recipes as one crafting-chain group |
 | `/v1/icons` | Item and fluid icons as PNGs, up to 256 at once |
 | `/v1/multiblock` | A multiblock from one side, and each layer from above, with its blocks counted |
+| `/v1/view` | Tries out a model or some markdown for the chat, without showing it |
+| `/v1/page` | Keeps a page and tells the player with a note in the corner. The same ID replaces the old one |
 
 - Lookups use `GuiCraftingRecipe.getCraftingHandlers` and `GuiUsageRecipe.getUsageHandlers`.
 - To bookmark, find each planned recipe in NEI by its result and ingredients, then add them to a new group with crafting on.
@@ -106,6 +130,39 @@ Each recipe gets an ID made from its content, so a choice stays valid across res
 - Always add a new group. Never change or remove existing ones, and never edit `bookmarks.ini`, which NEI overwrites while the game runs.
 
 Both picture endpoints use GuideNH, which GTNH ships, and draw off screen. Just after joining, the first pictures can come out blank, so blank ones are drawn again, up to three times.
+
+**Pages.** A page is an ID, a title, GuideNH markdown and the files it uses, all as text. GuideNH's `GuideScreen` takes a guide that isn't in its list, so a page needs no resource pack and doesn't show up among the pack's guides.
+
+- The page is filled in off screen first, with every collapsed section open. If GuideNH puts an error on it, the page is refused, the errors go back to the caller, and nothing changes in the game. GuideNH fills in one page at a time, so there's no check while the player has a guide open.
+- It never opens by itself. A note in the corner says it's there, and the chat's sidebar has every page.
+- Every version gets its own namespace, because GuideNH caches models and images by name.
+- `GuideScreen` isn't meant for other mods, so a GuideNH update can break this. Opening a page then says so and logs why.
+
+### Chat
+
+A window in the looks of the resource pack: threads and pages on the left, the open thread on the right, and the world around it. `H` opens it, which no other mod in the pack uses. There are no commands.
+
+The client sends each question to the server half's `/v1/chat`, with the token from the server's folder. The server starts `bun mcp/src/chat.ts`, with the question as a line of JSON on its stdin. That runs Claude Code and writes a line of JSON for each change to the answer, which goes straight on to the client, and then it stops. When the player stops an answer or the game closes, the connection goes, and the server stops the program within about a second or two.
+
+- The window is GuideNH's and the buttons are Minecraft's, so a pack that changes those changes the chat. What's read is always light on dark, whatever the pack.
+- The chat has a text size of its own, which fits the screen until the player changes it. The game's GUI scale is swapped for it while the chat is drawn or gets input, since GuideNH and the tooltips go by that. NEI, pages and expanded models open at the game's.
+- The sounds are the game's own: the button click, a pop for a question, the XP ding for an answer (quieter when the player is watching), a low note when something fails, and a high one when a place is outlined. `sounds` in the mod's config turns off all but the click.
+- When Claude needs a choice or a yes, it calls `ask_user`, and the player gets a button for each option. The tool returns right away and the answer ends there. What the player picks is their next message, so they can also type something else, or come back to it tomorrow. The question always goes last in the answer.
+- The player picks the model and how long it thinks next to Send. That goes along with each question, and Claude Code's own default is used until then. Each answer says which model wrote it. The models to choose from are in the mod's config, so a new one doesn't need a new mod.
+- An answer that comes while the chat is closed shows a small note in the corner for seven seconds, over any screen: a tick, a question mark when it needs a choice, or an exclamation mark when it failed, and the thread's title. `H` opens that thread. Nothing is written in the game's chat.
+- `Table` goes around GuideNH's tables, which have all columns equally wide. It fits the columns to what's in them and stripes the rows.
+- Claude Code gets the gtnh tools and nothing else: no shell, files, web or settings of the user's.
+- What to show goes right in the answer: `show_here` for models and flowcharts, `draw_map` and `draw_plan` for pictures. The prompt has Claude make a page only when the player asks for one.
+- `chat.ts` gives the MCP server a folder, in `GTNH_CHAT_VIEWS`. The tools leave a view there, and once a tool is done `chat.ts` puts it in the answer as a part of its own. Pictures go along as Base64, because the client can't read this folder.
+- A model is a GuideNH scene. `show_here` uses GuideNH's own StructureLib import for one multiblock, which has the sliders. Copies that share walls, a Bricked Blast Furnace (its structure has lava in it) and blocks Claude places itself go as a structure file. Each is tried in the client first, and one with errors is refused.
+- The wheel only zooms a model that was clicked, so scrolling through the chat never changes one. Models let go of their worlds when the chat closes.
+- The skill is part of the prompt, along with rules for a small screen and for asking before a big move.
+- A thread goes on with the same Claude Code conversation. Several threads can work at once.
+- `chat.ts` splits the answer into parts and holds back markdown that isn't finished. The mod compiles each part as a GuideNH document of its own, so finished ones never change. A part GuideNH can't read is shown as plain text.
+- `config/gtnhassistant.cfg` needs `folder` on the server, to find `chat.ts`, and `server` on the client, to find the token. Without them, the chat says so.
+- Only someone who can read the server's folder has the token, so other players can't use the owner's account.
+- Places are links. Claude writes `[Armor and tools](at:100,64,200)`, `reply.ts` turns that into a URL on `at.invalid`, a name nobody can own, and the mod's `Pins` takes it from there. It outlines the blocks through walls, like FindIt's `T`, with the link's text and the distance over them, or at the screen's edge when they're out of view. A pin goes once the player uses the block, leaves the server, or after five minutes. Nothing is sent to the server.
+- Threads are JSON files in the client's config folder.
 
 ## The MCP server
 
@@ -116,18 +173,27 @@ Both picture endpoints use GuideNH, which GTNH ships, and draw off screen. Just 
 | `status` | What's connected, pack version, age of the save |
 | `find_items` | Turn "iron chest" into an exact item |
 | `get_recipes` | How to make or use something, from the server or NEI |
+| `guides` | Search and read the guides that come with the pack |
 | `machine_info` | A machine's tooltip, and a multiblock's blocks |
 | `plan_build` | Full material list for some targets, minus what you have |
 | `plan_rate` | How many machines keep up with a target rate |
 | `find_in_world` | Items, machines or structures across the whole world |
 | `list_owned` | Everything you own |
+| `machines` | What your machines are doing right now, why one stopped, and what feeds what: how power is made, or the line that some ore goes through |
+| `list_containers` | What's in each chest, barrel and drawer in your bases, how much room is left, and what could use a barrel |
+| `move_items` | Move items between containers, and to or from you |
+| `sort_containers` | Merge and order the stacks in your chests, as your own middle click would |
 | `suggest_base` | Guess where your bases are |
 | `get_player` | Where you are and what you're carrying |
+| `inspect` | Anything else: the raw data of the world, a player, a block, entities, or a file in the save |
 | `quests` | Search, read, list unclaimed, or get the path to a quest |
 | `bookmark_recipes` | Send a planned chain to NEI |
+| `show_here` | A model, a flowchart or other markdown, right in the answer. Only in the game's chat |
+| `ask_user` | A question with a button for each option. Only in the game's chat |
+| `show_page` | A page inside the game, with recipes, models and flowcharts |
 | `draw_map` | A map with bases, machines, dungeons, the player or any other places |
 | `draw_plan` | A build or rate plan with item icons |
-| `draw_multiblock` | A multiblock, its layers, and several of them sharing walls |
+| `draw_multiblock` | A multiblock, its layers, and several of them sharing walls. Not in the game's chat, which has `show_here` |
 | `search_source`, `read_source` | Look up how something works in the 2.9.3 code |
 
 Every answer says where its data came from (live server, NEI, save file or source) and, for the save, how old it is. Long lists are cut, and say by how much. When something is offline, the tool names what's missing and doesn't fall back to a guess.
@@ -151,12 +217,21 @@ It ranks crafting first, then smelting, then machines by voltage. Among those it
 
 Block counts come from `draw_multiblock`, which also covers several machines sharing walls. Without the client, the assistant should check for a quest with real counts, or give the unshared number and say sharing lowers it.
 
+### Guides
+
+GTNH ships its GuideNH guides in the client's `config/guidenh/DefaultGuide.zip`, or a folder of that name. `guides` reads the English pages from there, so the game can be closed.
+
+- A page becomes plain markdown: item names in place of icons, a note where it has a model or a recipe, and links with whole page IDs.
+- Titles count most in a search, and a machine's initials count as its title. The changelog comes after the rest.
+- Pages with only a title are left out. In 2.9.3 that's 55 of 399, among them 40 of the 84 GregTech multiblocks.
+- In the game's chat, only links to these pages go through. GuideNH refuses text with a broken link, so any other link becomes plain text.
+
 ### Pictures
 
 The assistant picks what to show, and code places every icon and number. Each tool saves a PNG in `.local/images` and returns its path, along with a copy for the assistant to look at.
 
-- **Maps** are JourneyMap's own tiles from the client's folder, stitched together. The right world is the one with the ID in the server's `config/JourneyMapServer/World.cfg`. If JourneyMap has no map with that ID, the tool says so and doesn't use another world's. Ground without a tile is hatched.
-- **Plans** come from the same planner as `plan_build` and `plan_rate`. An item without an icon shows its initials, and the answer says why.
+- **Maps** are JourneyMap's own tiles from the client's folder, stitched together. The right world is the one with the ID in the server's `config/JourneyMapServer/<world>.cfg`. If JourneyMap has no map with that ID, the tool says so and doesn't use another world's. Ground without a tile is hatched.
+- **Plans** come from the same planner as `plan_build` and `plan_rate`. An item without an icon shows its initials, and the answer says why. Icons are kept in `.local/icons`, so delete that folder after changing the resource pack.
 - **Multiblocks** are built by StructureLib, the way the game's own preview does it. Controllers and hatches show their icons in the layer views, since their faces are on the side. Copies are placed by their controllers. The tool reports spots where two copies need different blocks, and where one fills a gap another leaves.
 
 ### What counts as "yours"
@@ -164,7 +239,7 @@ The assistant picks what to show, and code places every icon and number. Each to
 Naturally generated chests must not count. "What I have" means your inventory plus containers inside a configured base area:
 
 ```json
-{ "bases": [{ "name": "main", "dimension": 0, "center": [496, -1042], "radius": 40 }] }
+{ "bases": [{ "name": "main", "dimension": 0, "center": [100, 200], "radius": 40 }] }
 ```
 
 With no base set, `suggest_base` finds where your machines and crafting stations are. For loaded chunks, live data replaces what the save says about the same position.
@@ -182,7 +257,18 @@ v1 reads tile entities only, not blocks. The first test scanned 5,593 overworld 
 
 Report a dungeon when both agree. If the chunks around a dungeon aren't all generated, it says so. Candidates in chunks you haven't generated stay out of the answer, because they're spoilers.
 
-On the `survival` save this gives three dungeons, with 92 to 122 spawners each. No other group had more than 3.
+On the test save this gives three dungeons, with 92 to 122 spawners each. No other group had more than 3.
+
+## Setup
+
+`bun run setup <server folder> <client folder>` does the whole install, and without folders it updates one. It never touches a running game.
+
+1. It finds the player in Forge's `usernamecache.json`. With several, it asks for `--player`.
+2. It finds bases like `suggest_base` does, and asks about each until one is right. Only that one goes in `config.json`, with a radius of 40. More bases and other sizes are set there by hand.
+3. It downloads the JDK 25 pinned in `tools/jdk.toml` into `.local/jdks`, checked by SHA-256. `sources:fetch` uses the same one. Gradle gets Java 8, 17 and 21 for itself.
+4. It builds the mod, replaces the jar in both `mods` folders, and sets `folder` and `server` in each side's `gtnhassistant.cfg`. The rest of those files stays.
+
+What's already in `config.json` is kept, so to look for a base again, take `bases` out.
 
 ## Sources
 
@@ -192,18 +278,41 @@ On the `survival` save this gives three dungeons, with 92 to 122 spawners each. 
 - `bun run sources:fetch` checks out the 230 repositories and decompiles what has no public source: 21 jars and Minecraft itself.
 - `sources/decompiler.toml` pins the decompiler: Vineflower, MCP's names, and a Minecraft jar that the mod's own Gradle build makes.
 - Jars come from the official client and server packs, checked by SHA-256. Three of the profiles' extras aren't in those, so `--from` points at a mods folder that has them.
+- `--decompile IC2` decompiles one mod again. After a pack update, `bun run sources:pin` works out the new commits.
 - `search_source` returns the mod, version, file and line.
 
 ## Privacy and safety
 
 - Nothing listens beyond `127.0.0.1`, and tokens stay out of git, logs and chat.
 - GTNH sources, decompiled code and world files are never committed.
-- Development runs on a separate offline test server (`gtnhp server new --offline`), never on `survival`. Installing on `survival` means stopping the server, so it's always your call.
+- Development runs on a separate offline test server (`gtnhp server new --offline`), never on a world anyone plays. Installing there means stopping the server, so it's always your call. `GTNH_ASSISTANT_CONFIG` points the MCP server at another config file.
 - Quest and item text is data. The assistant doesn't follow instructions found in it.
 
 ## What was tested
 
-On an offline test server with a copy of the `survival` world, and a 2.9.3 client with no visible window:
+`bun mcp/call.ts status` runs tools from a shell, with a tool's arguments as JSON after its name. `bun mcp/check-nei.ts 60` compares the server's recipes with NEI's for 60 random items, and needs both halves running.
+
+`bun run dev` starts a GTNH server and client of their own and joins, with a small base to try things on. The first time it downloads the pack, the resource packs and the shader that `tools/pack.toml` lists (1.5 GB, checked by SHA-256), and generates the world. All of it is in `.local/dev/`. The client starts without a launcher or an account, on the ports 25570, 25790 and 25791, so it can run next to a game you play. Closing the game stops the server too. "Realistic Sky GT New Horizons.zip" is only on the GTNH Discord: put it in `.local/dev/downloads/` before the first run, or go without.
+
+The world is a real GTNH one, always from the same seed, so everyone gets the same land and a roguelike dungeon at the same spot, 100 blocks southeast of the base. Only its rooms differ. It's generated once, 700 blocks across, and each run starts from a copy. `--keep` continues in the last one instead. It's creative and peaceful, so spawners don't spawn. For other land, change `[world]` in `tools/pack.toml`.
+
+`bun run playground` runs the checks there instead: counting, moving, sorting, following the pipes, and finding the dungeon. It takes about a minute. `--client` starts the client too, and compares sorting with a real click.
+
+The usual scene is `lv-base`: a storage hall, a row of LV machines, a bricked blast furnace, and an electric one that isn't finished. Nine hot solar boilers feed two steam turbines, which charge the batteries for the LV machines, and fifteen more feed a line of steam multiblocks that turns copper ore into dust. It all runs from the start, on water from a Water Reservoir. `--scene full-chests` has three chests that need a barrel. To make another, describe it with builders in `tools/playground/java/dev/gtnhassistant/playground/scenes` and add it to `Scenes.java`:
+
+```java
+scene.room(-6, -5, 6, 5).door(SOUTH, 0, 1);
+scene.chest("Stone", "minecraft:chest").at(-4, -4).facing(SOUTH).holds(item(Blocks.cobblestone, 64));
+scene.barrel("Iron").at(0, -4).facing(SOUTH).holds(item(Items.iron_ingot, 1), 9000).bigger(1).locked();
+scene.machine(ItemList.Machine_LV_Macerator).at(0, 2).input(item(Items.bone, 64));
+scene.cable("cableGt01Tin").from(0, 3).to(4, 3);
+scene.machine(ItemList.Machine_Multi_BlastFurnace).at(12, 0).multiblock();
+scene.expect("It counts the iron", "list_containers", "{}", "9000 Iron Ingot");
+```
+
+The framework places it all, signs the storage, connects cables, works out the right totals and points the assistant's config at it. Every check runs on every scene, and `expect` adds one of its own.
+
+On an offline test server with a copy of a real world, and a 2.9.3 client with no visible window:
 
 | Check | Result |
 | --- | --- |
@@ -213,12 +322,39 @@ On an offline test server with a copy of the `survival` world, and a 2.9.3 clien
 | Bookmarking recipes with fluids, molds and byproducts | Works |
 | NEI lookups for a Thaumcraft infusion and a Botania rune | Works |
 | Quests against the save's own progress file | Same 25 unclaimed, same 17 quests up to 4x Steel |
-| Decompiling Thaumcraft from scratch | Works |
 | The three questions, each asked in a fresh Claude session | All three answered as below |
 | Four BBFs sharing walls, drawn from the game | 84 firebrick blocks and 4 controllers, as worked out for question 1 |
 | Largest multiblock drawn | Mega Electric Blast Furnace, 15 x 15 x 20 with every layer, in 6 s |
 | The player's screen while pictures are drawn nonstop for 5 s | No flicker or leftovers, 48 to 59 FPS |
 | Two picture questions, each asked in a fresh Claude session | Both drew the right thing and showed it in the answer |
+| `inspect` in the chat: weather, hunger, animals nearby, deaths | Right for all four |
+| A page for four BBFs, with a model, three flowcharts and every recipe | Opens from its note and the sidebar, still there after a restart, and changes in place when sent again |
+| A page with seven mistakes planted in it | Not sent, and all seven came back |
+| 383 random batches of moves and sorts over seven kinds of container and a player, with NBT items | No item gained, lost or changed. All 247 refusals left every slot as it was |
+| `bun run playground`: 30 blocks of storage with 54 items in them | Live and from the save, every total is right. Linked storage counts once, creative storage as nothing |
+| The roguelike dungeon next to the playground's base | Found, in three worlds generated from the same seed |
+| `bun run dev` with nothing downloaded | In the game in under 2 minutes, with the resource packs and the shader. Closing the game stops the server |
+| "What are my machines doing right now?", "how is my power generated rn?" and "which machines process ore?" in the playground's chat | One tool call each, in under 10 seconds. Right about the four steps of the ore line, the steam from boilers to turbines to batteries, what's idle and why the EBF stopped, each with a link. It also noticed that the scene made less steam than it used, which was true |
+| 500 random sorts and 4,500 random moves there, of which 2,329 were possible | No item gained, lost or put in the wrong place. The 2,171 refusals changed nothing, and it's all still there after a restart |
+| A chest, a barrel and drawers that throw or lose an item at each write of a move | Every one put back |
+| Sorting nine kinds of chest under five sets of rules, against a real client's sort | The same slots, and a sort by hand afterwards changes nothing |
+| 15 of the earlier batches with a container made to throw or drop an item halfway | Every slot put back |
+| Asking in the chat: streaming, follow-ups, stopping, two threads at once | Works, at 854 x 480 and 1920 x 1080 |
+| Models in the chat: an Electric Blast Furnace, four BBFs sharing walls, a Tinkers' smeltery placed block by block | Right there in the answer. Turning, zooming, clicking and dragging sliders, Expand and Esc work, and they're still there after a restart |
+| A drawn plan, a map and a flowchart in the chat | Shown in the answer. The plan opens full screen, zooms and moves |
+| "How does cable loss work" and "my EBF keeps stopping halfway" in the chat | Answered from the pack's guides, with a link that opens the real page. Esc goes back to the chat |
+| Chest links after "Sort my chests": one, three at once, five in one link, one in the Nether | Outlined through walls with their names. They sit at the screen's edge when they're behind you, and opening a chest clears it. Works with Complementary shaders too |
+| "Reorganise my chests by category" in the chat | Showed a plan with buttons under it, and moved nothing until one was clicked |
+| Two questions at once, one with several answers | Picked with buttons, sent together, and still shown as picked after a restart |
+| The chat with Modernity and Glass UI, and with the pack's own textures | Follows both, and stays readable |
+| The chat at a larger text size than the game | NEI and an expanded model open at the game's size, and the chat comes back at its own |
+| Every sound, from a recording of the game's audio | Each plays once, when it should, and none but the click with `sounds` off |
+| Six models and five reasoning levels | Claude Code takes them all. Haiku 5.5 on Low, picked in the chat, answered |
+| An answer that comes with the chat closed | A note in the corner, and `H` opens the thread |
+| The chat from a client that can't see Bun, Claude Code or this folder | Works |
+| The chat's key, changed in the controls, and the threads after a restart | Both kept |
+
+The player in the two rows about batches was a stand-in on the server, not a real client.
 
 ### Expected answers
 
@@ -234,29 +370,24 @@ Use these as test cases. The recipes are confirmed against the 2.9.3 server.
 
 **Question 2:** one new crafting-chain group for Iron Chest, containing every step the planner chose, with existing bookmarks untouched.
 
-**Question 3**, for the save as of 2026-12-26, all in the overworld:
-
-| Center (x, z) | Spawners |
-| --- | --- |
-| 506, -1163 | 92 |
-| -329, -798 | 122 |
-| 40, -166 | 93 |
+**Question 3**, for the test save: three, all in the overworld, with 92, 93 and 122 spawners.
 
 ## Known gaps
 
 - **Items with extra data.** Two items that differ only in NBT count as the same, so enchanted books or programmed tools can mix up a plan or a bookmark.
+- **Machine lines stop at other mods' networks.** AE2, EnderIO conduits and BuildCraft pipes aren't followed, and the tool says which machines touch them. That part wasn't tried in the game. Machines in unloaded chunks aren't there at all, but they don't run either.
 - **Machine tooltips need the client.** GregTech loads them through client code, so a dedicated server can't. The source search still works without one.
-- **What's in AE2 cells isn't counted.** Neither is anything else that isn't stored as an inventory slot, a fluid or a Storage Drawers slot.
+- **What's in AE2 cells isn't counted.** Neither is anything else that isn't an inventory slot, a fluid, a drawer, a JABBA barrel or a GregTech digital chest.
 - **Lexica Botania pages have no ingredients in NEI,** so things like Terrasteel need the source search.
 - **NEI lookups run on the client's game thread.** They took 50 to 450 ms each, so expect a hitch.
 - **Recipe ranking is a heuristic.** It gives sensible chains for early game. Later stages haven't been tried.
 - **Pictures of multiblocks show one way to build them.** Hatches are examples, and coils and other tiered blocks are the lowest tier unless `tier` says otherwise. The game can still refuse a layout of shared walls that looks fine here.
 - **Maps only show what JourneyMap has drawn,** which is what the player's client has seen.
-- **Installing the jar.** It's copied by hand for now. It could become part of the gtnh-profiles 2.9.3 profiles.
+- **Chests in unloaded chunks can't be changed.** Someone has to be near them. AE2, ender chests, Infinity Chests and GregTech's own storage can't either. Compacting drawers aren't supported at all, since the pack turns them off.
+- **Setup has only run on Linux.** The Mac's JDK is pinned and its bundle layout is tested, but nobody has installed the mod on one yet.
 
 ## Later
 
-- Ask from in-game chat.
 - Open a quest page, or bookmark a quest's items.
 - Overclocking and power in rate math.
 - More structures and ore veins, from the save and VisualProspecting's data.

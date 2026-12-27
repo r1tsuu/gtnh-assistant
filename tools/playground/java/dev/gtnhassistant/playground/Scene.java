@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.gtnhassistant.Stacks;
 import gregtech.api.enums.ItemList;
+import gregtech.api.enums.MetaTileEntityIDs;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -28,7 +29,7 @@ import net.minecraftforge.common.util.ForgeDirection;
  * }</pre>
  *
  * Nothing is there until {@link #build}. X and z are the world's, with the player's spawn at 0, 7, and heights go from
- * the ground up. The scene knows what everything holds, so it can check the assistant's totals and fill itself again.
+ * the ground up. The ground under it all is made level first. The scene knows what everything holds, so it can check the assistant's totals and fill itself again.
  */
 public final class Scene {
     /** Something the assistant's tool has to answer, as a regular expression to find in it. */
@@ -102,22 +103,38 @@ public final class Scene {
         return add(new Barrel(this, name));
     }
 
-    /** A super or quantum chest, by its key. */
-    public DigitalChest digitalChest(String name, String key) {
-        return add(new DigitalChest(this, name, key));
+    /** A super or quantum chest. */
+    public DigitalChest digitalChest(String name, ItemList chest) {
+        return add(new DigitalChest(this, name, Stacks.key(chest.get(1))));
     }
 
     public Machine machine(ItemList machine) {
-        return machine(Stacks.key(machine.get(1)));
+        return add(new Machine(this, Stacks.key(machine.get(1))));
     }
 
-    public Machine machine(String key) {
-        return add(new Machine(this, key));
+    /** For the ones that ItemList lacks. */
+    public Machine machine(MetaTileEntityIDs machine) {
+        return add(new Machine(this, Goods.key(machine)));
     }
 
-    /** By its key, such as {@code gregtech:gt.blockmachines@1246} for tin cable. */
-    public Cable cable(String key) {
-        return add(new Cable(this, key));
+    /** By its ore dictionary name, such as {@code cableGt01Tin}, {@code pipeMediumPotin} for fluids, or {@code pipeMediumTin} for items. */
+    public Cable cable(String name) {
+        return add(new Cable(this, Goods.key(name)));
+    }
+
+    /** A chest for machines, by its key. */
+    public Supply supply(String key) {
+        return add(new Supply(this, key));
+    }
+
+    /** Endless water, for what's on top of it. */
+    public Well well() {
+        return add(new Well(this));
+    }
+
+    /** It empties what's above it into what it faces. */
+    public Thing<?> hopper() {
+        return block("minecraft:hopper");
     }
 
     /** Standing, and read from the north. */
@@ -158,13 +175,19 @@ public final class Scene {
 
     /** Puts everything in the world, and says what the assistant should find. */
     public Object build() {
+        world.levelSaving = false;
         // A chunk that isn't loaded swallows whatever is put in it. Those around the spawn point then stay loaded.
         world.setSpawnLocation(0, floor, 7);
         int[] area = area();
-        for (int x = area[0] >> 4; x <= area[2] >> 4; x++) for (int z = area[1] >> 4; z <= area[3] >> 4; z++) world.theChunkProviderServer.loadChunk(x, z);
-        floor = world.getTopSolidOrLiquidBlock(0, 7);
+        for (int x = (area[0] >> 4) - 1; x <= (area[2] >> 4) + 1; x++) for (int z = (area[1] >> 4) - 1; z <= (area[3] >> 4) + 1; z++) world.theChunkProviderServer.loadChunk(x, z);
+        floor = Terrain.level(world, area[0], area[1], area[2], area[3]);
         world.setSpawnLocation(0, floor, 7);
         world.setWorldTime(6000);
+        // Always clear, for solar boilers.
+        world.getWorldInfo().setRaining(false);
+        world.getWorldInfo().setThundering(false);
+        world.getWorldInfo().setRainTime(Integer.MAX_VALUE);
+        world.getWorldInfo().setThunderTime(Integer.MAX_VALUE);
         for (String rule : List.of("doDaylightCycle", "doMobSpawning", "doFireTick")) world.getGameRules().setOrCreateGameRule(rule, "false");
         rooms.forEach(Room::place);
         things.forEach(Thing::place);

@@ -7,6 +7,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityHopper;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -86,6 +87,7 @@ public class Thing<T extends Thing<T>> {
         if (!item.placeBlockAt(stack, player, world, x, y, z, 1, 0.5f, 0, 0.5f, item.getMetadata(stack.getItemDamage()))) throw new IllegalStateException("Couldn't place " + key + " at " + x + ", " + y + ", " + z);
         TileEntity tile = world.getTileEntity(x, y, z);
         if (tile instanceof IGregTechTileEntity machine) machine.setFrontFacing(front);
+        if (tile instanceof TileEntityHopper) world.setBlockMetadataWithNotify(x, y, z, front.ordinal(), 2);
         return tile;
     }
 

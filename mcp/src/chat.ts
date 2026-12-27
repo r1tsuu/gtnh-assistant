@@ -1,0 +1,155 @@
+// Answers one question from the chat inside the game. The mod's server half starts this for every question, with the
+// question as a line of JSON on stdin, and passes stdout on to the client, a line of JSON for each change to the reply.
+// Closing stdin stops it. Claude Code gets nothing but the gtnh tools.
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { readConfig, root } from "./config.ts";
+import { pageIds } from "./guides.ts";
+import { type Part, Reply } from "./reply.ts";
+
+/** `session` is the Claude Code conversation to go on with. `model` and `effort` are what the player picked, if they did. */
+type Question = { text: string; session?: string; untitled?: boolean; model?: string; effort?: string };
+/** What's new since the last line. `size` is how many parts there are now, and `at` is a part's place among them. */
+type Change = { size?: number; parts?: (Part & { at: number })[]; session?: string; model?: string; title?: string; error?: string; end?: true };
+
+const SEND_EVERY = 80;
+// Claude Code keeps conversations by folder. An empty one of its own keeps these apart from work on the code.
+const home = join(root, ".local", "chat");
+// The server may have been started without the shell's PATH.
+const claude = Bun.which("claude") ?? join(homedir(), ".local", "bin", "claude");
+const { GTNH_ASSISTANT_CONFIG } = process.env;
+/** The tools leave what to show in the chat here. */
+const views = mkdtempSync(join(tmpdir(), "gtnh-chat-"));
+process.on("exit", () => rmSync(views, { recursive: true, force: true }));
+const mcp = JSON.stringify({ mcpServers: { gtnh: { command: process.execPath, args: [join(root, "mcp", "src", "main.ts")], env: { GTNH_CHAT_VIEWS: views, ...(GTNH_ASSISTANT_CONFIG && { GTNH_ASSISTANT_CONFIG }) } } } });
+const children = new Set<Bun.Subprocess>();
+
+const RULES = `You are the assistant inside the user's GT New Horizons game. They type in a chat window in Minecraft and read your answer there, so it has to fit a small screen.
+
+- Lead with the answer. Plain, short sentences, a few lines for most questions. No closing summary.
+- Before looking something up, say in a few words what you're doing, once. Don't narrate every call.
+- Write markdown. Tables get three narrow columns at most. No headings in short answers.
+- To show an item with its icon and name, write [[modid:name@damage]] with its key, and no name next to it. Do that for the items an answer is about, not for every mention.
+- To show a recipe, put <RecipesFor id="modid:name:damage" limit="1" /> on a line of its own, with a colon before the damage. Only when they ask how to make something.
+- You can use <details> with a <summary> for a long list. No other tags and no pictures in your own text.
+- Show things right here in the chat. When they ask what something looks like or how to build it, use show_here: it puts a 3D model they can turn in your answer. draw_map and draw_plan put a picture there. Call it once, then write a line or two under it with what the model doesn't say. It has its own title and they can expand it, so don't explain how to open it.
+- When a guide page was behind your answer, end with its link on a line of its own, just as guides gives it. It opens the page in the game.
+- When you name a chest, a machine or another place in the world, make it a link: [Armor and tools](at:100,64,200). Clicking it closes the chat and outlines the block through walls, with the link's text over it. Name it after what it is or holds, and leave out the coordinates unless they ask. Several blocks go in one link with at:100,64,200;103,64,200, and another dimension at the end, as in at:10,64,20/-1. After you sort or move things, list the chests they're in this way, each with what it holds now. Don't link a place you'd have to ask about before giving its coordinates.
+- No other links work.
+- Use show_page only when they ask for a page. Never make one instead of answering here, and don't offer one.
+- When you need them to choose something, or to say yes, before you can go on, call ask_user. It gives them buttons, so never write the options or the question in your text. First write out what they need to know to choose, such as the whole plan, then call it, and write nothing after it. Don't use it to offer more help, or for what you can look up.
+- If a request changes the world and you decide what goes where, show the plan, then ask with ask_user. Move things once they say yes.
+
+What follows is how to use the tools. Pictures and models show up in the chat by themselves, so leave out file paths. show_here does what draw_multiblock does there, with the same copies and block counts.
+
+`;
+
+const prompt = async () => RULES + (await Bun.file(join(root, ".claude", "skills", "gtnh", "SKILL.md")).text()).replace(/^---\n[\s\S]*?\n---\n/, "");
+
+/** A view never changes, so it's only sent once. */
+const same = (part: Part, other?: Part) => part.kind === other?.kind && part.text === other.text && (part.kind !== "view" || part.view === (other as typeof part).view);
+
+const send = (change: Change) => process.stdout.write(`${JSON.stringify(change)}\n`);
+
+function run(input: string, args: string[]) {
+  const child = Bun.spawn([claude, "--print", "--tools", "", "--strict-mcp-config", "--setting-sources", "", ...args], { cwd: home, stdin: new Blob([input]), stdout: "pipe", stderr: "pipe" });
+  children.add(child);
+  void child.exited.then(() => children.delete(child));
+  return child;
+}
+
+async function answer({ text, session, model, effort }: Question) {
+  const { chat, client } = await readConfig();
+  // A conversation would otherwise go on with the model it had last.
+  const use = model ?? chat.model ?? "default";
+  const pages = client ? pageIds(client.dir).catch(() => new Set<string>()) : new Set<string>();
+  const child = run(text, [
+    "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+    "--system-prompt", await prompt(),
+    "--mcp-config", mcp, "--permission-mode", "dontAsk", "--allowedTools", "mcp__gtnh",
+    ...(session ? ["--resume", session] : []),
+    "--model", use,
+    ...(effort ? ["--effort", effort] : []),
+  ]);
+  const errors = new Response(child.stderr).text();
+  const reply = new Reply(await pages);
+  let sent: Part[] = [];
+  let error: string | undefined;
+  const update = () => {
+    const parts = reply.parts();
+    const changed = parts.flatMap((part, at) => (same(part, sent[at]) ? [] : [{ at, ...part }]));
+    if (changed.length || parts.length !== sent.length) send({ size: parts.length, parts: changed });
+    sent = parts;
+  };
+  const timer = setInterval(update, SEND_EVERY);
+  for await (const line of lines(child.stdout)) {
+    const event = JSON.parse(line);
+    if (event.parent_tool_use_id) continue;
+    if (event.type === "system" && event.subtype === "init") send({ session: event.session_id, model: event.model });
+    else if (event.type === "stream_event") {
+      const { type, delta, content_block } = event.event;
+      if (type === "content_block_start" && content_block.type === "text") reply.start();
+      else if (type === "content_block_delta" && delta.type === "text_delta") reply.write(delta.text);
+    } else if (event.type === "assistant") {
+      for (const block of event.message.content) if (block.type === "tool_use") reply.call(block.id, block);
+    } else if (event.type === "user") {
+      for (const block of event.message.content) if (block.type === "tool_result" && block.is_error) reply.failed(block.tool_use_id);
+      // A tool is done, and may have left something to show.
+      for (const name of readdirSync(views).filter((name) => name.endsWith(".json")).sort()) {
+        const file = join(views, name);
+        reply.show(await Bun.file(file).json());
+        rmSync(file);
+      }
+    } else if (event.type === "result" && event.is_error) error = event.result || event.errors?.join("\n") || "Claude stopped with an error";
+  }
+  const code = await child.exited;
+  if (code && !error) error = (await errors).trim().split("\n").at(-1) || `Claude Code stopped with code ${code}`;
+  clearInterval(timer);
+  reply.finish();
+  update();
+  return error;
+}
+
+/** A short name for a new thread, from its first question. The question's own words stay when this fails. */
+async function title(text: string) {
+  const child = run(text, [
+    "--model", "haiku", "--no-session-persistence",
+    "--system-prompt", "Give the chat that starts with this message a title of 2 to 5 words, in sentence case. Answer with the title alone, without quotes or a period. Don't answer the message itself.",
+  ]);
+  const made = (await new Response(child.stdout).text()).trim();
+  if ((await child.exited) === 0 && made && made.length <= 60 && !made.includes("\n")) send({ title: made });
+}
+
+async function* lines(stream: ReadableStream<Uint8Array>) {
+  const decoder = new TextDecoder();
+  let rest = "";
+  for await (const chunk of stream) {
+    const whole = (rest + decoder.decode(chunk, { stream: true })).split("\n");
+    rest = whole.pop()!;
+    yield* whole.filter(Boolean);
+  }
+  if (rest.trim()) yield rest;
+}
+
+function stop(): never {
+  for (const child of children) child.kill();
+  process.exit(1);
+}
+process.on("SIGTERM", stop);
+process.on("SIGINT", stop);
+process.stdout.on("error", stop);
+
+const input = lines(Bun.stdin.stream());
+const question = JSON.parse((await input.next()).value ?? "null") as Question | null;
+if (!question?.text) throw new Error("Needs a question as a line of JSON on stdin");
+// The mod stops this when the player stops the answer. If the server is gone, stdin closes.
+void input.next().then(stop);
+// The mod only notices that the client is gone when it has something to pass on.
+setInterval(() => process.stdout.write("\n"), 1000);
+mkdirSync(home, { recursive: true });
+const naming = question.untitled ? title(question.text).catch(() => {}) : undefined;
+const error = await answer(question).catch(String);
+await naming;
+send({ end: true, ...(error && { error }) });
+process.exit(0);

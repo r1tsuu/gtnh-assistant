@@ -4,6 +4,7 @@ import codechicken.nei.guihook.GuiContainerManager;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.hfstudio.guidenh.guide.internal.structure.GuideTextNbtCodec;
 import com.hfstudio.guidenh.guide.render.GuideIconCapture;
 import com.hfstudio.guidenh.guide.scene.GuidebookSceneLayerSelection;
 import com.hfstudio.guidenh.guide.scene.level.GuidebookLevel;
@@ -42,7 +43,10 @@ import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.oredict.OreDictionary;
+import org.apache.logging.log4j.Level;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
@@ -120,7 +124,7 @@ final class Pictures {
             GL11.glColor4f(1, 1, 1, 1);
             GuiContainerManager.drawItem(0, 0, stack);
         } catch (RuntimeException broken) {
-            GtnhAssistant.LOG.info("Can't draw " + Stacks.key(stack), broken);
+            GtnhAssistant.log(Level.INFO, "Can't draw " + Stacks.key(stack), broken);
         } finally {
             GL11.glPopMatrix();
             GL11.glDisable(GL11.GL_SCISSOR_TEST);
@@ -138,7 +142,8 @@ final class Pictures {
     /**
      * {@code {"item": "gregtech:gt.blockmachines@140", "tier": 1, "view": "ne", "layers": false, "hatches": true,
      * "pixels": 48, "copies": [{"x": 0, "y": 0, "z": 0, "facing": "north"}]}}. A copy's place is its controller's.
-     * With {@code layers}, each layer from above comes after the whole.
+     * With {@code layers}, each layer from above comes after the whole. Set {@code pictures} to false for only the facts,
+     * and {@code model} for the blocks as a structure GuideNH reads.
      */
     static Object multiblock(Api api, JsonObject request) throws Exception {
         Path folder = Files.createTempDirectory("gtnh-assistant");
@@ -249,13 +254,14 @@ final class Pictures {
                 counts.merge(entry.getValue().key, 1, Integer::sum);
                 rows.computeIfAbsent(spot.y - lowest, none -> new TreeMap<>()).merge(entry.getValue().key, 1, Integer::sum);
             }
-            level.prepareForStaticExport();
+            boolean pictures = !request.has("pictures") || request.get("pictures").getAsBoolean();
+            if (pictures) level.prepareForStaticExport();
 
             var view = StructureLibExportView.parse(request.has("view") ? request.get("view").getAsString() : "ne").withOverrides(degrees(request, "yaw"), degrees(request, "pitch"), null, null, null, null);
             int pixels = Math.clamp(number(request, "pixels", 48), 8, 128);
             var shots = new ArrayList<Shot>();
-            shots.add(shoot(level, view, pixels, GuidebookSceneLayerSelection.all(), "all", folder));
-            if (request.has("layers") && request.get("layers").getAsBoolean()) {
+            if (pictures) shots.add(shoot(level, view, pixels, GuidebookSceneLayerSelection.all(), "all", folder));
+            if (pictures && request.has("layers") && request.get("layers").getAsBoolean()) {
                 for (int y : rows.keySet()) shots.add(shoot(level, ABOVE, pixels, GuidebookSceneLayerSelection.eachLayer(y), String.valueOf(y), folder));
             }
 
@@ -274,11 +280,37 @@ final class Pictures {
             facts.put("clashes", clashes);
             facts.put("filled", filled(footprints, blocks.keySet()));
             facts.put("warnings", warnings);
+            facts.put("fillsItself", fillsItself);
+            if (request.has("model") && request.get("model").getAsBoolean()) facts.put("model", model(blocks, bounds, lowest));
             return new Scene(shots, facts);
         } finally {
             level.clear();
             level.close();
         }
+    }
+
+    private static String model(Map<Spot, Built> blocks, int[] bounds, int lowest) {
+        var states = new LinkedHashMap<String, Integer>();
+        var placed = new NBTTagList();
+        blocks.forEach((spot, built) -> {
+            var entry = new NBTTagCompound();
+            entry.setIntArray("pos", new int[] {spot.x - bounds[0], spot.y - lowest, spot.z - bounds[2]});
+            entry.setInteger("state", states.computeIfAbsent(built.block.getBlockId(), next -> states.size()));
+            entry.setInteger("meta", built.block.getMeta());
+            if (built.block.getTileTag() != null) entry.setTag("nbt", built.block.getTileTag().copy());
+            placed.appendTag(entry);
+        });
+        var palette = new NBTTagList();
+        for (String name : states.keySet()) {
+            var state = new NBTTagCompound();
+            state.setString("Name", name);
+            palette.appendTag(state);
+        }
+        var root = new NBTTagCompound();
+        root.setIntArray("size", new int[] {bounds[3] - bounds[0] + 1, bounds[4] - bounds[1] + 1, bounds[5] - bounds[2] + 1});
+        root.setTag("palette", palette);
+        root.setTag("blocks", placed);
+        return GuideTextNbtCodec.writeStructureSnbt(root);
     }
 
     private static Shot shoot(GuidebookLevel level, StructureLibExportView view, int pixels, GuidebookSceneLayerSelection layers, String name, Path folder) throws Exception {

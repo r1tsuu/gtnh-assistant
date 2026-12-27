@@ -35,7 +35,7 @@ async function world(id: string) {
   await mkdir(join(dir, "journeymap/data/mp/Other_1111"), { recursive: true });
   const tiles = join(dir, "journeymap/data/mp/Mine_aa~bb/DIM0/day");
   await mkdir(tiles, { recursive: true });
-  await Bun.write(join(dir, "config/JourneyMapServer/World.cfg"), JSON.stringify({ WorldID: id }));
+  await Bun.write(join(dir, "config/JourneyMapServer/Skyblock.cfg"), JSON.stringify({ WorldID: id }));
   const canvas = createCanvas(512, 512);
   const draw = canvas.getContext("2d");
   draw.fillStyle = "#ff0000";
@@ -46,15 +46,15 @@ async function world(id: string) {
 
 test("the map comes from the folder with the world's ID, never another world's", async () => {
   const ours = await world("aa-bb");
-  expect(await mapFolder(ours, ours)).toEndWith("Mine_aa~bb");
+  expect(await mapFolder(ours, ours, "/server/Skyblock")).toEndWith("Mine_aa~bb");
   const other = await world("cc-dd");
-  await expect(mapFolder(other, other)).rejects.toThrow("no map of this world");
+  await expect(mapFolder(other, other, "/server/Skyblock")).rejects.toThrow("no map of this world");
 });
 
 test("a tile lands on its own blocks", async () => {
   const dir = await world("aa-bb");
   // Tile -1,0 is x -512 to -1, so ground west of 0 is mapped and the rest isn't.
-  const { canvas, mapped } = await drawMap({ folder: await mapFolder(dir, dir), dimension: 0, layer: "day", area: { x: -100, z: 100, width: 200, height: 200 }, marks: [], title: "" });
+  const { canvas, mapped } = await drawMap({ folder: await mapFolder(dir, dir, "/server/Skyblock"), dimension: 0, layer: "day", area: { x: -100, z: 100, width: 200, height: 200 }, marks: [], title: "" });
   expect(mapped).toBe(1);
   const red = (x: number) => canvas.getContext("2d").getImageData(64 + (x + 100) * 7 + 3, 56 + 53 * 7, 1, 1).data[0]!;
   expect([red(-3), red(3)].map((value) => value > 200)).toEqual([true, false]);

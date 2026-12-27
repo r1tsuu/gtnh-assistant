@@ -3,6 +3,7 @@ package dev.gtnhassistant.playground;
 import dev.gtnhassistant.Stacks;
 import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Materials;
+import gregtech.api.enums.MetaTileEntityIDs;
 import gregtech.api.enums.OrePrefixes;
 import gregtech.api.util.GTModHandler;
 import gregtech.api.util.GTOreDictUnificator;
@@ -41,6 +42,19 @@ public final class Goods {
         return item.get(count);
     }
 
+    /** Of a machine, from GregTech's own list of numbers. */
+    static String key(MetaTileEntityIDs machine) {
+        return "gregtech:gt.blockmachines@" + machine.ID;
+    }
+
+    /** Of the first item with this name in the ore dictionary. */
+    static String key(String oreName) {
+        // Not with stream(): Forge's list is an ArrayList around another one, and its own is empty.
+        List<ItemStack> all = OreDictionary.getOres(oreName, false);
+        if (all.isEmpty()) throw new IllegalStateException("The pack has no " + oreName);
+        return Stacks.key(all.get(0));
+    }
+
     /** Such as an ingot of tin. */
     public static ItemStack gt(OrePrefixes shape, Materials material, int count) {
         ItemStack stack = GTOreDictUnificator.get(shape, material, count);
@@ -48,9 +62,9 @@ public final class Goods {
         return stack;
     }
 
-    public static ItemStack charged(ItemList battery) {
+    public static ItemStack charged(ItemList battery, int charge) {
         ItemStack stack = battery.get(1);
-        GTModHandler.chargeElectricItem(stack, Integer.MAX_VALUE, Integer.MAX_VALUE, true, false);
+        GTModHandler.chargeElectricItem(stack, charge, Integer.MAX_VALUE, true, false);
         return stack;
     }
 

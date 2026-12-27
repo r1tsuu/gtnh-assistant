@@ -1,6 +1,0 @@
-{
-  "server": { "dir": "~/gtnh-profiles/servers/survival" },
-  "client": { "dir": "~/gtnh-profiles/clients/gtnh-2.9.3-faithful-complementary/.minecraft" },
-  "player": { "name": "YourName", "uuid": "00000000-0000-0000-0000-000000000000" },
-  "bases": [{ "name": "main", "dimension": 0, "center": [0, 0], "radius": 40 }]
-}

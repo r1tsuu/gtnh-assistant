@@ -22,6 +22,26 @@ export type Container = {
   items?: Held[];
   fluids?: { item: string; count: number }[];
   running?: { ticks: number; of: number };
+  shared?: string;
+};
+/** Items of one key and name. The name can come from NBT, so it says more than the key. */
+export type Counted = { item: string; name: string; count: number };
+/**
+ * A block that only holds items. A double chest has two positions, and `linked` barrels have one each for the same
+ * items. `bulk` ones, barrels and drawers, hold one item a slot, and `room` more of it. For the empty slots, `room` is
+ * in stacks. An `endless` one has a creative upgrade.
+ */
+export type Store = {
+  positions: [number, number, number][];
+  name: string;
+  label?: string;
+  slots: number;
+  free: number;
+  items: (Counted & { slots?: number; room?: number })[];
+  bulk?: boolean;
+  room?: number;
+  linked?: boolean;
+  endless?: boolean;
 };
 export type Player = { name: string; uuid: string; dimension: number; position: [number, number, number]; inventory: Held[] };
 export type ServerHealth = { half: "server"; pack: string; world: string; players: string[]; recipes?: { count: number; items: number } };
@@ -59,6 +79,7 @@ export class Half {
     }
     if (response.ok) return (await response.json()) as T;
     const { error } = (await response.json().catch(() => ({}))) as { error?: string };
+    if (response.status === 404 && !error) throw new Refused(404, `The ${this.name} has an older GTNH Assistant mod, without ${route}. Put the new jar in its mods folder and restart it`);
     throw new Refused(response.status, error ?? `The ${this.name} answered ${response.status}`);
   }
 }

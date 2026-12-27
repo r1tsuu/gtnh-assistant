@@ -11,8 +11,9 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import net.minecraft.client.Minecraft;
+import net.minecraftforge.common.MinecraftForge;
 
-/** NEI's view of the game, from the player's own client. */
+/** NEI's view of the game from the player's own client, and the assistant's chat and pages in it. */
 public final class ClientHalf {
     private final Api api;
 
@@ -20,7 +21,8 @@ public final class ClientHalf {
         this.api = api;
     }
 
-    public static void start(int port, Path token) throws IOException {
+    /** @param server the server's folder, for the chat. Empty when it isn't set. */
+    public static void start(int port, Path token, int serverPort, String server, Settings settings) throws IOException {
         var api = new Api(port, token);
         api.route("/v1/health", request -> api.onGameThread(() -> {
             var out = new LinkedHashMap<String, Object>();
@@ -32,6 +34,7 @@ public final class ClientHalf {
             return out;
         }));
         api.route("/v1/machines", request -> api.onGameThread(() -> Machines.describe(request)));
+        if (Loader.isModLoaded("bogosorter")) api.route("/v1/looks", request -> api.onGameThread(() -> Appearance.of(request)));
         if (Loader.isModLoaded("NotEnoughItems")) {
             api.route("/v1/nei/query", request -> api.onGameThread(() -> Nei.query(request)));
             api.route("/v1/nei/bookmarks", request -> api.onGameThread(() -> Nei.bookmark(request)));
@@ -39,6 +42,19 @@ public final class ClientHalf {
                 api.route("/v1/icons", request -> Pictures.icons(api, request));
                 api.route("/v1/multiblock", request -> Pictures.multiblock(api, request));
             }
+        }
+        if (Loader.isModLoaded("guidenh")) {
+            var sounds = new Sounds(settings);
+            var toasts = new Toasts();
+            var threads = new Threads(token.resolveSibling("gtnh-assistant-threads"), serverPort, server, settings, sounds, toasts);
+            var pages = new Pages(token.resolveSibling("gtnh-assistant-pages"), threads, settings, sounds, toasts);
+            api.route("/v1/page", request -> pages.show(api, request));
+            api.route("/v1/view", request -> pages.view(api, request));
+            FMLCommonHandler.instance().bus().register(pages);
+            FMLCommonHandler.instance().bus().register(pages.pins);
+            MinecraftForge.EVENT_BUS.register(pages.pins);
+            FMLCommonHandler.instance().bus().register(threads);
+            FMLCommonHandler.instance().bus().register(toasts);
         }
         FMLCommonHandler.instance().bus().register(new ClientHalf(api));
         api.start();

@@ -22,6 +22,8 @@ const shape = z.object({
   /** The world's folder, when it isn't the one in the server's `server.properties`. */
   world: z.string().optional(),
   player: z.object({ name: z.string(), uuid: z.string().uuid().optional() }).optional(),
+  /** The chat in the game. Without a model, it's Claude Code's default. */
+  chat: z.object({ model: z.string().optional() }).default({}),
   /** What's in containers here counts as yours. */
   bases: z.array(base).default([]),
 });
@@ -31,9 +33,11 @@ export type Config = z.infer<typeof shape> & { world: string };
 
 const path = (text: string) => resolve(text.replace(/^~(?=\/|$)/, homedir()));
 
-export async function readConfig(file = process.env.GTNH_ASSISTANT_CONFIG ?? join(root, "config.json")): Promise<Config> {
+export const configFile = process.env.GTNH_ASSISTANT_CONFIG ?? join(root, "config.json");
+
+export async function readConfig(file = configFile): Promise<Config> {
   const text = await Bun.file(file).text().catch(() => {
-    throw new Error(`No config at ${file}. Copy config.example.json there and set the folders`);
+    throw new Error(`No config at ${file}. Run bun run setup <server folder> <client folder> in the gtnh-assistant folder`);
   });
   const config = shape.parse(JSON.parse(text));
   const server = { ...config.server, dir: path(config.server.dir) };

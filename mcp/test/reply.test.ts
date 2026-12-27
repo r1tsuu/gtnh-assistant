@@ -1,0 +1,115 @@
+import { describe as group, expect, test } from "bun:test";
+import { Reply, textParts } from "../src/reply.ts";
+
+const shown = (text: string, finished = true) => textParts(text, finished).map((part) => part.text);
+
+group("textParts", () => {
+  test("cuts at blank lines, but keeps lists, code and details whole", () => {
+    expect(shown("One.\n\nTwo.")).toEqual(["One.", "Two."]);
+    expect(shown("1. a\n\n2. b\n\n   more\n\nAfter")).toEqual(["1. a\n\n2. b\n\n   more", "After"]);
+    expect(shown("```\na\n\nb\n```\n\nAfter")).toEqual(["```\na\n\nb\n```", "After"]);
+    expect(shown("<details>\n<summary>S</summary>\n\nIn\n\n</details>\n\nAfter")).toEqual(["<details>\n<summary>S</summary>\n\nIn\n\n</details>", "After"]);
+  });
+
+  test("escapes what GuideNH would read as code", () => {
+    expect(shown("a < b {c} <Foo />")).toEqual(["a \\< b \\{c\\} \\<Foo />"]);
+    expect(shown("`a < {b}` and \\<")).toEqual(["`a < {b}` and \\<"]);
+    expect(shown('<RecipesFor id="minecraft:brick" limit="1" />')).toEqual(['<RecipesFor id="minecraft:brick" limit="1" />']);
+  });
+
+  test("turns item keys into items", () => {
+    expect(shown("Take 3 [[gregtech:gt.metaitem.01@11305]].")).toEqual(['Take 3 <ItemLink id="gregtech:gt.metaitem.01:11305" showIcon="left" />.']);
+  });
+
+  test("holds back what isn't whole yet", () => {
+    expect(shown("See <RecipesFor id=", false)).toEqual(["See"]);
+    expect(shown("See [[minecraft:br", false)).toEqual(["See"]);
+    expect(shown("**Bo", false)).toEqual(["**Bo**"]);
+    expect(shown("run `x", false)).toEqual(["run `x`"]);
+    expect(shown("Hi\n\n<details>\n<summary>S</summary>\n\nIn", false)).toEqual(["Hi"]);
+    expect(shown("| a | b |\n| -", false)).toEqual([]);
+    expect(shown("| a | b |\n| --- | --- |\n| 1 | 2 |\n| 3", false)).toEqual(["| a | b |\n| --- | --- |\n| 1 | 2 |"]);
+  });
+});
+
+test("a finished part never changes while the rest streams in", () => {
+  const text = 'Sure, a < b.\n\n- **one** [[minecraft:stone@0]]\n- two\n\n| a | b |\n| --- | --- |\n| 1 | `2` |\n\n<details>\n<summary>S</summary>\n\n<RecipesFor id="minecraft:brick" limit="1" />\n\n</details>\n\nDone.';
+  let before: string[] = [];
+  for (let i = 1; i <= text.length; i++) {
+    const now = shown(text.slice(0, i), false);
+    expect(now.length).toBeGreaterThanOrEqual(before.length);
+    expect(now.slice(0, Math.max(0, before.length - 1))).toEqual(before.slice(0, -1));
+    before = now;
+  }
+  expect(before).toEqual(shown(text, true));
+});
+
+test("tool calls go between the text, and repeated ones show once", () => {
+  const reply = new Reply();
+  reply.write("Looking.");
+  reply.call("1", { name: "mcp__gtnh__list_containers", input: {} });
+  reply.call("2", { name: "mcp__gtnh__list_containers", input: {} });
+  reply.call("3", { name: "mcp__gtnh__sort_containers", input: {} });
+  reply.write("Done");
+  reply.finish();
+  expect(reply.parts()).toEqual([
+    { kind: "text", text: "Looking." },
+    { kind: "tool", text: "Looked in your chests, Sorted chests" },
+    { kind: "text", text: "Done" },
+  ]);
+});
+
+test("a view goes where it was made, and stays the same object", () => {
+  const reply = new Reply();
+  reply.write("Here it is.");
+  reply.call("1", { name: "mcp__gtnh__show_here", input: {} });
+  reply.show({ title: "EBF", scene: "<X />" } as { title: string });
+  reply.write("It needs 16 coils.");
+  reply.finish();
+  const parts = reply.parts();
+  expect(parts).toEqual([
+    { kind: "text", text: "Here it is." },
+    { kind: "tool", text: "Made a preview" },
+    { kind: "view", text: "EBF", view: { scene: "<X />" } },
+    { kind: "text", text: "It needs 16 coils." },
+  ]);
+  const view = (all: typeof parts) => all[2]!.kind === "view" && all[2]!.view;
+  expect(view(reply.parts())).toBe(view(parts));
+});
+
+test("a question goes last, without a line that says it was asked", () => {
+  const reply = new Reply();
+  reply.write("Here's the plan.");
+  reply.call("1", { name: "mcp__gtnh__ask_user", input: {} });
+  const ask = [{ question: "Move them?", options: [{ label: "Yes" }, { label: "No" }], many: false }];
+  reply.show({ title: "Move them?", ask } as { title: string });
+  reply.write("Nothing moved yet.");
+  reply.finish();
+  expect(reply.parts()).toEqual([
+    { kind: "text", text: "Here's the plan." },
+    { kind: "text", text: "Nothing moved yet." },
+    { kind: "view", text: "Move them?", view: { ask } },
+  ]);
+});
+
+test("a call that failed isn't listed as done", () => {
+  const reply = new Reply();
+  reply.call("1", { name: "mcp__gtnh__draw_map", input: {} });
+  reply.failed("1");
+  reply.write("There's no map yet.");
+  reply.finish();
+  expect(reply.parts()).toEqual([{ kind: "text", text: "There's no map yet." }]);
+});
+
+test("a place in the world becomes a link the mod knows", () => {
+  expect(shown("In [Bob's (old) chest](at:100,64,200).")).toEqual(["In [Bob's (old) chest](https://at.invalid/0/100,64,200#Bob%27s%20%28old%29%20chest)."]);
+  expect(shown("[**Ores**](at:1, 2, 3; -4,5,-6/-1)")).toEqual(["[**Ores**](https://at.invalid/-1/1,2,3;-4,5,-6#Ores)"]);
+  expect(shown("[Ores](at:1,2)")).toEqual(["Ores"]);
+});
+
+test("a link goes through when it's to a guide page, and is only its text otherwise", () => {
+  const link = (text: string, finished = true) => textParts(text, finished, new Set(["gregtech:power/cable.md"])).map((part) => part.text);
+  expect(link("See [Cable {1}](gregtech:power/cable.md#loss).")).toEqual(["See [Cable \\{1\\}](gregtech:power/cable.md#loss)."]);
+  expect(link("See [this](https://example.com) or [that](gregtech:nope.md).")).toEqual(["See this or that."]);
+  expect(link("See [Cable](gregtech:pow", false)).toEqual(["See"]);
+});

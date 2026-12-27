@@ -7,11 +7,13 @@
     "mcp": "bun mcp/src/main.ts",
     "sources:pin": "bun sources/pin.ts",
     "sources:fetch": "bun sources/fetch.ts",
+    "playground": "bun tools/playground/run.ts",
     "test": "bun test mcp sources",
     "check:nei": "bun mcp/check-nei.ts",
     "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.20.2",
     "@types/bun": "1.3.0",
     "typescript": "5.9.3"
   }

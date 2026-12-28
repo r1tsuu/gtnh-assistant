@@ -171,6 +171,14 @@ export function describe({ name, input }: Call): string {
       return said(input.search) ? `Read about ${said(input.search)}` : "Looked up biomes";
     case "mark_veins":
       return input.depleted === false ? "Took a mark off your map" : "Marked your map";
+    case "homes":
+      return "Looked at your homes";
+    case "set_home":
+      return input.action === "delete" ? `Deleted the home ${said(input.home)}` : input.action === "restore" ? `Put the home ${said(input.home)} back` : `Set the home ${said(input.home)}`;
+    case "loaded_chunks":
+      return "Looked at your loaded chunks";
+    case "load_chunks":
+      return input.load === false ? "Stopped loading chunks" : "Set chunks to stay loaded";
     case "tinker_tools":
       return said(input.make) ? `Compared ways to make a ${said(input.make)}` : said(input.tool) && !said(input.tool).includes(":") ? `Looked at your ${said(input.tool)}` : "Looked at your Tinkers' tools";
     case "get_player":

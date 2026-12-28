@@ -18,6 +18,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { $ } from "bun";
 import { type Found, Half } from "../../mcp/src/api.ts";
 import { type Biomes, biomeAt } from "../../mcp/src/biomes.ts";
+import { type Claims } from "../../mcp/src/claims.ts";
 import { type Config, readConfig, root } from "../../mcp/src/config.ts";
 import { problem, type Tried } from "../../mcp/src/machines.ts";
 import { readNbt } from "../../mcp/src/nbt.ts";
@@ -103,6 +104,9 @@ async function install(): Promise<boolean> {
     "server-ip": "127.0.0.1", "server-port": String(PORT), "online-mode": "false", "white-list": "false", "level-name": WORLD, "level-type": dirs.land.type, "level-seed": String(dirs.land.seed), "generator-settings": "",
     "generate-structures": "true", gamemode: "1", "force-gamemode": "true", difficulty: "0", "spawn-protection": "0", "max-tick-time": "-1", motd: "GTNH Assistant playground",
   }));
+  // The pack has these off, and many servers turn them on.
+  const utilities = Bun.file(join(dirs.server, "serverutilities/serverutilities.cfg"));
+  await Bun.write(utilities, (await utilities.text()).replace(/B:(home|chunk_claiming|autocreate_mp)=false/g, "B:$1=true"));
   const world = join(dirs.server, WORLD);
   if (values.dev && values.keep && (await Bun.file(join(world, "level.dat")).exists())) return false;
   await rm(world, { recursive: true, force: true });
@@ -525,6 +529,58 @@ async function checkCarried(play: Half, assistant: Client) {
   say(before === after, "That tool is still the same", before === after ? "" : `${before} -> ${after}`);
 }
 
+/** Homes and loaded chunks, as a player who isn't online. Leaves four chunks loaded, for after the restart. */
+async function checkClaims(play: Half, server: Half, config: Config, [x, z]: [number, number]) {
+  const name = "Settler";
+  await play.call("play/settle", { name, home: [x, 70, z] });
+  await play.call("play/settle", { name: "Neighbor", home: [x, 70, z] });
+  const tell = (good: boolean, what: string, detail: string) => say(good, what, good ? "" : detail);
+  const now = (player = name) => server.call<Claims>("claims", { player });
+  const settled = join(here, "settler.json");
+  await Bun.write(settled, JSON.stringify({ ...config, player: { name } }));
+  const assistant = new Client({ name: "settler", version: "1" });
+  await assistant.connect(new StdioClientTransport({ command: "bun", args: [join(root, "mcp/src/main.ts")], env: { ...(process.env as Record<string, string>), GTNH_ASSISTANT_CONFIG: settled } }));
+  const ask = async (tool: string, args: Record<string, unknown> = {}) => ((await assistant.callTool({ name: tool, arguments: args })).content as { text: string }[])[0]!.text;
+  try {
+    const listed = await ask("homes", { near: [x, z], dimension: 0 });
+    const deleted = await ask("set_home", { home: "Mine", action: "delete" });
+    const gone = (await now()).homes.length;
+    const restored = await ask("set_home", { home: "mine", action: "restore" });
+    const away = await ask("set_home", { home: "other", action: "set" });
+    const { homes } = await now();
+    tell(listed.includes(`mine | ${x}, 70, ${z} | 0 blocks away`) && deleted.startsWith("Deleted mine") && !gone && restored.startsWith("mine is back") && same(homes, [{ name: "mine", position: [x, 70, z], dimension: 0 }]) && /can't have more|isn't online/.test(away),
+      "Homes are listed, deleted and put back, and none is set for someone who's away", [listed, deleted, `${gone} left`, restored, away].join("; "));
+
+    const corner: [number, number] = [(x >> 4) * 16, (z >> 4) * 16];
+    const to = [corner[0] + 31, corner[1] + 31];
+    const loaded = await ask("load_chunks", { from: corner, to, dimension: 0, load: true });
+    const four = await now();
+    tell(/^Now kept loaded: .*\(4 chunks\)/.test(loaded) && four.chunks?.length === 4 && four.chunks.every((chunk) => chunk.loaded && chunk.running), "Four chunks are claimed, and the game keeps them loaded", `${loaded}; ${JSON.stringify(four.chunks)}`);
+    const machines = await ask("loaded_chunks");
+    tell(/Kept loaded: 4 of \d+ chunks/.test(machines) && /machines in the bases (?:are (?:in|outside)|aren't, but stand around the world's spawn)/.test(machines), "It knows which machines stop when nobody's near", machines.slice(0, 600));
+
+    // 60 more than the 4, all of it land that's there, and the pack lets a player have 50.
+    const many = await ask("load_chunks", { from: [corner[0] - 64, corner[1] - 64], to: [corner[0] + 63, corner[1] + 63], dimension: 0, load: true });
+    const far = await ask("load_chunks", { from: [4_000_000, 4_000_000], dimension: 0, load: true });
+    const theirs = await server.call<{ changed: unknown[]; refused: Record<string, unknown[]> }>("claims/load", { player: "Neighbor", dimension: 0, load: false, chunks: [[corner[0] >> 4, corner[1] >> 4]] });
+    tell(same(await now(), four) && far.includes("not generated yet") && /^That's 60 more loaded chunks, .* Nothing was changed$/.test(many) && theirs.refused["another team's"]?.length === 1, "Too many chunks, land nobody has been to and another team's chunks are left alone", `${many}; ${far}; ${JSON.stringify(theirs)}`);
+
+    const stopped = await ask("load_chunks", { from: corner, dimension: 0, load: false });
+    const three = await now();
+    await ask("load_chunks", { from: corner, dimension: 0, load: true });
+    tell(stopped.startsWith("No longer kept loaded") && three.chunks!.length === 4 && three.chunks!.filter((chunk) => chunk.running).length === 3 && same(sorted(await now()), sorted(four)), "One stops being kept loaded, stays claimed, and can go back", stopped);
+  } finally {
+    await assistant.close();
+  }
+  return async () => {
+    // Chunks are kept again a moment after the start.
+    for (let i = 0; i < 20 && !(await now()).chunks?.every((chunk) => chunk.running); i++) await Bun.sleep(500);
+    const after = await now();
+    tell(after.homes.length === 1 && after.chunks?.length === 4 && after.chunks.every((chunk) => chunk.loaded && chunk.running), "Server on again: the home and the loaded chunks are still there", JSON.stringify(after));
+  };
+}
+const sorted = ({ chunks = [] }: Claims) => chunks.map((chunk) => JSON.stringify(chunk)).sort();
+
 async function run() {
   await mkdir(here, { recursive: true });
   console.log("Building the mods");
@@ -606,6 +662,8 @@ async function run() {
 
     if (running) await checkRuns(play).catch((error: Error) => say(false, "Machines at work", error.message));
 
+    const claimsAfter = await checkClaims(play, server, config, center).catch((error: Error) => void say(false, "Homes and loaded chunks", error.message));
+
     if (withClient) {
       let joined = false;
       for (let i = 0; i < 300 && !joined; i++) {
@@ -634,6 +692,7 @@ async function run() {
     await play.call("play/find", { scene: values.scene });
     const after = held((await new World(config, server, new Save(config.world)).belongings()).places);
     say(same(after, before), "Server on again: still the same in every block", differ(after));
+    await claimsAfter?.();
   } finally {
     player?.kill();
     if (child) await stop(child);

@@ -5,11 +5,52 @@ Ask Claude about GT New Horizons or your own world, and get the answer from the 
 > [!WARNING]
 > This is very experimental. Expect bugs and breaking changes, and back up your world before you let it move items.
 
-[![Questions asked in the game: how the power is made, what happens to the copper ore, why the blast furnace stopped, where the dungeons are, and what to change about the storage](assets/demo.webp)](assets/demo.mp4)
+![A new chat in the game, with questions to start from](assets/start.webp)
 
-*Real answers, with the waiting sped up. Click for the full video, with sound.*
+Press `H` in the game and ask. It looks at your world, your recipes and your machines, so the numbers are yours.
 
-It looks up recipes, quests, guides, the GTNH wiki, what you own, what your machines are doing, what's left in the ore veins you've found, which planet has which ores and fluids, and where the nearest biome of a kind is. It finds out why something acts oddly, works out the best Tinkers' tools and modifiers for you, plans builds, production lines and power plants with your real machines' speed and power, and draws maps and 3D models. If you ask, it also adds NEI bookmarks, marks veins as depleted, and moves or sorts the items in your chests. It never places blocks, makes items or runs commands.
+| Ask | What you get |
+| --- | --- |
+| "Why did this machine stop?" | The cause, from what the machine and everything it's connected to are doing |
+| "How do I run 4 combustion engines on diesel?" | The whole line as a flowchart: every machine with its hatches and coils, the amounts and the power |
+| "How do I build an EBF with 2 HV hatches?" | A 3D model you can turn, and what you still need for it |
+| "Where are my circuits?" | The chests they're in. Click one to see it through the walls |
+| "Sort my chests" | Sorted chests, and a hint when something should be in a barrel |
+| "Where's the most copper left?" | The veins you've found, how much is left in them and how nice they are to mine |
+| "Which planet has tungsten?" | Every planet that has it, how deep and how likely |
+| "Do my machines run while I'm away?" | Which ones are outside of your loaded chunks. It can load those for you |
+| "What should I change on my pickaxe?" | The best parts and modifiers, from what you own |
+| "What should I do next?" | Your open quests, and what you have for them |
+
+It also reads the pack's guides, the GTNH wiki and the mods' source code, and draws maps.
+
+It only changes something when you ask: NEI bookmarks, marks on ore veins, the items in your chests, and your ServerUtilities homes and loaded chunks. It never places blocks, makes items, runs commands or teleports you.
+
+## What it looks like
+
+![A click on a question, the steps while it works, the answer, and Tab for the next question](assets/ask.webp)
+
+*It suggests questions from what's going on around you. After an answer it guesses your next one, and Tab puts it in the box. The waiting is sped up here.*
+
+![A flowchart for four Large Combustion Engines on diesel, from the oil to the power](assets/flowchart.webp)
+
+*"How do I run 4 Large Combustion Engines on diesel?" The amounts come from the game's recipes, with your machines' real speed.*
+
+![A blast furnace as a 3D model, turned around and taken apart by layer](assets/model.webp)
+
+*"How do I build an EBF with 2 HV energy hatches and HSS-G coils?" Turn it, or go through it layer by layer.*
+
+![A click on "9 Advanced Solar Boilers" in an answer, and they're outlined through the wall](assets/find.webp)
+
+*Click a machine or a chest in an answer to see where it is.*
+
+![A map of the biomes around the player](assets/map.webp)
+
+*Maps of biomes, ore veins and your base.*
+
+![The assistant loads the chunks of the player's base](assets/chunks.webp)
+
+*"Keep my whole base loaded, also when I'm offline."*
 
 ## Install
 
@@ -31,18 +72,20 @@ The wiki is the only website the assistant's own tools open, and all it gets is 
 
 Press `H` in the game, or ask from Claude Code in this folder.
 
+- A new chat suggests four questions, and after an answer there's a guess at your next one. Press Tab to take it. Both use a little of your Claude plan. To turn them off, set `suggestions=false` in the client's `config/gtnhassistant.cfg`.
 - Pick the model and how long it thinks next to Send. The - and + at the top change the text size.
 - Drag a 3D model to turn it, or click Expand to see it on the whole screen.
 - Click a chest, machine or ore vein in an answer to see it outlined through walls.
 - Click an item for its recipes in NEI, or right-click it for its uses.
 - Ask for a page if you want to keep something. It stays in the sidebar.
+- Homes and loaded chunks need ServerUtilities, with `home` and `chunk_claiming` turned on in the server's `serverutilities/serverutilities.cfg`. The pack ships with both off.
 - Stay near your chests while it sorts or moves things. Moves can be undone, sorting can't.
 
 ## Development
 
 ```sh
 bun run dev         # a GTNH server and client to try it in
-bun run playground  # checks the storage, ore vein, biome and Tinkers' tools in there
+bun run playground  # checks the storage, ore vein, biome, home, chunk and Tinkers' tools in there
 bun run test
 bun run typecheck
 ```

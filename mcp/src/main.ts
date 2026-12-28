@@ -7,6 +7,7 @@ import { type Canvas, createCanvas, ImageData } from "@napi-rs/canvas";
 import { z } from "zod";
 import { type ClientHealth, type Counted, type Found, Half, Offline, type Recipe, Refused, type ServerHealth, type Store } from "./api.ts";
 import { type Biomes, biomeAt, biomeLine, biomeText, colorsOf, compass, extent, findBiomes, forestryClimate, type Ground, nameOf, paint, patches, REGION, REST, sameName, within } from "./biomes.ts";
+import { changedText, chunksBetween, type Claims, claimsText, homesText, keeps, type Loaded, loadedText, nearSpawn, patchesText } from "./claims.ts";
 import { type Base, type Config, readConfig } from "./config.ts";
 import { buildRows, drawMultiblock, drawPlan, pictures, type Structure } from "./diagrams.ts";
 import { findDungeons } from "./dungeons.ts";
@@ -129,7 +130,7 @@ const resolved = async (map: Record<string, string> = {}) => {
   return Object.fromEntries(Object.entries(map).map(([key, value]) => [all.resolve(key), value]));
 };
 
-tool("status", "What's connected: the server, the client, the save and the sources, and what the world plays by: difficulty, pollution, and game rules and GregTech settings that aren't as usual. Start here when something fails.", {}, async () => {
+tool("status", "What's connected: the server, the client, the save and the sources, and what the world plays by: difficulty, pollution, and game rules and GregTech settings that aren't as usual, and the player's homes and loaded chunks. Start here when something fails.", {}, async () => {
   const at = await context();
   const { config, server, client, world } = at;
   const lines: string[] = [];
@@ -138,6 +139,7 @@ tool("status", "What's connected: the server, the client, the save and the sourc
     lines.push(`Server: GTNH ${health.pack}, ${health.recipes ? `${health.recipes.count} recipes, ${health.recipes.items} items` : "still reading recipes"}, online: ${health.players.join(", ") || "nobody"}`);
     lines.push(`Live world data: ${(await world.notLive()) ?? "yes"}`);
     lines.push(`World: ${rulesText(await server.call<Rules>("rules", config.player && { name: config.player.name }))}`);
+    lines.push(`Homes and chunks: ${await claimed().then(claimsText, (error: Error) => error.message)}`);
   } catch (error) {
     lines.push(`Server: ${(error as Error).message}`);
   }
@@ -1243,6 +1245,101 @@ tool(
     }
     return [...out, ...notes].join("\n");
   },
+);
+
+/** ServerUtilities' homes and claimed chunks. Only the running server knows them as they are now. */
+async function claims<T>(what: string, body: object = {}): Promise<T> {
+  const { config, server, world } = await context();
+  const offline = await world.notLive();
+  if (offline) throw new Error(offline);
+  return server.call<T>(what, { ...(config.player && { player: config.player.name }), ...body });
+}
+const claimed = () => claims<Claims>("claims");
+
+tool(
+  "homes",
+  "The player's homes, the places /home takes them to, with the closest to a place first. Homes aren't ore veins or bases: the names are the player's own, and only say what they called it.",
+  {
+    near: z.tuple([z.number().int(), z.number().int()]).optional().describe("x and z. Where the player is when left out"),
+    dimension: z.number().int().optional().describe("The one that near is in"),
+    limit: z.number().int().min(1).max(200).default(25),
+  },
+  async ({ near, dimension, limit }) => {
+    const [all, player] = [await claimed(), near && dimension !== undefined ? undefined : await wherePlayer()];
+    const from = near ? { at: near, dimension: dimension ?? player?.dimension ?? 0 } : player;
+    return homesText(all, from, limit);
+  },
+);
+
+tool(
+  "set_home",
+  "Set or delete one of the player's homes. set puts it where they stand now, as /sethome does, and moves it when they have one by that name. restore puts one back where it was before the last change here. Only when the user asks for it or said yes.",
+  {
+    home: z.string().regex(/^\S{1,40}$/).describe("Its name, one word"),
+    action: z.enum(["set", "delete", "restore"]),
+  },
+  async ({ home, action }) => {
+    type Place = Claims["homes"][number];
+    const { before, now, homes, mostHomes } = await claims<{ before?: Place; now?: Place; homes: number; mostHomes: number }>("claims/home", { home, action });
+    const where = ({ position, dimension }: Place) => `${position.join(", ")} in dimension ${dimension}`;
+    const name = home.toLowerCase();
+    return [
+      now ? `${name} is ${before ? "now" : action === "restore" ? "back" : "set"} at ${where(now)}${before ? `. It was at ${where(before)}` : ""}` : `Deleted ${name}${before ? `, which was at ${where(before)}` : ""}`,
+      `${homes} of ${mostHomes} homes`,
+      `To undo it, call this again with action restore. That works until the server restarts`,
+    ].join("\n");
+  },
+  true,
+);
+
+tool(
+  "loaded_chunks",
+  "Which chunks the player's team has claimed and keeps loaded, how many more they can have, and which machines in their bases stop when nobody's near, because they're outside of those.",
+  {},
+  async () => {
+    const [all, { world }] = [await claimed(), await context()];
+    if (!all.chunks) return loadedText(all);
+    const { places, notes } = await world.belongings();
+    const names = await items();
+    const [kept, atSpawn] = [keeps(all), nearSpawn(all)];
+    const machines = places.filter((place) => place.machine);
+    const rest = machines.filter(({ dimension, position: [x, , z] }) => !kept(dimension, x, z));
+    const [spawn, outside] = [rest.filter(({ dimension, position: [x, , z] }) => atSpawn(dimension, x, z)), rest.filter(({ dimension, position: [x, , z] }) => !atSpawn(dimension, x, z))];
+    const lines = [loadedText(all)];
+    if (machines.length && !rest.length) lines.push(`All ${machines.length} machines in the bases are in chunks that are kept loaded`);
+    if (spawn.length) lines.push(`${spawn.length} of ${machines.length} machines in the bases aren't, but stand around the world's spawn. The game keeps that loaded by itself while anybody is in the overworld, however far away. With nobody in it, they stop. In ${patchesText([...new Map(spawn.map(({ position: [x, , z] }) => [`${x >> 4},${z >> 4}`, { dimension: 0, x: x >> 4, z: z >> 4 }])).values()])}`);
+    if (outside.length) lines.push(`${outside.length} of ${machines.length} machines in the bases are outside of the loaded chunks, so they stop when nobody's near:`);
+    const byChunk = Map.groupBy(outside, ({ dimension, position: [x, , z] }) => `${dimension},${x >> 4},${z >> 4}`);
+    for (const list of [...byChunk.values()].sort((a, b) => b.length - a.length).slice(0, 20)) {
+      const { dimension, position: [x, , z] } = list[0]!;
+      const counts = Map.groupBy(list, (place) => place.machine!);
+      lines.push(`${patchesText([{ dimension, x: x >> 4, z: z >> 4 }])}: ${[...counts].map(([key, some]) => `${some.length} ${names.name(key)}`).join(", ")}`);
+    }
+    if (byChunk.size > 20) lines.push(`and ${byChunk.size - 20} more chunks`);
+    return [...lines, ...notes].join("\n");
+  },
+);
+
+tool(
+  "load_chunks",
+  "Keep chunks loaded, so that the machines in there go on when nobody's near, or stop keeping them. Takes every chunk between two places. Loading claims a chunk first when it has to, and uses up the team's limit. When there isn't room for all of them, none change. Each loaded chunk costs the server some time every tick. Only when the user asks for it or said yes.",
+  {
+    from: z.tuple([z.number().int(), z.number().int()]).describe("x and z of a block in one corner"),
+    to: z.tuple([z.number().int(), z.number().int()]).optional().describe("x and z of a block in the opposite corner. Only the chunk of from when left out"),
+    dimension: z.number().int().optional().describe("Where the player is, when left out"),
+    load: z.boolean().describe("false stops keeping them loaded. They stay claimed"),
+  },
+  async ({ from, to = from, dimension: asked, load }) => {
+    const dimension = asked ?? (await wherePlayer())?.dimension;
+    if (dimension === undefined) throw new Error("Say which dimension, since it isn't clear where the player is");
+    const across = (Math.abs((from[0] >> 4) - (to[0] >> 4)) + 1) * (Math.abs((from[1] >> 4) - (to[1] >> 4)) + 1);
+    if (across > 1024) throw new Error(`That's ${across} chunks. Give corners closer together`);
+    const done = await claims<Loaded>("claims/load", { dimension, load, chunks: chunksBetween(from, to) });
+    // ServerUtilities passes it on to the game a tick later.
+    await Bun.sleep(300);
+    return changedText(done, load, dimension, await claimed());
+  },
+  true,
 );
 
 tool("suggest_base", "Guess where the player's bases are from where their machines stand, for the bases in config.json.", {}, async () => {

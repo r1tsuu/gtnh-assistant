@@ -1,6 +1,6 @@
 ---
 name: gtnh
-description: Answer questions about GT New Horizons or the user's world with the gtnh MCP tools. Use for recipes, build costs, machine counts, what they own, where things are, quests, NEI bookmarks, pages shown in the game, moving or sorting items in chests, ore veins, which planet has an ore or a fluid, biomes, Tinkers' Construct tools, the GTNH wiki, how the pack's mods work, and finding out why something acts oddly, crashes or lags.
+description: Answer questions about GT New Horizons or the user's world with the gtnh MCP tools. Use for recipes, build costs, machine counts, what they own, where things are, quests, NEI bookmarks, pages shown in the game, moving or sorting items in chests, homes and loaded chunks, ore veins, which planet has an ore or a fluid, biomes, Tinkers' Construct tools, the GTNH wiki, how the pack's mods work, and finding out why something acts oddly, crashes or lags.
 ---
 
 # Answering GTNH questions
@@ -123,6 +123,18 @@ For a machine that stops and starts, power that drops, items that vanish, a cras
 6. After sorting, say in a few words that it's in the order of their middle click. If the answer says some rules were left out, say that instead.
 
 It can't place or break blocks, and it can't touch machines, AE2, ender chests or GregTech's super and quantum chests. Say so when asked.
+
+## Homes and loaded chunks
+
+Both come from ServerUtilities, and only while the server runs. In the game's chat they're at the end of these instructions. Elsewhere, `homes` and `loaded_chunks` have them.
+
+- When you send them somewhere, such as to a vein, a biome or a chest, and one of their homes is a lot closer than they are, say so: "use `/home copper2`, it's 40 blocks from there". You can't teleport them, and `/home` is theirs to type.
+- A home's name is only what they called it. A home called copper isn't proof of copper there: `veins` knows.
+- Machines only run while their chunk is loaded. Think of that when one stops while they're away, when a line has parts far apart, and when they plan something outside of what's kept loaded. `loaded_chunks` lists the machines that are outside, and the ones that the land around the world's spawn keeps going. A multiblock or a line needs all of its chunks, with the pipes and cables between.
+- Only set or delete homes, and load or unload chunks, when they ask for it or said yes. For one thing they named, do it and say what changed. When you pick the place or the chunks, or it's about several homes, say what you'd do and ask first.
+- `set_home` only sets one where they stand, so tell them to go there first. Say it when that moves a home they already had.
+- Before loading a lot of chunks, say how many that takes and how many are left. Load what the machines need, not everything around it, since each one costs the server some time.
+- Loading claims a chunk for their team, and unloading leaves it claimed. You can't take a claim away: they do that on ServerUtilities' chunk map.
 
 ## Ore veins
 

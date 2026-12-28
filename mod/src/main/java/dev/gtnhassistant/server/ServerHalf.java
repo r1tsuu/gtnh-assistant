@@ -55,6 +55,13 @@ public final class ServerHalf {
             api.route("/v1/quests", request -> api.onGameThread(Quests::all));
             api.route("/v1/quests/progress", request -> api.onGameThread(() -> Quests.progress(request)));
         }
+        if (Loader.isModLoaded("serverutilities")) {
+            api.route("/v1/claims", request -> api.onGameThread(() -> Claims.read(request)));
+            api.route("/v1/claims/home", request -> api.onGameThread(() -> Claims.home(request)));
+            api.route("/v1/claims/load", request -> api.onGameThread(() -> Claims.load(request)));
+        } else api.route("/v1/claims", request -> {
+            throw new Api.Refused(501, "This server doesn't have ServerUtilities, which homes and claimed chunks come from");
+        });
         if (Loader.isModLoaded("TConstruct") && Loader.isModLoaded("IguanaTweaksTConstruct")) {
             api.route("/v1/tinkers/kinds", request -> api.onGameThread(Tinkers::kinds));
             api.route("/v1/tinkers/parts", request -> api.onGameThread(() -> Tinkers.parts(request)));

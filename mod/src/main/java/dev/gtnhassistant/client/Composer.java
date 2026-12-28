@@ -15,6 +15,9 @@ final class Composer {
     private static final int MOST_SHOWN = 6;
     private static final int TEXT = Skin.TEXT, HINT = Skin.DIM, SELECTED = 0x805C84D6;
 
+    /** After a suggestion, for how to use it. */
+    private static final String TAKE = "  Tab";
+
     private String text = "";
     /** The selection goes from one to the other, and is empty when they're the same. */
     private int cursor, anchor;
@@ -74,12 +77,37 @@ final class Composer {
         return Math.min(MOST_SHOWN, lines().size()) * LINE;
     }
 
-    void draw(int x, int y, String hint) {
+    /** @return what's left of a suggestion after what's typed, or null when it doesn't go on from there */
+    private String rest(String suggestion) {
+        if (suggestion == null || cursor != text.length() || cursor != anchor || suggestion.length() <= text.length()) return null;
+        return suggestion.regionMatches(true, 0, text, 0, text.length()) ? suggestion.substring(text.length()) : null;
+    }
+
+    /** Puts a suggestion in, if it's what draw shows. */
+    boolean take(String suggestion) {
+        if (rest(suggestion) == null) return false;
+        set(suggestion);
+        moved = System.currentTimeMillis();
+        return true;
+    }
+
+    /** @param suggestion what the player may want to type, shown after the cursor. Null for none */
+    void draw(int x, int y, String hint, String suggestion) {
         var lines = lines();
         int at = lineOf(lines, cursor);
         firstLine = Math.clamp(firstLine, Math.max(0, at - MOST_SHOWN + 1), at);
         firstLine = Math.min(firstLine, Math.max(0, lines.size() - MOST_SHOWN));
-        if (text.isEmpty()) font().drawString(font().trimStringToWidth(hint, width), x, y, HINT);
+        String rest = rest(suggestion);
+        if (rest != null) {
+            var last = lines.getLast();
+            int left = across(last, last.end()), room = width - left - font().getStringWidth(TAKE);
+            String fits = font().trimStringToWidth(rest, room);
+            int top = y + (lines.size() - 1 - firstLine) * LINE;
+            if (room > 0) {
+                font().drawString(fits, x + left, top, HINT);
+                font().drawString(TAKE, x + left + font().getStringWidth(fits), top, Skin.SOFT);
+            }
+        } else if (text.isEmpty()) font().drawString(font().trimStringToWidth(hint, width), x, y, HINT);
         int from = Math.min(cursor, anchor), to = Math.max(cursor, anchor);
         for (int i = firstLine; i < Math.min(lines.size(), firstLine + MOST_SHOWN); i++) {
             var line = lines.get(i);

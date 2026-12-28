@@ -78,8 +78,6 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
     private static final int QUIET = 900;
     /** The only website a link can go to. */
     private static final String WIKI = "wiki.gtnewhorizons.com";
-    private static final List<String> IDEAS = List.of("Sort my chests", "What should I do next?", "Which quest rewards can I claim?");
-
     /** Something to click, where it was last drawn. */
     private record Spot(int x, int y, int width, int height, boolean quiet, Runnable click) {
         boolean has(int mouseX, int mouseY) {
@@ -458,7 +456,7 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
 
     private void drawComposer(int mouseX, int mouseY) {
         skin.well(composerX, composerY, composerWidth, composerHeight);
-        composer.draw(composerX + 10, composerY + 8, choosing() ? "Pick an answer above, or type your own" : "Ask about your world, a recipe or a build");
+        composer.draw(composerX + 10, composerY + 8, choosing() ? "Pick an answer above, or type your own" : "Ask about your world, a recipe or a build", suggestion());
         boolean working = talk != null && talk.isWorking();
         boolean ready = working || !composer.text().isBlank();
         String label = working ? "Stop" : "Send";
@@ -513,6 +511,11 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
         }
     }
 
+    /** What the player likely types next in the open thread, or null. */
+    private String suggestion() {
+        return talk == null || talk.isWorking() || talk.turns.isEmpty() || choosing() ? null : talk.turns.getLast().next;
+    }
+
     /** Whether the open thread waits for the player to pick something. */
     private boolean choosing() {
         return talk != null && !talk.isWorking() && !talk.turns.isEmpty() && talk.turns.getLast().asks();
@@ -547,17 +550,25 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
         unclip();
     }
 
+    /** Questions to start with, about what the player is up to. A click puts one in the box, to change it first. */
     private void drawIdeas(int x, int wide) {
         String ask = "What do you want to know?";
-        int y = viewTop + Math.max(6, viewHeight / 2 - 40);
+        int y = viewTop + Math.max(6, viewHeight / 2 - 50);
         fontRendererObj.drawString(ask, x + (wide - fontRendererObj.getStringWidth(ask)) / 2, y, TEXT);
         y += 20;
+        var ideas = threads.ideas();
+        if (ideas.isEmpty()) {
+            String looking = "Looking at what you're up to";
+            fontRendererObj.drawString(looking + dots(), x + (wide - fontRendererObj.getStringWidth(looking)) / 2, y + 4, DIM);
+        }
         var mouse = mouse();
-        for (String idea : IDEAS) {
-            int room = fontRendererObj.getStringWidth(idea) + 16, left = x + (wide - room) / 2;
-            var state = button(left, y, room, 16, true, mouse[0], mouse[1], () -> send(idea)) ? Skin.State.LIT : Skin.State.NORMAL;
+        for (String idea : ideas) {
+            String label = shorten(idea, wide - 16);
+            int room = fontRendererObj.getStringWidth(label) + 16, left = x + (wide - room) / 2;
+            boolean over = visible(y, 16) && button(left, y, room, 16, mouse[0], mouse[1], () -> composer.set(idea));
+            var state = over ? Skin.State.LIT : Skin.State.NORMAL;
             Skin.button(left, y, room, 16, state);
-            fontRendererObj.drawStringWithShadow(idea, left + 8, y + 4, state.label());
+            fontRendererObj.drawStringWithShadow(label, left + 8, y + 4, state.label());
             y += 20;
         }
     }
@@ -1095,6 +1106,7 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
         else if (isCtrlKeyDown() && (code == Keyboard.KEY_0 || code == Keyboard.KEY_NUMPAD0)) resize(0);
         else if (code == Keyboard.KEY_PRIOR) scrollBy(-viewHeight + 20);
         else if (code == Keyboard.KEY_NEXT) scrollBy(viewHeight - 20);
+        else if (code == Keyboard.KEY_TAB) composer.take(suggestion());
         else composer.key(typed, code);
     }
 

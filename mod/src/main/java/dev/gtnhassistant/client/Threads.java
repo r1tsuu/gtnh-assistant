@@ -1,7 +1,10 @@
 package dev.gtnhassistant.client;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import dev.gtnhassistant.GtnhAssistant;
@@ -35,6 +38,10 @@ import org.apache.logging.log4j.Level;
 public final class Threads {
     private static final Gson GSON = new Gson();
     private static final int LONGEST_TITLE = 60;
+    /** How long questions about what the player is up to stay, in milliseconds. */
+    private static final long IDEAS_LAST = 10 * 60_000;
+    /** When there's nothing better, such as with the server gone. */
+    private static final List<String> USUAL_IDEAS = List.of("What should I do next?", "How is my power made?", "Where's my nearest copper vein?", "What do I still need for an EBF?");
     private static final HttpClient HTTP = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
 
     /** A question with a button for each option. */
@@ -108,6 +115,8 @@ public final class Threads {
         long started, ended;
         /** The options the player picked, for each question in the reply. Null when they didn't use the buttons. */
         List<List<Integer>> picked;
+        /** What the player likely types next. It comes a few seconds after the answer, or never. */
+        String next;
         /** When the last bit of it came in. */
         transient long heard;
 
@@ -138,6 +147,8 @@ public final class Threads {
     private final Sounds sounds;
     private final Toasts toasts;
     private final List<Talk> talks = new ArrayList<>();
+    private List<String> ideas = List.of();
+    private long ideasSince;
     private final ConcurrentLinkedQueue<Runnable> arrived = new ConcurrentLinkedQueue<>();
 
     /** @param server the server's folder, for its token. Empty when it isn't set. */
@@ -229,6 +240,7 @@ public final class Threads {
         if (untitled) question.addProperty("untitled", true);
         if (!settings.model().isEmpty()) question.addProperty("model", settings.model());
         if (!settings.reasoning().isEmpty()) question.addProperty("effort", settings.reasoning());
+        if (settings.suggestions()) question.addProperty("guess", true);
         talk.work = new Thread(() -> {
             String failure = read(question, change -> arrived.add(() -> apply(talk, turn, change)));
             arrived.add(() -> {
@@ -237,6 +249,34 @@ public final class Threads {
         }, "GTNH Assistant chat");
         talk.work.setDaemon(true);
         talk.work.start();
+    }
+
+    /** Questions to start a chat with. Empty while they're being written, which takes some seconds. */
+    List<String> ideas() {
+        if (!settings.suggestions()) return USUAL_IDEAS;
+        long now = System.currentTimeMillis();
+        if (now - ideasSince < IDEAS_LAST) return ideas;
+        ideasSince = now;
+        ideas = List.of();
+        var wish = new JsonObject();
+        wish.addProperty("ideas", true);
+        var asked = new JsonArray();
+        all().stream().filter(talk -> !talk.turns.isEmpty()).limit(5).forEach(talk -> asked.add(new JsonPrimitive(talk.turns.getLast().question)));
+        wish.add("asked", asked);
+        var work = new Thread(() -> {
+            read(wish, change -> {
+                if (!change.has("ideas")) return;
+                var made = new ArrayList<String>();
+                for (JsonElement each : change.getAsJsonArray("ideas")) made.add(each.getAsString());
+                arrived.add(() -> ideas = made);
+            });
+            arrived.add(() -> {
+                if (ideas.isEmpty()) ideas = USUAL_IDEAS;
+            });
+        }, "GTNH Assistant ideas");
+        work.setDaemon(true);
+        work.start();
+        return ideas;
     }
 
     /** @return what went wrong, for when the reply never got to its end */
@@ -287,6 +327,10 @@ public final class Threads {
         if (change.has("title")) talk.title = change.get("title").getAsString();
         if (change.has("session")) talk.session = change.get("session").getAsString();
         if (change.has("model")) turn.model = change.get("model").getAsString();
+        if (change.has("next") && turn.error == null) {
+            turn.next = change.get("next").getAsString();
+            save(talk);
+        }
         // Stopped, with a line still on its way.
         if (turn.ended != 0) return;
         if (change.has("size")) {

@@ -75,6 +75,7 @@ public final class Playground {
         api.route("/v1/play/tool", request -> api.onGameThread(() -> tool(request)));
         api.route("/v1/play/veins", request -> api.onGameThread(() -> Digging.find(request, World.online(null))));
         api.route("/v1/play/biomes", request -> api.onGameThread(() -> biomes(request)));
+        api.route("/v1/play/settle", request -> api.onGameThread(() -> PlaygroundClaims.settle(request)));
         api.route("/v1/play/dig", request -> api.onGameThread(() -> Digging.dig(request)));
         api.route("/v1/play/rates/build", request -> {
             var recipes = PlaygroundRates.recipes();

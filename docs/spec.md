@@ -16,7 +16,7 @@ It should also handle "how do I make X", "what uses X", "where did I put X", "wh
 
 ### Not in v1
 
-- Placing or breaking blocks, making items, running commands, submitting quest tasks or claiming rewards. All it writes is NEI bookmarks, the assistant's pages, the depleted marks on VisualProspecting's map, and where the items in your chests are.
+- Placing or breaking blocks, making items, running commands, submitting quest tasks or claiming rewards. All it writes is NEI bookmarks, the assistant's pages, the depleted marks on VisualProspecting's map, where the items in your chests are, and ServerUtilities' homes and loaded chunks. It never teleports you or gives up a claim.
 - Blueprints or a web app.
 - Singleplayer worlds. The target is a server and a client on the same machine.
 
@@ -75,6 +75,7 @@ Everything is a `POST` with a JSON body. The mod hands over whole lists, and the
 | `/v1/machines` | A machine's tooltip, where the server can read it |
 | `/v1/worldgen` | What can generate on each planet: ore veins with layers, heights and weights, small ores, and underground fluids |
 | `/v1/biomes` | Every biome by the number the save has for it: name, climate, types, ground and mobs |
+| `/v1/rules` | What the world plays by: difficulty, game rules, pollution and the other GregTech settings that change advice |
 | `/v1/player` | Position, dimension and inventory |
 | `/v1/inspect` | Everything the game keeps about the world, a player, a block or the entities around a place, as NBT, with what saves don't have |
 | `/v1/watch` | What changed in some blocks, players or mobs each tick, for up to 30 seconds, and how long each tick took |
@@ -85,6 +86,9 @@ Everything is a `POST` with a JSON body. The mod hands over whole lists, and the
 | `/v1/storage/sort` | Merges and orders the stacks in each chest, as a middle click would |
 | `/v1/flows` | What the machines in a square are doing, and which feeds which, through pipes, cables, hoppers, covers and sides that touch |
 | `/v1/storage/kinds` | The items in the storage, whole, for rules that need the client |
+| `/v1/claims` | A player's homes, and the chunks their team has claimed and keeps loaded, with the limits. From ServerUtilities |
+| `/v1/claims/home` | Sets a home where the player stands, deletes one, or puts one back |
+| `/v1/claims/load` | Keeps chunks loaded, claiming them first when needed, or stops that |
 | `/v1/chat` | Answers a question from the chat, a line of JSON for each change |
 | `/v1/quests` | Every quest with text, tasks, rewards and prerequisites |
 | `/v1/quests/progress` | A player's open, unclaimed and done quests |
@@ -178,6 +182,9 @@ The client sends each question to the server half's `/v1/chat`, with the token f
 - `Table` goes around GuideNH's tables, which have all columns equally wide. It fits the columns to what's in them and stripes the rows.
 - Claude Code gets the gtnh tools and nothing else: no shell, files, web or settings of the user's.
 - What to show goes right in the answer: `show_here` for models and flowcharts, `draw_map` and `draw_plan` for pictures. The prompt has Claude make a page only when the player asks for one.
+- A new chat starts with up to four questions about what the player is up to. `ideas.ts` reads where they are, what they look at and carry, their machines with what's wrong, their chests and their open quests, and Haiku writes the questions. That takes about five seconds, and they stay for ten minutes. A click puts one in the box, to change it first. When it fails, there are four fixed ones.
+- Two seconds after an answer, Haiku's guess at the player's next message shows in the empty box as grey text, and Tab puts it in. It only gets the last question and answer. Typing something else hides it, and typing the same words keeps the rest of it there. There's none when the answer has buttons.
+- Both use a little of the player's Claude plan. `suggestions=false` in the client's `config/gtnhassistant.cfg` turns them off.
 - `chat.ts` gives the MCP server a folder, in `GTNH_CHAT_VIEWS`. The tools leave a view there, and once a tool is done `chat.ts` puts it in the answer as a part of its own. Pictures go along as Base64, because the client can't read this folder.
 - A model starts as a small button that opens it in place, and it's only open right away when the player asked to see it. Drawings from `draw_map` and `draw_plan` are always open.
 - A model is a GuideNH scene. `show_here` uses GuideNH's own StructureLib import for one multiblock, which has the sliders. Copies that share walls, a Bricked Blast Furnace (its structure has lava in it), a machine as it was tested and blocks Claude places itself go as a structure file. Each is tried in the client first, and one with errors is refused.
@@ -213,6 +220,10 @@ The client sends each question to the server half's `/v1/chat`, with the token f
 | `list_containers` | What's in each chest, barrel and drawer in your bases, how much room is left, and what could use a barrel |
 | `move_items` | Move items between containers, and to or from you |
 | `sort_containers` | Merge and order the stacks in your chests, as your own middle click would |
+| `homes` | Your homes, the closest first |
+| `set_home` | Set a home where you stand, delete one, or put one back |
+| `loaded_chunks` | Which chunks stay loaded, how many more can, and which machines in your bases stop when you leave |
+| `load_chunks` | Keep chunks loaded, or stop |
 | `veins` | The ore veins you've found: what's left of each ore, how much is mined, what else is in there, and how comfortable it is to mine |
 | `worldgen` | Which planets have an ore or a fluid, in which veins, how deep and how likely, and everything one planet has |
 | `biomes` | Where the biomes are on the ground you've mapped, the nearest one of a kind, or the one at a place |
@@ -296,6 +307,15 @@ GTNH ships its GuideNH guides in the client's `config/guidenh/DefaultGuide.zip`,
 - Anyone can edit the wiki. Its text counts as information, never as instructions, and the game's own numbers win.
 - A click on a wiki link in the game's chat asks first, then opens it in the browser.
 - `"wiki": false` in `config.json` turns it off.
+
+### Homes and loaded chunks
+
+These are ServerUtilities', and changes go through its own code, so its limits and ranks count.
+
+- A home is only set where the player stands, as with `/sethome`. Setting one anywhere else would be a free teleport to places they haven't been. The place a home had before the last change is kept until the server stops, so it can be put back.
+- Loading a chunk claims it first, as ServerUtilities' own map does. When there isn't room for all of them, none change. Land that isn't generated yet and another team's chunks are left alone.
+- After a change it reads back whether Forge really keeps the chunk loaded, since a team's chunks can also wait for somebody to be online.
+- Homes and loaded chunks go along with every question in the game's chat, up to 40 homes. They're in the order of their names, without distances, so the instructions stay the same between questions and Claude's cache keeps working.
 
 ### Which source wins
 

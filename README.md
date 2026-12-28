@@ -49,4 +49,6 @@ bun run typecheck
 
 `bun run dev` needs only Bun. The first time it downloads the pack, textures and shaders (1.5 GB) to `.local/`. Then you're in a small LV base in a real GTNH world, with a dungeon nearby, away from any world you play. Closing the game stops it all.
 
+Save a change to the mod's Java while it runs, and it's in the game a second or two later. Changes to the tools and the skill work from the next question on.
+
 [docs/spec.md](docs/spec.md) has the design, and [how to add your own base](docs/spec.md#what-was-tested).

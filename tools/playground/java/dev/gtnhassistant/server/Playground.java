@@ -14,6 +14,7 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import dev.gtnhassistant.Api;
+import dev.gtnhassistant.PlaygroundReload;
 import dev.gtnhassistant.Stacks;
 import dev.gtnhassistant.client.PlaygroundHands;
 import dev.gtnhassistant.playground.Digging;
@@ -73,6 +74,8 @@ public final class Playground {
         api.route("/v1/play/tool", request -> api.onGameThread(() -> tool(request)));
         api.route("/v1/play/veins", request -> api.onGameThread(() -> Digging.find(request, World.online(null))));
         api.route("/v1/play/dig", request -> api.onGameThread(() -> Digging.dig(request)));
+        api.route("/v1/play/reload", request -> PlaygroundReload.take(request.get("jar").getAsString(), request.get("folder").getAsString()));
+        api.route("/v1/play/reloaded", request -> PlaygroundReload.state());
         FMLCommonHandler.instance().bus().register(this);
         api.start();
     }
@@ -84,8 +87,9 @@ public final class Playground {
     }
 
     @Mod.EventHandler
-    public void stopping(FMLServerStoppingEvent event) {
-        if (api != null) api.stop();
+    public void stopping(FMLServerStoppingEvent event) throws Exception {
+        // Also a build that came in later, which the game doesn't know about.
+        PlaygroundReload.stop();
     }
 
     @SubscribeEvent

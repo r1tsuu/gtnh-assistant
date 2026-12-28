@@ -5,7 +5,7 @@ import { createCanvas } from "@napi-rs/canvas";
 import { expect, test } from "bun:test";
 import type { Recipe } from "../src/api.ts";
 import { buildRows, drawMultiblock, rateRows } from "../src/diagrams.ts";
-import { around, drawMap, gridStep, mapFolder } from "../src/map.ts";
+import { around, drawMap, gridStep, mapFolder, mappedChunks } from "../src/map.ts";
 import { planBuild, planRate } from "../src/planner.ts";
 
 const recipe = (id: string, output: string, inputs: string[], ticks: number): Recipe => ({ id, map: `gregtech:gt.recipe.${id}`, ticks, inputs: inputs.map((item) => ({ options: [item], count: 2 })), outputs: [{ item: output, count: 1 }] });
@@ -58,6 +58,39 @@ test("a tile lands on its own blocks", async () => {
   expect(mapped).toBe(1);
   const red = (x: number) => canvas.getContext("2d").getImageData(64 + (x + 100) * 7 + 3, 56 + 53 * 7, 1, 1).data[0]!;
   expect([red(-3), red(3)].map((value) => value > 200)).toEqual([true, false]);
+});
+
+test("only chunks with something on a layer count as mapped, a cave's too", async () => {
+  const dir = await world("aa-bb");
+  const folder = await mapFolder(dir, dir, "/server/Skyblock");
+  for (const [layer, name] of [["3", "-1,0"], ["3", "4,-2"], ["waypoints", "9,9"]] as const) {
+    const canvas = createCanvas(512, 512);
+    // A few blocks of chunk 2, 1.
+    canvas.getContext("2d").fillRect(36, 20, 5, 5);
+    await mkdir(join(folder, "DIM0", layer), { recursive: true });
+    await Bun.write(join(folder, "DIM0", layer, `${name}.png`), canvas.toBuffer("image/png"));
+  }
+  const mapped = await mappedChunks(folder, 0);
+  expect([...mapped].map(([tile, chunks]) => [tile, chunks.reduce((sum, on) => sum + on, 0), chunks[32 + 2]])).toEqual([["-1,0", 1024, 1], ["4,-2", 1, 1]]);
+  expect((await mappedChunks(folder, 7)).size).toBe(0);
+});
+
+test("colors go over the ground, also where the layer has no tile, and the list goes beside it", async () => {
+  const dir = await world("aa-bb");
+  const cover = createCanvas(512, 512);
+  const draw = cover.getContext("2d");
+  draw.fillStyle = "#0000ff";
+  draw.fillRect(0, 0, 512, 512);
+  const area = { x: -100, z: 100, width: 200, height: 200 };
+  const options = { folder: await mapFolder(dir, dir, "/server/Skyblock"), dimension: 0, layer: "day", area, title: "", marks: [{ x: 50, z: 200, label: "Sea", color: "#ffffff", plain: true }] };
+  const plain = await drawMap(options);
+  const { canvas, mapped } = await drawMap({ ...options, cover: { tiles: new Map([["-1,0", cover], ["0,0", cover]]), list: Array.from({ length: 90 }, (_, i) => ({ color: "#00ff00", label: `Biome ${i}` })) } });
+  expect([plain.mapped, mapped]).toEqual([1, 2]);
+  expect(canvas.width).toBe(plain.canvas.width + 270);
+  const at = (x: number) => [...canvas.getContext("2d").getImageData(64 + (x + 100) * 7 + 3, 56 + 53 * 7, 1, 1).data.slice(0, 3)];
+  const [mixed, alone] = [at(-3), at(3)];
+  expect([mixed[0]! > 50, mixed[2]! > 150, alone[0]! < 50, alone[2]! > 150]).toEqual([true, true, true, true]);
+  expect([...canvas.getContext("2d").getImageData(64 + 1400 + 28, 56 + 12, 1, 1).data]).toEqual([0, 255, 0, 255]);
 });
 
 test("equal layers are drawn once", async () => {

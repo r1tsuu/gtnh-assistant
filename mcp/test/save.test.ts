@@ -1,8 +1,11 @@
 import { expect, test } from "bun:test";
+import { mkdir, mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import { readRegion } from "../src/nbt.ts";
 import { findDungeons, site } from "../src/dungeons.ts";
-import type { Chunk } from "../src/save.ts";
+import { type Chunk, Save } from "../src/save.ts";
 
 const area = (x0: number, x1: number, z0: number, z1: number): Chunk[] => {
   const out: Chunk[] = [];
@@ -65,4 +68,42 @@ test("skipping what isn't wanted lands on what is", () => {
   expect([...readRegion(region, (key) => key.endsWith("Pos"))]).toEqual([{ index: 5, level: { xPos: -3, zPos: 7 } }]);
   region.fill(0xff, 8197, 8210);
   expect([...readRegion(region, () => true)]).toEqual([{ index: 5, level: undefined }]);
+});
+
+/** A region file with these chunks, by their place in it. */
+function regionOf(chunks: Record<number, Value>): Buffer {
+  const parts = [Buffer.alloc(8192)];
+  let sector = 2;
+  for (const [index, level] of Object.entries(chunks)) {
+    const body = deflateSync(root({ Level: level }));
+    const size = Math.ceil((body.length + 5) / 4096);
+    const part = Buffer.alloc(size * 4096);
+    part.writeUInt32BE(body.length + 1, 0);
+    part[4] = 2;
+    body.copy(part, 5);
+    parts[0]!.writeUInt32BE((sector << 8) | size, Number(index) * 4);
+    parts.push(part);
+    sector += size;
+  }
+  return Buffer.concat(parts);
+}
+
+test("biomes come from every kind of tag, and only from the chunks that were asked for", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "gtnh-biomes-"));
+  await mkdir(join(dir, "DIM7", "region"), { recursive: true });
+  const wide = new Uint8Array(512);
+  // Biome 300, and 5 in the first block of the second row.
+  for (let i = 0; i < 256; i++) wide.set([300 & 255, 300 >> 8], i * 2);
+  wide.set([5, 0], 32);
+  const region = regionOf({ 0: { Biomes16v2: wide, Biomes: new Uint8Array(256).fill(9) }, 1: { Biomes: new Uint8Array(256).fill(200) }, 33: { Biomes: new Uint8Array(256).fill(1) }, 2: { xPos: 2 } });
+  await Bun.write(join(dir, "DIM7", "region", "r.-1.0.mca"), region);
+  const wanted = new Uint8Array(1024);
+  for (const index of [0, 1, 2, 500]) wanted[index] = 1;
+  const found = await new Save(dir).biomes(7, new Map([["-1,0", wanted], ["4,4", wanted]]));
+  expect([...found.keys()]).toEqual(["-1,0"]);
+  const blocks = found.get("-1,0")!;
+  const at = (x: number, z: number) => blocks[z * 512 + x]! - 1;
+  expect([at(0, 0), at(15, 15), at(0, 1), at(1, 1), at(16, 0)]).toEqual([300, 300, 5, 300, 200]);
+  // Not in the save, not asked for, and nothing there.
+  expect([at(32, 0), at(16, 16), at(200, 400)]).toEqual([-1, -1, -1]);
 });

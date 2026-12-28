@@ -3,8 +3,10 @@ import { rename } from "node:fs/promises";
 import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { createCanvas, ImageData } from "@napi-rs/canvas";
 import { z } from "zod";
 import { type ClientHealth, type Counted, type Found, Half, Offline, type Recipe, type ServerHealth, type Store } from "./api.ts";
+import { type Biomes, biomeAt, biomeLine, biomeText, colorsOf, compass, extent, findBiomes, forestryClimate, type Ground, nameOf, paint, patches, REGION, REST, sameName, within } from "./biomes.ts";
 import { type Base, type Config, readConfig } from "./config.ts";
 import { buildRows, drawMultiblock, drawPlan, rateRows, type Structure } from "./diagrams.ts";
 import { findDungeons } from "./dungeons.ts";
@@ -13,12 +15,13 @@ import { excerpt, Guides, plain as plainGuide, readGuides } from "./guides.ts";
 import { Items, ServerBook } from "./items.ts";
 import { flowsText, linesThrough, roles, together } from "./flows.ts";
 import { crashes, crashText, logText, readLog, scrub } from "./logs.ts";
-import { around, drawMap, type Mark, mapFolder } from "./map.ts";
+import { type Area, around, type Cover, drawMap, type Mark, mapFolder, mappedChunks } from "./map.ts";
 import { COLOR, icons, type Picture, preview, save, saveCopy } from "./pictures.ts";
 import { COMFORT, isNearlyGone, type Prospect, Prospector, veinLine, veinText } from "./prospect.ts";
 import { planBuild, planRate, ranked, shortMap } from "./planner.ts";
 import { readNbt } from "./nbt.ts";
 import { describePart, type Quest, Quests } from "./quests.ts";
+import { remembered } from "./remembered.ts";
 import { Save } from "./save.ts";
 import { ideas, type Looks, sortRules } from "./storage.ts";
 import { haveSources, readSource, searchSource, whereIs } from "./source.ts";
@@ -27,6 +30,7 @@ import * as tinkers from "./tinkers.ts";
 import { chunksAround, type FoundVein, type VeinData } from "./veins.ts";
 import { type Watched, watchText } from "./watch.ts";
 import { Wiki } from "./wiki.ts";
+import { findOres, findPlanet, fluidText, oreText, planetsText, planetText, type WorldgenData } from "./worldgen.ts";
 import { age, once, type Place, suggestBases, World } from "./world.ts";
 
 const INSTRUCTIONS = `Answers questions about the user's GT New Horizons world and the game itself.
@@ -1066,7 +1070,7 @@ tool("suggest_base", "Guess where the player's bases are from where their machin
 
 tool(
   "draw_map",
-  "Draw a map of the world from what JourneyMap has mapped, as a picture for the user. Works with the game closed. Without center and radius, it fits what it shows, which can be very far apart with veins. Only show dungeons when the user asks about them: they're spoilers.",
+  "Draw a map of the world from what JourneyMap has mapped, as a picture for the user. Works with the game closed. Without center and radius, it fits what it shows, which can be very far apart with veins, and with the biomes layer all of the mapped ground. Only show dungeons when the user asks about them: they're spoilers.",
   {
     show: z.array(z.enum(["bases", "player", "machines", "dungeons", "veins"])).default(["bases", "player"]).describe("machines are the GregTech ones in the bases. veins are the ore veins the player has found, each as its ore's icon, and faded when marked as depleted. Those need the client in the world"),
     ore: z.string().optional().describe("Only veins with this ore"),
@@ -1074,7 +1078,7 @@ tool(
     dimension: z.number().int().default(0),
     center: z.tuple([z.number().int(), z.number().int()]).optional().describe("x and z"),
     radius: z.number().int().min(16).max(8192).optional().describe("Blocks from the center to each edge"),
-    layer: z.string().regex(/^(day|night|topo|[0-9]|1[0-5])$/).default("day").describe("day, night, topo, or 0 to 15 for a cave slice of 16 blocks"),
+    layer: z.string().regex(/^(day|night|topo|biomes|[0-9]|1[0-5])$/).default("day").describe("day, night, topo, 0 to 15 for a cave slice of 16 blocks, or biomes to color the mapped ground by its biome, with their names"),
     title: z.string().optional(),
   },
   async ({ show, ore, marks: asked, dimension, center, radius, layer, title }) => {
@@ -1130,10 +1134,21 @@ tool(
       }
     }
     for (const mark of asked) marks.push({ ...mark, color: COLOR.accent });
-    if (!center && !marks.length) throw new Error("There's nothing to show in that dimension. Give a center and a radius");
-    const area = center ? around([{ x: center[0], z: center[1], radius: radius ?? 256 }], 0, 32) : around(marks);
-    const heading = title ?? `Dimension ${dimension}${layer === "day" ? "" : `, layer ${layer}`}`;
-    const { canvas, mapped } = await drawMap({ folder, dimension, layer, area, marks, title: heading });
+    const land = layer === "biomes" ? await mappedGround(dimension) : undefined;
+    if (!center && !marks.length && !land) throw new Error("There's nothing to show in that dimension. Give a center and a radius");
+    let area = around(center ? [{ x: center[0], z: center[1], radius: radius ?? 256 }] : marks, center ? 0 : 96, center ? 32 : 256);
+    if (land && !center) {
+      const { x, z, width, height } = extent(land.ground);
+      // Somebody who went far away gets a map of home, unless there's nothing to put on that.
+      if (!marks.length || Math.max(width, height) <= 6000) area = around([{ x, z }, { x: x + width, z: z + height }], 48);
+    }
+    const heading = title ?? `Dimension ${dimension}${layer === "day" ? "" : layer === "biomes" ? ", biomes" : `, layer ${layer}`}`;
+    const colored = land && (await biomeCover(land.ground, area));
+    if (colored) {
+      marks.push(...colored.names);
+      notes.push(...colored.notes);
+    }
+    const { canvas, mapped } = await drawMap({ folder, dimension, layer: colored ? "day" : layer, area, marks, title: heading, ...(colored && { cover: colored.cover }) });
     if (!mapped) throw new Error(`JourneyMap hasn't mapped any of x ${area.x} to ${area.x + area.width}, z ${area.z} to ${area.z + area.height} in dimension ${dimension}, layer ${layer}`);
     return {
       title: title ?? `Map of ${heading.toLowerCase()}`,
@@ -1195,6 +1210,204 @@ const wherePlayer = async (): Promise<{ dimension: number; at: [number, number] 
 };
 
 const VEINS_AT_ONCE = 200;
+
+const worldgen = kept(async () => {
+  const { config, server } = await context();
+  return remembered<WorldgenData>(server, config.server.dir, "worldgen");
+}, 1);
+
+/** Where the player is, for a tool that takes a place. */
+const hereAt = async () => {
+  const player = await wherePlayer();
+  if (!player) throw new Error("There's no telling where the player is. Give the place instead");
+  return player;
+};
+
+/** What's left of an ore in the veins on the player's own map, for the end of an answer about where it can be. */
+async function foundVeins(ores: ReadonlySet<string>, dimensions: number[] | undefined): Promise<string[]> {
+  try {
+    const [data, player] = [await (await prospector()).data(), await wherePlayer()];
+    const ours = (ore: string) => ores.has(ore);
+    const near = (vein: FoundVein) => (player?.dimension === vein.dimension ? awayFrom(vein, player.at) : 1e9);
+    const all = data.veins.filter((vein) => !vein.depleted && data.types[vein.type]?.ores.some(ours) && (!dimensions || dimensions.includes(vein.dimension))).sort((a, b) => near(a) - near(b));
+    if (!all.length) return ["The player hasn't found a vein with it yet, or marked them all as depleted."];
+    const left = (vein: Prospect) => vein.ores.filter((each) => ours(each.material)).reduce((sum, each) => sum + each.left, 0);
+    const some = (await studyVeins(all.slice(0, VEINS_AT_ONCE), data)).filter((vein) => left(vein));
+    return [
+      `${some.length} of the ${all.length} open ones they've found still ${some.length === 1 ? "has" : "have"} it. veins has more about them.`,
+      ...some.slice(0, 5).map((vein) => veinLine(vein, { materials: data.materials, ...(player?.dimension === vein.dimension && { far: Math.round(Math.hypot(vein.x - player.at[0], vein.z - player.at[1])) }), only: ours })),
+    ];
+  } catch (error) {
+    return [`Not looked at: ${(error as Error).message}`];
+  }
+}
+
+tool(
+  "worldgen",
+  "What can generate where, from the game's own lists: which planets and dimensions have an ore, with the veins' layers, heights and chances, and the small ores. Which underground fluids a planet has and how much, and which planets have a fluid. Give one of ore, fluid or planet, or an ore or fluid with a planet. Without any, it lists the planets. For an ore, it also says which veins the player has found still have it. It never says where unfound ones are.",
+  {
+    ore: z.string().optional().describe("An ore, such as ruby, or a kind of vein"),
+    fluid: z.string().optional().describe("An underground fluid, such as helium-3"),
+    planet: z.string().optional().describe("A planet or dimension by name or number, or here for where the player is"),
+  },
+  async ({ ore, fluid, planet: asked }) => {
+    const { data, old } = await worldgen();
+    const planet = asked && findPlanet(data, asked.trim().toLowerCase() === "here" ? String((await hereAt()).dimension) : asked);
+    const out: string[] = [];
+    if (ore) {
+      out.push(oreText(data, ore, planet));
+      const { ores } = findOres(data, ore);
+      if (ores.length) out.push("", "## Veins the player has found", ...(await foundVeins(new Set(ores), planet ? data.planets[planet]!.ids : undefined)));
+    }
+    if (fluid) out.push(...(out.length ? [""] : []), fluidText(data, fluid, planet));
+    if (!out.length) out.push(planet ? planetText(data, planet) : planetsText(data));
+    out.push(old ? "From the last time the server ran." : "From the running server.");
+    return out.join("\n");
+  },
+);
+
+const biomeList = kept(async () => {
+  const { config, server } = await context();
+  return (await remembered<{ biomes: Biomes }>(server, config.server.dir, "biomes")).data.biomes;
+}, 1);
+
+/** The biomes of the ground on the player's map, and how many mapped chunks the save doesn't have yet. */
+async function mappedGround(dimension: number): Promise<{ ground: Ground; chunks: number; missing: number }> {
+  const { config, world } = await context();
+  if (!config.client) throw new Error("No client folder is set in config.json, and JourneyMap's maps are in it. Only ground that's on them is looked at");
+  const mapped = await mappedChunks(await mapFolder(config.client.dir, config.server.dir, config.world), dimension);
+  const ground = await world.save.biomes(dimension, mapped);
+  let [chunks, missing] = [0, 0];
+  for (const [region, wanted] of mapped) wanted.forEach((on, index) => {
+    if (!on) return;
+    if (ground.get(region)?.[(index >> 5) * 16 * REGION + (index & 31) * 16]) chunks++;
+    else missing++;
+  });
+  if (!chunks) throw new Error(`JourneyMap hasn't mapped anything in dimension ${dimension} that's in the save`);
+  return { ground, chunks, missing };
+}
+
+const share = (part: number, all: number) => (part / all < 0.001 ? "under 0.1%" : `${Math.round((part / all) * 1000) / 10}%`);
+const blocksText = (count: number) => count.toLocaleString("en-US");
+
+/** Colors for draw_map, with a name on each patch that has room for one. */
+async function biomeCover(all: Ground, area: Area): Promise<{ cover: Cover; names: Mark[]; notes: string[] }> {
+  const known = await biomeList();
+  const ground = within(all, area);
+  const same = sameName(known);
+  const found = patches(ground, same);
+  const sizes = new Map<number, number>();
+  for (const { id, blocks } of found) sizes.set(id, (sizes.get(id) ?? 0) + blocks);
+  const order = [...sizes].sort(([, a], [, b]) => b - a);
+  const total = order.reduce((sum, [, blocks]) => sum + blocks, 0);
+  const colors = colorsOf(order.map(([id]) => id), known);
+  const tiles: Cover["tiles"] = new Map();
+  for (const [key, region] of ground) {
+    const canvas = createCanvas(REGION, REGION);
+    canvas.getContext("2d").putImageData(new ImageData(paint(region, (id) => colors.get(same(id)) ?? REST), REGION, REGION), 0, 0);
+    tiles.set(key, canvas);
+  }
+  const least = Math.max(area.width, area.height) / 28;
+  const names = found.filter(({ room }) => room.size >= least).sort((a, b) => b.room.size - a.room.size).slice(0, 40).map(({ id, room }): Mark => ({ x: room.x, z: room.z, label: nameOf(known, id), color: COLOR.text, plain: true }));
+  const label = ([id, blocks]: [number, number]) => `${nameOf(known, id)}, ${share(blocks, total)}`;
+  const own = order.filter(([id]) => colors.get(id) !== REST);
+  const rest = order.length - own.length;
+  const list = [...own.map((each) => ({ color: colors.get(each[0])!, label: label(each) })), ...(rest ? [{ color: REST, label: `${rest} smaller ${rest === 1 ? "one" : "ones"}` }] : [])];
+  return { cover: { tiles, list }, names, notes: [`Biomes on it: ${order.map(label).join("; ") || "none"}`] };
+}
+
+tool(
+  "biomes",
+  "Where the biomes are, on the ground JourneyMap has mapped. Without arguments, all of them with their size and the nearest spot of each. With name, the nearest patches of one. With position, the biome there. Works with the game closed. It leaves out land that isn't on the player's map, and never say that a biome doesn't exist because it isn't here. draw_map has a biomes layer, and biome_info says what a biome is like.",
+  {
+    name: z.string().optional().describe("A biome's name or a part of it, such as mesa. A type or climate works too, such as snowy"),
+    position: z.tuple([z.number().int(), z.number().int()]).optional().describe("x and z, for the biome there"),
+    dimension: z.number().int().optional().describe("Where the player is, when left out"),
+    near: z.tuple([z.number().int(), z.number().int()]).optional().describe("x and z to measure from. The player, when left out"),
+    limit: z.number().int().min(1).max(100).default(10).describe("Patches, with name"),
+  },
+  async ({ name, position, dimension: asked, near, limit }) => {
+    const { config, world } = await context();
+    const player = asked === undefined || !near ? await wherePlayer() : undefined;
+    const dimension = asked ?? player?.dimension ?? 0;
+    const base = config.bases.find((each) => each.dimension === dimension);
+    const from: [number, number] = near ?? (player?.dimension === dimension ? player.at : base ? base.center : [0, 0]);
+    const measured = `Distances are from ${near ? from.join(", ") : player?.dimension === dimension ? `the player at ${from.join(", ")}` : base ? `the base ${base.name}` : "0, 0"}.`;
+    const known = await biomeList();
+    const { ground, chunks, missing } = await mappedGround(dimension);
+    const source = `Only the ${chunks} chunks on the player's map in dimension ${dimension} were looked at, as of the save, ${age(await world.save.savedAt())}.${missing ? ` ${missing} more are on the map but not in the save yet.` : ""}`;
+    const same = sameName(known);
+    const spot = ([x, z]: [number, number]) => `${x}, ${z}`;
+    if (position) {
+      const id = biomeAt(ground, ...position);
+      if (id === undefined) return `${spot(position)} in dimension ${dimension} isn't on the player's map, or isn't saved yet, so there's no telling what's there.\n${source}`;
+      const patch = patches(ground, same, position).filter((each) => each.id === same(id)).sort((a, b) => a.away - b.away)[0]!;
+      return [`${nameOf(known, id)} (biome ${id}) at ${spot(position)}. It's a patch of ${blocksText(patch.blocks)} blocks on the map, x ${patch.x.join(" to ")}, z ${patch.z.join(" to ")}`, source].join("\n");
+    }
+    const all = patches(ground, same, from).sort((a, b) => a.away - b.away);
+    const far = ({ away, nearest }: (typeof all)[number]) => (away < 1 ? `right there, at ${spot(nearest)}` : `${Math.round(away)} blocks ${compass(from, nearest)} at ${spot(nearest)}`);
+    if (name) {
+      const { ids, by } = findBiomes(known, name);
+      if (!ids.length) throw new Error(`The pack has no biome with "${name}" in its name, types or climate. biome_info without arguments lists them all`);
+      const wanted = new Set(ids.map(same));
+      const here = all.filter(({ id }) => wanted.has(id));
+      const names = [...new Set(ids.map((id) => nameOf(known, id)))];
+      const what = by === "type" ? `No biome is called ${name}, but ${names.length} ${names.length === 1 ? "is" : "are"} of that type or climate` : `Looked for ${names.slice(0, 12).join(", ")}${names.length > 12 ? ` and ${names.length - 12} more` : ""}`;
+      if (!here.length) return `${what}. None of it is on the player's map yet.\n${source}`;
+      // A few blocks at the edge of something else aren't worth the walk.
+      const big = here.filter(({ blocks }) => blocks >= 64);
+      const listed = big.length ? big : here;
+      return [
+        `${what}. ${listed.length} ${listed.length === 1 ? "patch" : "patches"}, nearest first:`,
+        ...listed.slice(0, limit).map((patch) => `${nameOf(known, patch.id)}: ${far(patch)} | ${blocksText(patch.blocks)} blocks, x ${patch.x.join(" to ")}, z ${patch.z.join(" to ")}`),
+        ...(listed.length > limit ? [`${listed.length - limit} more further away`] : []),
+        ...(here.length > listed.length ? [`${here.length - listed.length} specks under 64 blocks were left out`] : []),
+        measured,
+        source,
+      ].join("\n");
+    }
+    const kinds = [...Map.groupBy(all, ({ id }) => id)].map(([id, list]) => ({ id, list, blocks: list.reduce((sum, { blocks }) => sum + blocks, 0) })).sort((a, b) => b.blocks - a.blocks);
+    const total = kinds.reduce((sum, { blocks }) => sum + blocks, 0);
+    return [
+      `${kinds.length} biomes. Name | blocks | part of the map | patches | nearest spot`,
+      ...kinds.map(({ id, list, blocks }) => `${nameOf(known, id)} | ${blocksText(blocks)} | ${share(blocks, total)} | ${list.length} | ${far(list[0]!)}`),
+      measured,
+      source,
+    ].join("\n");
+  },
+);
+
+const DETAILED = 3;
+
+tool(
+  "biome_info",
+  "What the pack's biomes are like: temperature, rainfall, the climate that Forestry's bees and trees go by, types, ground, and which mobs spawn. Search for a name, or for types and climates such as hot damp. Without a search it lists every biome in the pack. For where one is, use biomes.",
+  {
+    search: z.string().optional().describe("A biome's name or a part of it, or types and climates that all have to fit"),
+    limit: z.number().int().min(1).max(500).default(80),
+  },
+  async ({ search, limit }) => {
+    const known = await biomeList();
+    // A biome can be hot to the game and only warm to Forestry, so those that are both go first.
+    const words = search?.toLowerCase().split(/[\s,]+/) ?? [];
+    const fits = (id: number) => Object.values(forestryClimate(known[id]!)).filter((each) => words.includes(each.toLowerCase())).length;
+    const names = (ids: number[]) => ids.toSorted((a, b) => fits(b) - fits(a) || nameOf(known, a).localeCompare(nameOf(known, b)));
+    const lines = (ids: number[]) => {
+      const each = [...new Set(names(ids).map((id) => biomeLine(known[id]!)))];
+      return ["name | Forestry's temperature, humidity | types", ...each.slice(0, limit), ...(each.length > limit ? [`${each.length - limit} more. Narrow it with search, or raise limit`] : [])];
+    };
+    if (!search) return [`${Object.keys(known).length} biomes in the pack`, ...lines(Object.keys(known).map(Number))].join("\n");
+    const { ids, by } = findBiomes(known, search);
+    if (!ids.length) throw new Error(`The pack has no biome with "${search}" in its name, types or climate. Without a search, this lists them all`);
+    if (ids.length > DETAILED) return [`${ids.length} biomes with ${search} in their ${by === "type" ? "types or climate" : "name"}. Search for one's whole name for its mobs and the rest`, ...lines(ids)].join("\n");
+    const similar = by === "whole" ? Object.keys(known).map(Number).filter((id) => !ids.includes(id) && nameOf(known, id).toLowerCase().includes(nameOf(known, ids[0]!).toLowerCase())) : [];
+    return [
+      ...ids.map((id) => biomeText(id, known[id]!)),
+      ...(similar.length ? [`Also in the pack: ${[...new Set(names(similar).map((id) => nameOf(known, id)))].join(", ")}`] : []),
+      "The percentages are how often each is picked when something of its kind spawns. Mods can still spawn others in their own ways.",
+    ].join("\n\n");
+  },
+);
 
 tool(
   "veins",

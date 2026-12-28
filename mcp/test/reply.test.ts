@@ -7,7 +7,11 @@ group("textParts", () => {
   test("cuts at blank lines, but keeps lists, code and details whole", () => {
     expect(shown("One.\n\nTwo.")).toEqual(["One.", "Two."]);
     expect(shown("1. a\n\n2. b\n\n   more\n\nAfter")).toEqual(["1. a\n\n2. b\n\n   more", "After"]);
-    expect(shown("```\na\n\nb\n```\n\nAfter")).toEqual(["```\na\n\nb\n```", "After"]);
+    expect(shown("```\na\n\nb\n```\n\nAfter")).toEqual(["```text\na\n\nb\n```", "After"]);
+    // Or GuideNH guesses one, and shows a sentence as YAML.
+    expect(shown("Copy this:\n```\nDo: it\n```\n\n~~~json\n{}\n~~~")).toEqual(["Copy this:\n```text\nDo: it\n```", "~~~json\n{}\n~~~"]);
+    expect(shown("````\n```\nin it\n```\n````")).toEqual(["````text\n```\nin it\n```\n````"]);
+    expect(shown("```", false)).toEqual(["```"]);
     expect(shown("<details>\n<summary>S</summary>\n\nIn\n\n</details>\n\nAfter")).toEqual(["<details>\n<summary>S</summary>\n\nIn\n\n</details>", "After"]);
   });
 

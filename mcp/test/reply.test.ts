@@ -113,3 +113,7 @@ test("a link goes through when it's to a guide page, and is only its text otherw
   expect(link("See [this](https://example.com) or [that](gregtech:nope.md).")).toEqual(["See this or that."]);
   expect(link("See [Cable](gregtech:pow", false)).toEqual(["See"]);
 });
+
+test("an icon of its own goes in front of a vein's link", () => {
+  expect(shown('| <ItemImage id="gregtech:gt.blockores2:810" /> [Redstone](at:-72,27,24) |')).toEqual(['| <ItemImage id="gregtech:gt.blockores2:810" /> [Redstone](https://at.invalid/0/-72,27,24#Redstone) |']);
+});

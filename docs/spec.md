@@ -16,7 +16,7 @@ It should also handle "how do I make X", "what uses X", "where did I put X", "wh
 
 ### Not in v1
 
-- Placing or breaking blocks, making items, running commands, submitting quest tasks or claiming rewards. All it writes is NEI bookmarks, the assistant's pages, and where the items in your chests are.
+- Placing or breaking blocks, making items, running commands, submitting quest tasks or claiming rewards. All it writes is NEI bookmarks, the assistant's pages, the depleted marks on VisualProspecting's map, and where the items in your chests are.
 - Blueprints or a web app.
 - Singleplayer worlds. The target is a server and a client on the same machine.
 - Overclocking, parallels and power use in rate math.
@@ -118,6 +118,9 @@ Each recipe gets an ID made from its content, so a choice stays valid across res
 | `/v1/machines` | A machine's tooltip and multiblock structure |
 | `/v1/nei/query` | Recipes that make or use an item, from every NEI tab |
 | `/v1/nei/bookmarks` | Adds a list of recipes as one crafting-chain group |
+| `/v1/veins` | The ore veins on the player's VisualProspecting map, with what GregTech's generator knows about each kind |
+| `/v1/veins/mark` | Marks some of them as depleted, or takes the mark off |
+| `/v1/blocks` | What some blocks are called, how hard they are, and whether they're stone, fluid or falling |
 | `/v1/icons` | Item and fluid icons as PNGs, up to 256 at once |
 | `/v1/multiblock` | A multiblock from one side, and each layer from above, with its blocks counted |
 | `/v1/view` | Tries out a model or some markdown for the chat, without showing it |
@@ -137,6 +140,12 @@ Both picture endpoints use GuideNH, which GTNH ships, and draw off screen. Just 
 - It never opens by itself. A note in the corner says it's there, and the chat's sidebar has every page.
 - Every version gets its own namespace, because GuideNH caches models and images by name.
 - `GuideScreen` isn't meant for other mods, so a GuideNH update can break this. Opening a page then says so and logs why.
+
+**Ore veins.** The list comes from the client on purpose. The server's own has every vein there is, and the ones nobody has found are spoilers.
+
+- Marks go through VisualProspecting's own `ClientCache.toggleOreVein`, the same as its own key for it on the map. That tells the server, which passes it on to the team. The mod then has VisualProspecting save its map, which it would only do when the player leaves. Marking on the server instead can get lost: clients only take it up in memory, and skip it at the next login.
+- Either every vein in the request is on the map, or nothing is marked.
+- The client also names its world. When that isn't the one in `config.json`, the tools say so.
 
 ### Chat
 
@@ -183,6 +192,8 @@ The client sends each question to the server half's `/v1/chat`, with the token f
 | `list_containers` | What's in each chest, barrel and drawer in your bases, how much room is left, and what could use a barrel |
 | `move_items` | Move items between containers, and to or from you |
 | `sort_containers` | Merge and order the stacks in your chests, as your own middle click would |
+| `veins` | The ore veins you've found: what's left of each ore, how much is mined, what else is in there, and how comfortable it is to mine |
+| `mark_veins` | Mark veins as depleted on your VisualProspecting map, or take the mark off |
 | `suggest_base` | Guess where your bases are |
 | `get_player` | Where you are and what you're carrying |
 | `inspect` | Anything else: the raw data of the world, a player, a block, entities, or a file in the save |
@@ -191,7 +202,7 @@ The client sends each question to the server half's `/v1/chat`, with the token f
 | `show_here` | A model, a flowchart or other markdown, right in the answer. Only in the game's chat |
 | `ask_user` | A question with a button for each option. Only in the game's chat |
 | `show_page` | A page inside the game, with recipes, models and flowcharts |
-| `draw_map` | A map with bases, machines, dungeons, the player or any other places |
+| `draw_map` | A map with bases, machines, dungeons, ore veins, the player or any other places |
 | `draw_plan` | A build or rate plan with item icons |
 | `draw_multiblock` | A multiblock, its layers, and several of them sharing walls. Not in the game's chat, which has `show_here` |
 | `search_source`, `read_source` | Look up how something works in the 2.9.3 code |
@@ -248,7 +259,7 @@ With no base set, `suggest_base` finds where your machines and crafting stations
 
 Read-only, and safe while the server runs. If a chunk is caught mid-write, retry it, then report it as unread. Item IDs in the save are numeric, so map them through the item table in `level.dat`.
 
-v1 reads tile entities only, not blocks. The first test scanned 5,593 overworld chunks in under a second, so it needs no cache.
+Most tools read tile entities only. `veins` reads the blocks too, but only in the chunks around a vein. The first test scanned 5,593 overworld chunks in under a second, so it needs no cache.
 
 **Roguelike dungeons.** The mod doesn't record them, so combine two checks:
 
@@ -258,6 +269,22 @@ v1 reads tile entities only, not blocks. The first test scanned 5,593 overworld 
 Report a dungeon when both agree. If the chunks around a dungeon aren't all generated, it says so. Candidates in chunks you haven't generated stay out of the answer, because they're spoilers.
 
 On the test save this gives three dungeons, with 92 to 122 spawners each. No other group had more than 3.
+
+### Ore veins
+
+VisualProspecting only knows where a vein is, what kind it is, and whether somebody marked it. How much is left has to come from the blocks, and how much there was from the world's seed. `veins.ts` rolls each vein again:
+
+1. GregTech makes up to 64 attempts at a place, each with its own size, height and pattern. All of them follow from the seed, the place and the main ore. It rolls them all and keeps the one that fits the ground: ore where it should be, and never plain stone in its place. A dug-out vein still fits, since the holes are in the right places.
+2. In the End a vein's height goes by the ground, so there it tries every height.
+3. A spot that should have ore and still does is left. One that's open now (air, something flowing, or the cobblestone a GregTech miner leaves) was mined, or a cave was there first. Anything else, such as dirt, a lava lake or a dungeon's bricks, never held ore and doesn't count.
+4. To take caves off, it looks at the blocks right next to each spot that never had ore. In a cave they're open too, and around a mined ore they aren't.
+5. Where somebody dug out the stone as well, that looks like a cave. So it also compares with the land around the vein. When the two are 10 points or more apart, the answer is a range.
+
+When no attempt fits, it says that it can't tell, and only counts the ore it sees.
+
+Comfort is Easy, Okay, Rough or Slog, always with its reasons. Points come from hard rock, thin ore, lava, water and other fluids, falling gravel or sand, caves, mob spawners and depth. It's about mining by hand.
+
+A vein takes about 50 ms, so one question looks at 200 at most, the nearest ones.
 
 ## Setup
 
@@ -296,7 +323,7 @@ What's already in `config.json` is kept, so to look for a base again, take `base
 
 The world is a real GTNH one, always from the same seed, so everyone gets the same land and a roguelike dungeon at the same spot, 100 blocks southeast of the base. Only its rooms differ. It's generated once, 700 blocks across, and each run starts from a copy. `--keep` continues in the last one instead. It's creative and peaceful, so spawners don't spawn. For other land, change `[world]` in `tools/pack.toml`.
 
-`bun run playground` runs the checks there instead: counting, moving, sorting, following the pipes, and finding the dungeon. It takes about a minute. `--client` starts the client too, and compares sorting with a real click.
+`bun run playground` runs the checks there instead: counting, moving, sorting, following the pipes, and finding the dungeon. It takes about a minute. `--client` starts the client too, compares sorting with a real click, and checks the ore veins: it puts some on the player's map in three dimensions, digs known amounts out of them, and marks two.
 
 The usual scene is `lv-base`: a storage hall, a row of LV machines, a bricked blast furnace, and an electric one that isn't finished. Nine hot solar boilers feed two steam turbines, which charge the batteries for the LV machines, and fifteen more feed a line of steam multiblocks that turns copper ore into dust. It all runs from the start, on water from a Water Reservoir. `--scene full-chests` has three chests that need a barrel. To make another, describe it with builders in `tools/playground/java/dev/gtnhassistant/playground/scenes` and add it to `Scenes.java`:
 
@@ -354,6 +381,12 @@ On an offline test server with a copy of a real world, and a 2.9.3 client with n
 | The chat from a client that can't see Bun, Claude Code or this folder | Works |
 | The chat's key, changed in the controls, and the threads after a restart | Both kept |
 
+| 855 ore veins of a real world, rolled again from its seed | 853 fit what's in the ground. The other two were mostly replaced by a neighbor, or have 13 ore left |
+| The same veins, as good as untouched | Nine in ten come out under 5% mined, and for one in a hundred the range reaches 15 to 25%, for a cave |
+| Digging in copies of 19 of them, in memory | Only ores: within a point at the low end, for anything from 23% to all of it. With a third of the stone too: about 8 points too low at the low end. A quarry: a range, with the truth usually at its high end |
+| Veins in the playground's overworld, Nether and End | 80 of 81 fit, and half of a vein dug out in each comes back as what was really taken |
+| "Which vein has the most ruby left", "show me the easiest ore veins near me" and "mark that vein as depleted" in the chat | Right counts with icons and links, and the mark is on the map |
+
 The player in the two rows about batches was a stand-in on the server, not a real client.
 
 ### Expected answers
@@ -384,11 +417,13 @@ Use these as test cases. The recipes are confirmed against the 2.9.3 server.
 - **Pictures of multiblocks show one way to build them.** Hatches are examples, and coils and other tiered blocks are the lowest tier unless `tier` says otherwise. The game can still refuse a layout of shared walls that looks fine here.
 - **Maps only show what JourneyMap has drawn,** which is what the player's client has seen.
 - **Chests in unloaded chunks can't be changed.** Someone has to be near them. AE2, ender chests, Infinity Chests and GregTech's own storage can't either. Compacting drawers aren't supported at all, since the pack turns them off.
+- **How much of a vein is mined is a guess.** A quarry and a cave look the same, tunnels that take more stone than ore come out low, and it's as old as the last save.
+- **Underground fluids aren't in there,** though VisualProspecting has them. Asteroid fields and planets haven't been tried, only the overworld, the Nether and the End.
 - **Setup has only run on Linux.** The Mac's JDK is pinned and its bundle layout is tested, but nobody has installed the mod on one yet.
 
 ## Later
 
 - Open a quest page, or bookmark a quest's items.
 - Overclocking and power in rate math.
-- More structures and ore veins, from the save and VisualProspecting's data.
+- More structures from the save, and underground fluids from VisualProspecting.
 - Singleplayer worlds.

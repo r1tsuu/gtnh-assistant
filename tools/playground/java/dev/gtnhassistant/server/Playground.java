@@ -16,6 +16,7 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 import dev.gtnhassistant.Api;
 import dev.gtnhassistant.Stacks;
 import dev.gtnhassistant.client.PlaygroundHands;
+import dev.gtnhassistant.playground.Digging;
 import dev.gtnhassistant.playground.Goods;
 import dev.gtnhassistant.playground.Scene;
 import dev.gtnhassistant.playground.Scenes;
@@ -68,6 +69,8 @@ public final class Playground {
         api.route("/v1/play/slots", request -> api.onGameThread(() -> Map.of("slots", slots(inventories(request)))));
         api.route("/v1/play/shuffle", request -> api.onGameThread(() -> shuffle(request)));
         api.route("/v1/play/visit", request -> api.onGameThread(() -> visit(request)));
+        api.route("/v1/play/veins", request -> api.onGameThread(() -> Digging.find(request, World.online(null))));
+        api.route("/v1/play/dig", request -> api.onGameThread(() -> Digging.dig(request)));
         FMLCommonHandler.instance().bus().register(this);
         api.start();
     }

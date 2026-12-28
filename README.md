@@ -9,7 +9,7 @@ Ask Claude about GT New Horizons or your own world, and get the answer from the 
 
 *Real answers, with the waiting sped up. Click for the full video, with sound.*
 
-It looks up recipes, quests, guides, what you own and what your machines are doing, plans builds, and draws maps and 3D models. If you ask, it also adds NEI bookmarks and moves or sorts the items in your chests. It never places blocks, makes items or runs commands.
+It looks up recipes, quests, guides, what you own, what your machines are doing and what's left in the ore veins you've found, plans builds, and draws maps and 3D models. If you ask, it also adds NEI bookmarks, marks veins as depleted, and moves or sorts the items in your chests. It never places blocks, makes items or runs commands.
 
 ## Install
 
@@ -31,7 +31,7 @@ Press `H` in the game, or ask from Claude Code in this folder.
 
 - Pick the model and how long it thinks next to Send. The - and + at the top change the text size.
 - Drag a 3D model to turn it, or click Expand to see it on the whole screen.
-- Click a chest or machine in an answer to see it outlined through walls.
+- Click a chest, machine or ore vein in an answer to see it outlined through walls.
 - Click an item for its recipes in NEI, or right-click it for its uses.
 - Ask for a page if you want to keep something. It stays in the sidebar.
 - Stay near your chests while it sorts or moves things. Moves can be undone, sorting can't.
@@ -48,7 +48,7 @@ bun run sources:fetch
 
 ```sh
 bun run dev         # a GTNH server and client to try it in
-bun run playground  # checks the storage tools in there
+bun run playground  # checks the storage and ore vein tools in there
 bun run test
 bun run typecheck
 ```

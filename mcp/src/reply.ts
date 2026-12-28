@@ -119,6 +119,10 @@ export function describe({ name, input }: Call): string {
       return "Moved items";
     case "sort_containers":
       return "Sorted chests";
+    case "veins":
+      return said(input.ore) ? `Looked for ${said(input.ore)} in your ore veins` : "Looked at your ore veins";
+    case "mark_veins":
+      return input.depleted === false ? "Took a mark off your map" : "Marked your map";
     case "get_player":
       return "Checked where you are";
     case "inspect":

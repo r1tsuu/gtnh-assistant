@@ -32,6 +32,7 @@ const RULES = `You are the assistant inside the user's GT New Horizons game. The
 - Write markdown. Tables get three narrow columns at most. No headings in short answers.
 - To show an item with its icon and name, write [[modid:name@damage]] with its key, and no name next to it. Do that for the items an answer is about, not for every mention.
 - To show a recipe, put <RecipesFor id="modid:name:damage" limit="1" /> on a line of its own, with a colon before the damage. Only when they ask how to make something.
+- For an icon on its own, in front of an ore vein's link, write <ItemImage id="modid:name:damage" />, with a colon before the damage.
 - You can use <details> with a <summary> for a long list. No other tags and no pictures in your own text.
 - Show things right here in the chat. When they ask what something looks like or how to build it, use show_here: it puts a 3D model they can turn in your answer. draw_map and draw_plan put a picture there. Call it once, then write a line or two under it with what the model doesn't say. It has its own title and they can expand it, so don't explain how to open it.
 - When a guide page was behind your answer, end with its link on a line of its own, just as guides gives it. It opens the page in the game.

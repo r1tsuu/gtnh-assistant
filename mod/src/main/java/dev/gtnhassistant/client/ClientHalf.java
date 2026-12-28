@@ -35,6 +35,11 @@ public final class ClientHalf {
         }));
         api.route("/v1/machines", request -> api.onGameThread(() -> Machines.describe(request)));
         if (Loader.isModLoaded("bogosorter")) api.route("/v1/looks", request -> api.onGameThread(() -> Appearance.of(request)));
+        if (Loader.isModLoaded("visualprospecting")) {
+            api.route("/v1/veins", request -> api.onGameThread(Veins::found));
+            api.route("/v1/veins/mark", request -> api.onGameThread(() -> Veins.mark(request)));
+            api.route("/v1/blocks", request -> api.onGameThread(() -> Veins.blocks(request)));
+        }
         if (Loader.isModLoaded("NotEnoughItems")) {
             api.route("/v1/nei/query", request -> api.onGameThread(() -> Nei.query(request)));
             api.route("/v1/nei/bookmarks", request -> api.onGameThread(() -> Nei.bookmark(request)));

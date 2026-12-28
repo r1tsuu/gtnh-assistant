@@ -5,7 +5,7 @@
 //   bun run dev --keep                      the world as you left it, instead of a new one
 //   bun run dev --size 1600x900             the size of the game's window
 //   bun run playground                      tries the assistant's storage tools on it, without a client
-//   bun run playground --client             with one too, to compare sorting with a real click
+//   bun run playground --client             with one too, to compare sorting with a real click and check ore veins
 //
 // Places are described with builders, in java/dev/gtnhassistant/playground/scenes. Every check runs on each of them.
 import { openSync } from "node:fs";
@@ -17,6 +17,8 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { $ } from "bun";
 import { Half } from "../../mcp/src/api.ts";
 import { type Config, readConfig, root } from "../../mcp/src/config.ts";
+import { readNbt } from "../../mcp/src/nbt.ts";
+import { minedText, Prospector } from "../../mcp/src/prospect.ts";
 import { Save } from "../../mcp/src/save.ts";
 import { World } from "../../mcp/src/world.ts";
 import { game, once, PLAYER, PORT, PORTS, startClient, withLines } from "../game.ts";
@@ -218,6 +220,74 @@ async function checkSorting(play: Half, hands: Half, spots: Spot[], assistant: C
   }
 }
 
+/** Puts veins on the player's map, mines known amounts out of some, and compares that with what the assistant says. */
+async function checkVeins(play: Half, client: Half, config: Config, assistant: Client) {
+  const ask = async (name: string, args: Record<string, unknown>) => ((await assistant.callTool({ name, arguments: args })).content as { text: string }[])[0]!.text;
+  const save = new Save(config.world);
+  const all = new Prospector(client, save);
+  // The game only learns about them once the packet is there.
+  const onMap = async (dimension: number, count: number) => {
+    for (let i = 0; i < 40; i++) {
+      const data = await all.data();
+      const veins = data.veins.filter((vein) => vein.dimension === dimension);
+      if (veins.length >= count) return { data, veins };
+      await Bun.sleep(250);
+    }
+    throw new Error(`The ${count} veins of dimension ${dimension} never got to the map`);
+  };
+  const places = [["the overworld", 0, 160], ["the Nether", -1, 110], ["the End", 1, 110]] as const;
+  for (const [name, dimension, radius] of places) {
+    const { veins: count } = await play.call<{ veins: number }>("play/veins", { dimension, x: 0, z: 0, radius });
+    const { data, veins } = await onMap(dimension, count);
+    const found = await all.study(veins, data);
+    const whole = found.filter((vein) => vein.seen > 0.95);
+    const fits = whole.filter((vein) => vein.y);
+    const clear = fits.filter((vein) => vein.open.inside < 0.02);
+    say(fits.length > 0 && fits.length >= whole.length * 0.8, `Veins in ${name}: ${fits.length} of ${whole.length} are where the seed puts them`, whole.filter((vein) => !vein.y).map((vein) => `${vein.name} at ${vein.x}, ${vein.z} has ${vein.left} ore`).join("; "));
+    const wrong = clear.filter((vein) => vein.mined[1] > 0.05);
+    say(!wrong.length, `Veins in ${name}: ${clear.length} without caves are hardly touched`, wrong.map((vein) => `${vein.name} at ${vein.x}, ${vein.z}: ${minedText(vein.mined)}`).join("; "));
+
+    // The ones furthest from each other, so that no hole is in two of them.
+    const some = clear.toSorted((a, b) => b.left - a.left).filter((vein, i, list) => !list.slice(0, i).some((other) => Math.hypot(other.x - vein.x, other.z - vein.z) < 130)).slice(0, 2);
+    for (const [i, vein] of some.entries()) {
+      const { x, z } = vein.sides!;
+      // Half of the vein's ore, and then a hole with the stone gone too in the other one.
+      const stone = i === 1;
+      const { ores } = await play.call<{ ores: Stock }>("play/dig", { dimension, from: [x[0], vein.y![0], z[0]], to: [Math.floor((x[0] + x[1]) / 2), vein.y![1], z[1]], stone });
+      const [after] = await all.study([vein], data);
+      const off = vein.ores.filter((ore) => Math.abs(ore.left - (after!.ores.find((each) => each.material === ore.material)?.left ?? 0) - (ores[ore.material] ?? 0)) > ore.left * 0.03 + 2);
+      const truth = 1 - after!.left / vein.left;
+      const near = after!.mined[1] > truth - 0.05 && after!.mined[1] < truth + 0.05 && (stone || after!.mined[0] > truth - 0.05);
+      say(!off.length && near, `Digging half of ${vein.name} in ${name}${stone ? ", with the stone" : ""}: ${minedText(after!.mined)}, really ${Math.round(truth * 100)}%`, off.length ? `took ${JSON.stringify(ores)}, before ${JSON.stringify(vein.ores)}, after ${JSON.stringify(after!.ores)}` : "");
+    }
+  }
+
+  const { data, veins } = await onMap(0, 1);
+  // The client keeps its map for the next run, along with veins of worlds before this one.
+  const [vein, other] = veins.filter(({ chunk }) => Math.max(...chunk.map(Math.abs)) < 10) as [(typeof veins)[number], (typeof veins)[number]];
+  await all.mark(veins, false);
+  const at = (each: typeof vein) => [each.chunk[0] * 16 + 8, each.chunk[1] * 16 + 8];
+  const marked = async () => (await all.data()).veins.filter((each) => each.depleted).map(at);
+  await ask("mark_veins", { veins: [at(vein), at(other)], depleted: true, dimension: 0 });
+  const both = await marked();
+  await ask("mark_veins", { veins: [at(vein)], depleted: false, dimension: 0 });
+  const one = await marked();
+  // From the client's own file, which has to have it before the game closes.
+  const file = (await Array.fromAsync(new Bun.Glob(`visualprospecting/client/*/${data.world}/DIM0.dat`).scan(dirs.client)))[0];
+  const { ores } = readNbt(Buffer.from(await Bun.file(join(dirs.client, file ?? "")).bytes())) as unknown as { ores: { chunkX: number[]; chunkZ: number[]; depleted: ArrayLike<number> } };
+  const kept = ores.chunkX.flatMap((x, i) => (ores.depleted[i] ? [[x * 16 + 8, ores.chunkZ[i]! * 16 + 8]] : []));
+  say(same(kept, one), "The mark is in the client's own file right away", same(kept, one) ? "" : JSON.stringify(kept));
+  const refused = await ask("mark_veins", { veins: [at(other), [100_000, 100_000]], depleted: false, dimension: 0 });
+  say(both.length === 2 && same(one, [at(other)]) && same(await marked(), one) && refused.includes("hasn't found"), "Marking two veins as depleted, taking one mark off, and nothing when one of them isn't there", refused);
+  const list = await ask("veins", { dimension: 0, near: [0, 0], show: "all", limit: 5 });
+  const depleted = await ask("veins", { dimension: 0, show: "depleted" });
+  const details = await ask("veins", { dimension: 0, vein: at(vein) });
+  await all.mark([other], false);
+  say(list.split("\n").filter((line) => line.startsWith("[")).length === 5, "The list has the five nearest veins", list);
+  say(depleted.startsWith("1 vein, marked as depleted") && depleted.includes(data.types[other.type]!.name), "Only the marked one is under depleted", depleted);
+  say(details.includes("ore | left") && details.includes("What it's made of now"), "One vein has its ores and what's around them", details);
+}
+
 async function run() {
   await mkdir(here, { recursive: true });
   console.log("Building the mods");
@@ -299,8 +369,9 @@ async function run() {
       if (joined) {
         await Bun.sleep(9000);
         await checkSorting(play, hands, spots, assistant).catch((error: Error) => say(false, "Sorting", error.message));
+        await checkVeins(play, new Half("client", dirs.client, PORTS.client), config, assistant).catch((error: Error) => say(false, "Veins", error.message));
       } else say(false, `Sorting: the client didn't join in 5 minutes. See ${join(here, "client.log")}`);
-    } else console.log("  --   Sorting like a real click wasn't checked. Add --client for that");
+    } else console.log("  --   Sorting like a real click and ore veins weren't checked. Add --client for that");
     await assistant.close();
 
     const world = new World(config, server, new Save(config.world));

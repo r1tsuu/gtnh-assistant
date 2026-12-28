@@ -1,6 +1,6 @@
 ---
 name: gtnh
-description: Answer questions about GT New Horizons or the user's world with the gtnh MCP tools. Use for recipes, build costs, machine counts, what they own, where things are, quests, NEI bookmarks, pages shown in the game, moving or sorting items in chests, and how the pack's mods work.
+description: Answer questions about GT New Horizons or the user's world with the gtnh MCP tools. Use for recipes, build costs, machine counts, what they own, where things are, quests, NEI bookmarks, pages shown in the game, moving or sorting items in chests, ore veins, and how the pack's mods work.
 ---
 
 # Answering GTNH questions
@@ -61,6 +61,18 @@ Say it in the player's words: "rain in about 4 minutes", not `rainTime: 4800`. L
 
 It can't place or break blocks, and it can't touch machines, AE2, ender chests or GregTech's super and quantum chests. Say so when asked.
 
+## Ore veins
+
+`veins` has the ore veins on the player's VisualProspecting map, with what's left of each ore, how much is mined, and what it's like to dig there. It never has veins they haven't found, so don't go looking for those in the save either. `ore` narrows it to one ore and adds up how much is left in all of them. `vein` gives everything about one.
+
+- "Where do I get ruby": `ore: "ruby"`, with `sort: "ore"` for the most or `near` for the closest. Give the best two or three, not the whole list, and say why the first one is best.
+- For a list, use a table of three narrow columns: the vein, what's left, and how it is to mine. In the game, put the icon in front of the vein's link. Under it, say in a sentence what's good or bad about the best one.
+- For one vein, start with how much is left and how much is mined. Then a table of its ores: `[[key]]`, how many are left, and how much of that ore is mined. After that, one line on what's around the ore (54% deepslate, 20% stone, a little lava) and the comfort with its reasons. Only give the whole breakdown when they ask what it's made of.
+- The mined share is a guess from the holes where ore should be, so say "about". When the answer has a range, there's a cave or a quarry in it and nobody can tell which from the blocks. Say so, and ask if they dug there when it matters. When it can't tell, don't make up a number.
+- The blocks are as old as the save. If they've just been digging, say that the last few minutes may be missing.
+- `mark_veins` marks veins as depleted on their map, or takes the mark off. Only do it when they ask or say yes. When a vein is nearly gone and not marked, offer it once, and don't bring it up again after a no. Marks can always be taken off, so "mark it" needs no second question.
+- `draw_map` with `veins` shows where they all are. Depleted ones are faded.
+
 ## Suggesting storage
 
 `list_containers` ends with ideas when something could use a barrel, drawers or another chest. Mention the best one or two after the answer, in a sentence each, and leave the rest.
@@ -86,7 +98,7 @@ Draw one when it shows something words don't: where things are (`draw_map`), a c
 
 - Get the plan right with `plan_build` or `plan_rate` first, then give `draw_plan` the same arguments. The numbers then match your answer.
 - For machines that share walls, give `draw_multiblock` each controller's place in `copies`. It counts the blocks, and says when the copies don't fit together. Pass those counts to `plan_build`. For four BBFs: `{x: 0, z: 0}` and `{x: 2, z: 0}` facing north, `{x: 0, z: 4}` and `{x: 2, z: 4}` facing south.
-- Only put dungeons on a map when the user asks about them.
+- Only put dungeons on a map when the user asks about them. Veins are fine, since they've found those.
 - Look at the picture before you send it. Then show it with `![what it shows](the path)`, using the full path. In a plain terminal, give the path instead.
 - Never make up a picture of the game another way.
 

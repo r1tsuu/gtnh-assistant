@@ -14,6 +14,7 @@ import { Items, ServerBook } from "./items.ts";
 import { flowsText, linesThrough, roles, together } from "./flows.ts";
 import { around, drawMap, type Mark, mapFolder } from "./map.ts";
 import { COLOR, icons, type Picture, preview, save } from "./pictures.ts";
+import { COMFORT, isNearlyGone, type Prospect, Prospector, veinLine, veinText } from "./prospect.ts";
 import { planBuild, planRate, ranked, shortMap } from "./planner.ts";
 import { readNbt } from "./nbt.ts";
 import { describePart, type Quest, Quests } from "./quests.ts";
@@ -21,6 +22,7 @@ import { Save } from "./save.ts";
 import { ideas, type Looks, sortRules } from "./storage.ts";
 import { readSource, searchSource } from "./source.ts";
 import { amount, dungeonText, planText, rateText, recipeLine } from "./text.ts";
+import { chunksAround, type FoundVein, type VeinData } from "./veins.ts";
 import { age, once, type Place, suggestBases, World } from "./world.ts";
 
 const INSTRUCTIONS = `Answers questions about the user's GT New Horizons world and the game itself.
@@ -755,9 +757,10 @@ tool("suggest_base", "Guess where the player's bases are from where their machin
 
 tool(
   "draw_map",
-  "Draw a map of the world from what JourneyMap has mapped, as a picture for the user. Works with the game closed. Without center and radius, it fits what it shows. Only show dungeons when the user asks about them: they're spoilers.",
+  "Draw a map of the world from what JourneyMap has mapped, as a picture for the user. Works with the game closed. Without center and radius, it fits what it shows, which can be very far apart with veins. Only show dungeons when the user asks about them: they're spoilers.",
   {
-    show: z.array(z.enum(["bases", "player", "machines", "dungeons"])).default(["bases", "player"]).describe("machines are the GregTech ones in the bases"),
+    show: z.array(z.enum(["bases", "player", "machines", "dungeons", "veins"])).default(["bases", "player"]).describe("machines are the GregTech ones in the bases. veins are the ore veins the player has found, each as its ore's icon, and faded when marked as depleted. Those need the client in the world"),
+    ore: z.string().optional().describe("Only veins with this ore"),
     marks: z.array(z.object({ x: z.number(), z: z.number(), label: z.string().max(60) })).max(50).default([]).describe("Other places to mark"),
     dimension: z.number().int().default(0),
     center: z.tuple([z.number().int(), z.number().int()]).optional().describe("x and z"),
@@ -765,7 +768,7 @@ tool(
     layer: z.string().regex(/^(day|night|topo|[0-9]|1[0-5])$/).default("day").describe("day, night, topo, or 0 to 15 for a cave slice of 16 blocks"),
     title: z.string().optional(),
   },
-  async ({ show, marks: asked, dimension, center, radius, layer, title }) => {
+  async ({ show, ore, marks: asked, dimension, center, radius, layer, title }) => {
     const { config, world, client } = await context();
     if (!config.client) throw new Error("No client folder is set in config.json, and JourneyMap's maps are in it");
     const folder = await mapFolder(config.client.dir, config.server.dir, config.world);
@@ -782,6 +785,25 @@ tool(
       }
       const counts = Map.groupBy(places, (place) => place.machine!);
       notes.push(`Machines: ${[...counts].map(([key, list]) => `${list.length} ${all.name(key)}`).join(", ") || "none in the bases"}`, ...(drawn.note ? [drawn.note] : []));
+    }
+    if (show.includes("veins")) {
+      const data = await (await prospector()).data();
+      const filter = oreFilter(ore, data);
+      const veins = data.veins.filter((vein) => vein.dimension === dimension && filter.vein(vein));
+      const iconOf = ({ type }: FoundVein) => {
+        const { ores = [], main } = data.types[type] ?? {};
+        return data.materials[(filter.given && ores.find(filter.ore)) || main || ""]?.item;
+      };
+      const drawn = await icons(veins.flatMap((vein) => iconOf(vein) ?? []), client, config.client.dir);
+      for (const vein of veins) {
+        const icon = drawn.images.get(iconOf(vein) ?? "");
+        // With more, the names would cover the map.
+        const label = veins.length <= 25 && !vein.depleted ? data.types[vein.type]?.name : undefined;
+        marks.push({ ...middleOf(vein), color: vein.depleted ? COLOR.dim : COLOR.text, plate: true, faded: vein.depleted, ...(label && { label }), ...(icon && { icon }) });
+      }
+      const counts = Map.groupBy(veins, (vein) => data.types[vein.type]?.name ?? vein.type);
+      const depleted = veins.filter((vein) => vein.depleted).length;
+      notes.push(`${veins.length} veins in all of the dimension${ore ? ` with ${ore}` : ""}${depleted ? `, ${depleted} of them marked as depleted and faded` : ""}: ${[...counts].sort(([, a], [, b]) => b.length - a.length).map(([name, list]) => `${list.length} ${name}`).join(", ") || "none"}`, ...(drawn.note ? [drawn.note] : []));
     }
     if (show.includes("dungeons")) {
       const { dungeons } = await lookForDungeons(dimension);
@@ -810,6 +832,148 @@ tool(
       text: [`x ${area.x} to ${area.x + area.width}, z ${area.z} to ${area.z + area.height}. Hatched ground isn't mapped by JourneyMap, and may still be generated.`, ...notes].join("\n"),
     };
   },
+);
+
+const prospector = kept(async () => {
+  const at = await context();
+  return new Prospector(needClient(at), at.world.save);
+});
+/** Kept until the save changes there, since one question often asks about the same veins twice. */
+const studied = new Map<string, { savedAt: number; vein: Promise<Prospect[]> }>();
+
+async function studyVeins(veins: FoundVein[], data: VeinData): Promise<Prospect[]> {
+  const [all, { world }] = await Promise.all([prospector(), context()]);
+  const out: Prospect[] = [];
+  for (const vein of veins) {
+    const type = data.types[vein.type];
+    if (!type) continue;
+    const key = `${data.world} ${vein.dimension} ${vein.chunk} ${vein.type}`;
+    const savedAt = await world.save.landSavedAt(vein.dimension, ...chunksAround(vein, type));
+    let known = studied.get(key);
+    if (known?.savedAt !== savedAt) {
+      known = { savedAt, vein: all.study([vein], data) };
+      studied.set(key, known);
+      known.vein.catch(() => studied.delete(key));
+    }
+    // It may have been marked since.
+    out.push(...(await known!.vein).map((each) => ({ ...each, depleted: vein.depleted })));
+  }
+  return out;
+}
+
+const middleOf = ({ chunk: [x, z] }: FoundVein) => ({ x: x * 16 + 8, z: z * 16 + 8 });
+const awayFrom = (vein: FoundVein, [x, z]: readonly [number, number]) => Math.round(Math.hypot(middleOf(vein).x - x, middleOf(vein).z - z));
+
+/** The vein somebody means with a place. They're 48 blocks apart. */
+function veinAt(veins: FoundVein[], dimension: number, at: readonly [number, number]): FoundVein {
+  const found = veins.filter((vein) => vein.dimension === dimension).sort((a, b) => awayFrom(a, at) - awayFrom(b, at))[0];
+  const { x, z } = found ? middleOf(found) : { x: 0, z: 0 };
+  if (!found || Math.abs(x - at[0]) > 24 || Math.abs(z - at[1]) > 24) throw new Error(`The player hasn't found a vein at ${at.join(", ")} in dimension ${dimension}${found ? `. The nearest one is at ${x}, ${z}` : ""}`);
+  return found;
+}
+
+/** Which ores and veins some words are about. All the words have to be in the ore's name, or in the vein's. */
+function oreFilter(text: string | undefined, { types, materials }: VeinData) {
+  const words = text?.toLowerCase().replace(/\bores?\b/g, "").split(/\s+/).filter(Boolean) ?? [];
+  const fits = (name: string) => words.every((word) => name.toLowerCase().includes(word));
+  const ore = (material: string) => fits(`${materials[material]?.name} ${material}`);
+  return { given: words.length > 0, ore, vein: ({ type }: FoundVein) => !words.length || !!types[type]?.ores.some(ore) || fits(types[type]?.name ?? "") };
+}
+
+const wherePlayer = async (): Promise<{ dimension: number; at: [number, number] } | undefined> => {
+  const { world } = await context();
+  return world.player().then(({ dimension, position: [x, , z] }) => ({ dimension, at: [x, z] as [number, number] }), () => undefined);
+};
+
+const VEINS_AT_ONCE = 200;
+
+tool(
+  "veins",
+  "The ore veins on the player's VisualProspecting map: which ores are left and how many of each, how much is mined, what else is in there (stone, lava, water, caves), and how comfortable it is to mine. Without vein it's a list, nearest first. With vein it's everything about that one. Only has veins the player has found. Needs the client in the world.",
+  {
+    vein: z.tuple([z.number().int(), z.number().int()]).optional().describe("x and z of one vein, for all of its details"),
+    ore: z.string().optional().describe("Only veins with this ore, such as ruby. Also counts it across all of them"),
+    dimension: z.number().int().optional().describe("Where the player is, when left out"),
+    near: z.tuple([z.number().int(), z.number().int()]).optional().describe("x and z to measure from. The player, when left out"),
+    within: z.number().int().positive().optional().describe("Blocks from there"),
+    show: z.enum(["open", "depleted", "nearly_gone", "all"]).default("open").describe("open aren't marked as depleted. nearly_gone are the open ones with at least 90% mined"),
+    comfort: z.enum(COMFORT).optional().describe("Only veins at least this comfortable"),
+    sort: z.enum(["near", "ore", "mined", "comfort"]).default("near").describe("ore: the most left first, of the one asked for. mined: the least left first"),
+    limit: z.number().int().min(1).max(50).default(10),
+  },
+  async ({ vein: one, ore, dimension: asked, near, within, show: status, comfort, sort, limit }) => {
+    const data = await (await prospector()).data();
+    const player = asked === undefined || !near ? await wherePlayer() : undefined;
+    const dimension = asked ?? player?.dimension ?? 0;
+    const from = near ?? (player?.dimension === dimension ? player.at : undefined);
+    if (within && !from) throw new Error("within needs near, since the player isn't in that dimension");
+    const place = data.dimensions[dimension] || `dimension ${dimension}`;
+    const { world } = await context();
+    const source = `Veins are from the player's map, and blocks from the save, ${age(await world.save.savedAt())}. What was mined after that isn't in it.`;
+    const about = (vein: FoundVein) => ({ materials: data.materials, far: from && awayFrom(vein, from) });
+    if (one) {
+      const [found] = await studyVeins([veinAt(data.veins, dimension, one)], data);
+      if (!found) throw new Error("This version of GregTech doesn't have that kind of vein anymore");
+      return [veinText(found, about(found), place), source].join("\n");
+    }
+    const filter = oreFilter(ore, data);
+    const here = data.veins.filter((vein) => vein.dimension === dimension);
+    if (!here.length) {
+      const others = Map.groupBy(data.veins, (vein) => vein.dimension);
+      return `The player hasn't found any veins in ${place}. ${[...others].map(([id, list]) => `${list.length} in ${data.dimensions[id] || "dimension"} (${id})`).join(", ") || "Nor anywhere else"}. Clicking an ore block puts its vein on the map.`;
+    }
+    const wanted = here
+      .filter((vein) => (status === "all" || vein.depleted === (status === "depleted")) && filter.vein(vein) && (!within || awayFrom(vein, from!) <= within))
+      .sort((a, b) => (from ? awayFrom(a, from) - awayFrom(b, from) : 0));
+    // Only a list of the nearest doesn't need the others to be looked at.
+    const plain = sort === "near" && !comfort && status !== "nearly_gone" && !filter.given;
+    const looked = await studyVeins(wanted.slice(0, plain ? limit : VEINS_AT_ONCE), data);
+    const ofThis = (vein: Prospect) => vein.ores.filter((each) => !filter.given || filter.ore(each.material)).reduce((sum, each) => sum + each.left, 0);
+    const rank = (vein: Prospect) => (vein.comfort ? COMFORT.indexOf(vein.comfort.label) : COMFORT.length);
+    let list = looked.filter((vein) => (!comfort || rank(vein) <= COMFORT.indexOf(comfort)) && (status !== "nearly_gone" || isNearlyGone(vein)));
+    if (sort === "ore") list = list.toSorted((a, b) => ofThis(b) - ofThis(a));
+    if (sort === "mined") list = list.toSorted((a, b) => (b.y ? b.mined[0] : -1) - (a.y ? a.mined[0] : -1));
+    if (sort === "comfort") list = list.toSorted((a, b) => rank(a) - rank(b));
+    const total = plain ? wanted.length : list.length;
+    const kind = { open: ", not marked as depleted", depleted: ", marked as depleted", nearly_gone: ", nearly gone but not marked", all: "" }[status];
+    const out = [`${total} ${total === 1 ? "vein" : "veins"}${ore ? ` with ${ore}` : ""}${kind}, of the ${here.length} the player has found in ${place}${total > limit ? `. The first ${limit}, by ${sort === "near" ? "distance" : sort}:` : ""}`];
+    if (filter.given && list.length) {
+      const sums = new Map<string, number>();
+      for (const vein of list) for (const each of vein.ores) if (filter.ore(each.material)) sums.set(each.material, (sums.get(each.material) ?? 0) + each.left);
+      if (sums.size) out.push(`Left in all ${list.length} together: ${[...sums].map(([material, count]) => `${count} ${data.materials[material]?.name} (${data.materials[material]?.item})`).join(", ")}`);
+    }
+    out.push(...list.slice(0, limit).map((vein) => veinLine(vein, { ...about(vein), ...(filter.given && { only: filter.ore }) })));
+    if (!plain && wanted.length > VEINS_AT_ONCE) out.push(`Only the nearest ${VEINS_AT_ONCE} of ${wanted.length} were looked at. Use within or near for others`);
+    const gone = list.filter((vein) => !vein.depleted && isNearlyGone(vein)).length;
+    if (gone) out.push(`${gone} of these ${gone === 1 ? "is" : "are"} nearly gone and not marked. Offer to mark ${gone === 1 ? "it" : "them"}`);
+    out.push(source);
+    return out.join("\n");
+  },
+);
+
+tool(
+  "mark_veins",
+  "Mark ore veins as depleted on the player's VisualProspecting map, or take the mark off again. It's the same as VisualProspecting's own key for it, and their team sees it too. Only when the user asks for it or said yes. Needs the client in the world.",
+  {
+    veins: z.array(z.tuple([z.number().int(), z.number().int()])).min(1).max(100).describe("x and z of each vein's middle, from veins"),
+    depleted: z.boolean().describe("false takes the mark off"),
+    dimension: z.number().int().optional().describe("Where the player is, when left out"),
+  },
+  async ({ veins, depleted, dimension: asked }) => {
+    const all = await prospector();
+    const data = await all.data();
+    const dimension = asked ?? (await wherePlayer())?.dimension;
+    if (dimension === undefined) throw new Error("Say which dimension, since it isn't clear where the player is");
+    const wanted = [...new Set(veins.map((at) => veinAt(data.veins, dimension, at)))];
+    const { changed } = await all.mark(wanted, depleted);
+    const already = wanted.filter((vein) => vein.depleted === depleted);
+    const list = (some: FoundVein[]) => some.map((vein) => `${data.types[vein.type]?.name ?? vein.type} at ${middleOf(vein).x}, ${middleOf(vein).z}`).join("; ");
+    const lines = [`${depleted ? "Marked" : "Took the mark off"} ${changed} ${changed === 1 ? "vein" : "veins"}${changed ? `: ${list(wanted.filter((vein) => !already.includes(vein)))}` : ""}`];
+    if (already.length) lines.push(`Already ${depleted ? "marked" : "without a mark"}: ${list(already)}`);
+    if (changed) lines.push(`To undo it, call this again for those with depleted ${!depleted}`);
+    return lines.join("\n");
+  },
+  true,
 );
 
 const book = kept(async () => {

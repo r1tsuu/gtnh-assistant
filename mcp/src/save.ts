@@ -18,11 +18,51 @@ export type Tile = {
 export type Chunk = { x: number; z: number; populated: boolean; tiles: Tile[] };
 export type Scan = { chunks: Chunk[]; unread: number };
 
+/** A block as one number: its ID in this world, and its meta in the lower 16 bits. */
+export const blockId = (block: number) => Math.floor(block / 65536);
+export const blockMeta = (block: number) => block % 65536;
+
+type Section = (index: number) => number;
+/** The blocks of some chunks. Chunks that aren't generated, or that the world generator isn't done with, aren't there. */
+export class Land {
+  private readonly chunks = new Map<string, { sections: (Section | undefined)[]; heights: number[] }>();
+
+  add(x: number, z: number, level: Compound) {
+    const sections: (Section | undefined)[] = [];
+    for (const each of Array.isArray(level.Sections) ? level.Sections : []) if (isCompound(each)) sections[number(each.Y) ?? 0] = section(each);
+    this.chunks.set(`${x},${z}`, { sections, heights: Array.isArray(level.HeightMap) ? (level.HeightMap as number[]) : [] });
+  }
+
+  has = (chunkX: number, chunkZ: number) => this.chunks.has(`${chunkX},${chunkZ}`);
+
+  /** The blocks of one column, from the bottom up. Undefined when the chunk isn't there. */
+  column(x: number, z: number): ((y: number) => number) | undefined {
+    const chunk = this.chunks.get(`${x >> 4},${z >> 4}`);
+    const at = ((z & 15) << 4) | (x & 15);
+    return chunk && ((y) => chunk.sections[y >> 4]?.(((y & 15) << 8) | at) ?? 0);
+  }
+
+  /** The lowest block that sees the sky. */
+  height = (x: number, z: number): number | undefined => this.chunks.get(`${x >> 4},${z >> 4}`)?.heights[((z & 15) << 4) | (x & 15)];
+}
+
+/** EndlessIDs has room for more IDs and metas than the game. It keeps the rest in tags of its own, and NotEnoughIDs in two others. */
+function section(nbt: Compound): Section {
+  const bytes = (key: string) => (Buffer.isBuffer(nbt[key]) ? (nbt[key] as Buffer) : undefined);
+  const [wide, wideMeta] = [bytes("Blocks16"), bytes("Data16")];
+  if (wide) return (i) => wide.readUInt16BE(i * 2) * 65536 + (wideMeta?.readUInt16BE(i * 2) ?? 0);
+  const [low, b1, b2, b3, d0, d1, d2] = ["Blocks", "Add", "BlocksB2Hi", "BlocksB3", "Data", "Data1High", "Data2"].map(bytes);
+  const half = (from: Buffer | undefined, i: number) => (from ? (from[i >> 1]! >> ((i & 1) * 4)) & 15 : 0);
+  return (i) => ((low?.[i] ?? 0) | (half(b1, i) << 8) | (half(b2, i) << 12) | ((b3?.[i] ?? 0) << 16)) * 65536 + (half(d0, i) | (half(d1, i) << 4) | ((d2?.[i] ?? 0) << 8));
+}
+
 const KEEP = new Set(["xPos", "zPos", "TerrainPopulated", "TileEntities"]);
+const BLOCKS = new Set(["TerrainPopulated", "Sections", "HeightMap"]);
 const number = (tag: Tag | undefined): number | undefined => (typeof tag === "number" ? tag : typeof tag === "bigint" ? Number(tag) : undefined);
 
 export class Save {
   private ids?: Promise<Map<number, string>>;
+  private blocks?: Promise<Map<number, string>>;
   private level?: Promise<Compound>;
   private ender?: Promise<Compound>;
   private barrels?: Promise<Compound>;
@@ -42,16 +82,22 @@ export class Save {
 
   /** Registry names by the numbers this world gave them. */
   itemIds(): Promise<Map<number, string>> {
-    return (this.ids ??= this.readLevel().then((level) => {
-      const fml = level.FML;
-      const data = isCompound(fml) ? fml.ItemData : undefined;
-      const ids = new Map<number, string>();
-      // Items start with \x02 and blocks with \x01. A block's item has the block's number.
-      for (const entry of Array.isArray(data) ? data : []) {
-        if (isCompound(entry) && typeof entry.K === "string" && entry.K[0] === "\x02") ids.set(number(entry.V)!, entry.K.slice(1));
-      }
-      return ids;
-    }));
+    // Items start with \x02 and blocks with \x01. A block's item has the block's number.
+    return (this.ids ??= this.registry("\x02"));
+  }
+
+  blockIds(): Promise<Map<number, string>> {
+    return (this.blocks ??= this.registry("\x01"));
+  }
+
+  private async registry(kind: string): Promise<Map<number, string>> {
+    const { FML: fml } = await this.readLevel();
+    const data = isCompound(fml) ? fml.ItemData : undefined;
+    const ids = new Map<number, string>();
+    for (const entry of Array.isArray(data) ? data : []) {
+      if (isCompound(entry) && typeof entry.K === "string" && entry.K[0] === kind) ids.set(number(entry.V)!, entry.K.slice(1));
+    }
+    return ids;
   }
 
   /** Every dimension with saved chunks. */
@@ -109,6 +155,44 @@ export class Save {
       }
     }
     return { chunks, unread };
+  }
+
+  /** When the save last changed in the chunks from one corner to the other, in milliseconds. */
+  async landSavedAt(dimension: number, [x0, z0]: [number, number], [x1, z1]: [number, number]): Promise<number> {
+    let latest = 0;
+    for (let rx = x0 >> 5; rx <= x1 >> 5; rx++) for (let rz = z0 >> 5; rz <= z1 >> 5; rz++) latest = Math.max(latest, await stat(join(this.folder(dimension), `r.${rx}.${rz}.mca`)).then(({ mtimeMs }) => mtimeMs, () => 0));
+    return latest;
+  }
+
+  /** The blocks in the chunks from one corner to the other, both included. */
+  async land(dimension: number, [x0, z0]: [number, number], [x1, z1]: [number, number]): Promise<Land> {
+    const land = new Land();
+    for (let rx = x0 >> 5; rx <= x1 >> 5; rx++) {
+      for (let rz = z0 >> 5; rz <= z1 >> 5; rz++) {
+        const file = Bun.file(join(this.folder(dimension), `r.${rx}.${rz}.mca`));
+        if (!(await file.exists())) continue;
+        const place = (index: number): [number, number] => [rx * 32 + (index & 31), rz * 32 + (index >> 5)];
+        const wanted = (index: number) => {
+          const [x, z] = place(index);
+          return x >= x0 && x <= x1 && z >= z0 && z <= z1;
+        };
+        const read = async () => [...readRegion(Buffer.from(await file.bytes()), (key) => BLOCKS.has(key), wanted)];
+        let found = await read();
+        if (found.some((chunk) => !chunk.level)) {
+          await Bun.sleep(250);
+          found = await read();
+        }
+        for (const { index, level } of found) if (level?.TerrainPopulated === 1) land.add(...place(index), level);
+      }
+    }
+    return land;
+  }
+
+  /** VisualProspecting's own ID for this world. */
+  async prospectingId(): Promise<string | undefined> {
+    const file = Bun.file(join(this.dir, "data", "visualprospecting.dat"));
+    const data = (await file.exists()) ? readNbt(Buffer.from(await file.bytes())).data : undefined;
+    return isCompound(data) && typeof data.wId === "string" ? data.wId : undefined;
   }
 
   /** What EnderStorage and JABBA keep for linked chests and barrels. They write two files in turn, and note which was last. */

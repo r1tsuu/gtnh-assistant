@@ -8,7 +8,7 @@ import { COLOR, font, sheet } from "./pictures.ts";
 const TILE = 512;
 const EDGE = 1400;
 
-export type Mark = { x: number; z: number; label?: string; color: string; icon?: Image; radius?: number };
+export type Mark = { x: number; z: number; label?: string; color: string; icon?: Image; /** Puts the icon on a plate, so it stands out. For places, where a machine's icon stands for its block. */ plate?: boolean; faded?: boolean; radius?: number };
 export type Area = { x: number; z: number; width: number; height: number };
 
 const entries = (dir: string) => readdir(dir).catch(() => [] as string[]);
@@ -116,6 +116,8 @@ export async function drawMap(options: { folder: string; dimension: number; laye
   draw.stroke();
 
   const taken: Box[] = [];
+  // Ore veins are 48 blocks apart, so these only touch on very wide maps.
+  const plate = Math.min(36, Math.max(16, 36 * scale));
   const inside = marks.filter((mark) => mark.x >= area.x && mark.x < area.x + area.width && mark.z >= area.z && mark.z < area.z + area.height);
   for (const mark of inside) {
     const [x, y] = at(mark.x + 0.5, mark.z + 0.5);
@@ -129,9 +131,20 @@ export async function drawMap(options: { folder: string; dimension: number; laye
       continue;
     }
     if (mark.icon) {
-      const side = Math.max(18, scale);
+      const side = mark.plate ? plate * 0.8 : Math.max(18, scale);
       draw.imageSmoothingEnabled = true;
+      draw.globalAlpha = mark.faded ? 0.4 : 1;
+      if (mark.plate) {
+        draw.fillStyle = "#6b7386";
+        draw.strokeStyle = "#101216";
+        draw.lineWidth = 3;
+        draw.beginPath();
+        draw.roundRect(x - plate / 2, y - plate / 2, plate, plate, plate / 6);
+        draw.stroke();
+        draw.fill();
+      }
       draw.drawImage(mark.icon, x - side / 2, y - side / 2, side, side);
+      draw.globalAlpha = 1;
       continue;
     }
     draw.fillStyle = mark.color;
@@ -148,7 +161,7 @@ export async function drawMap(options: { folder: string; dimension: number; laye
     if (!mark.label) continue;
     const [x, y] = at(mark.x + 0.5, mark.z + 0.5);
     const box = { width: draw.measureText(mark.label).width + 14, height: 24 };
-    const off = mark.radius ? mark.radius * scale + 16 : 14;
+    const off = mark.radius ? mark.radius * scale + 16 : (mark.plate ? plate / 2 : 8) + 6;
     const spots = [
       ...(mark.radius ? [] : [{ x: x + off, y: y - 12 }, { x: x - off - box.width, y: y - 12 }]),
       { x: x - box.width / 2, y: y - off - 24 },

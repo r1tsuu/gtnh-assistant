@@ -105,12 +105,12 @@ class Reader {
 
 export const readNbt = (data: Buffer): Compound => new Reader(data[0] === 0x1f ? gunzipSync(data) : data).root();
 
-/** The chunks of a region file, by index, and how many couldn't be read. */
-export function* readRegion(region: Buffer, keep: (key: string) => boolean): Generator<{ index: number; level?: Compound }> {
+/** The chunks of a region file, or those that `wanted` picks, by index. One without a `level` couldn't be read. */
+export function* readRegion(region: Buffer, keep: (key: string) => boolean, wanted: (index: number) => boolean = () => true): Generator<{ index: number; level?: Compound }> {
   if (region.length < 8192) return;
   for (let index = 0; index < 1024; index++) {
     const at = (region.readUInt32BE(index * 4) >>> 8) * 4096;
-    if (at === 0) continue;
+    if (at === 0 || !wanted(index)) continue;
     let level: Compound | undefined;
     try {
       const length = region.readUInt32BE(at);

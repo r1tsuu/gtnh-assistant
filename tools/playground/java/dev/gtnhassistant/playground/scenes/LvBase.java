@@ -77,6 +77,9 @@ public final class LvBase {
         scene.digitalChest("Super chest", ItemList.Super_Chest_LV).at(8, -9).facing(SOUTH).holds(item(Blocks.netherrack, 1), 1_234_567);
         scene.digitalChest("Quantum chest", ItemList.Quantum_Chest_LV).at(10, -9).facing(SOUTH).holds(item(Blocks.end_stone, 1), 1_234_567);
 
+        scene.chest("Chest of tools", "minecraft:chest").at(12, -9).facing(SOUTH).holds(0, Goods.usedPickaxe()).holds(1, item("TConstruct:metalPattern@2", 1)).holds(2, item(Items.flint, 20)).holds(3, item(Items.lava_bucket, 1));
+        scene.block("TConstruct:Smeltery").at(-13, 9);
+
         // Next to each other, so that the controller above reaches them all.
         var drawer = scene.drawers("Drawer", 1).at(-14, -6).facing(EAST).holds(0, cobble, 1000);
         scene.drawers("Drawers 1x2", 2).at(-14, -5).facing(EAST).holds(0, iron, 777).upgrade("StorageDrawers:upgrade@4");
@@ -104,11 +107,14 @@ public final class LvBase {
 
         scene.expect("It proposes a barrel for ten stacks of cobblestone", "list_containers", "{}", "640 Cobblestone .* take up 10 chest slots\\. The .* has it already");
         scene.expect("Sorting everything skips barrels and drawers, whoever they belong to", "sort_containers", "{}", "^Sorted \\d+ containers");
+        scene.expect("It reads a Tinkers' tool in a chest", "tinker_tools", "{}", "Iron Pickaxe \\(Iron Pickaxe Head, Wooden Tool Rod, Wooden Binding\\), in the chest at [^]*148 of 188 durability left[^]*2 free modifier slots[^]*Tool level 4, 300 of ");
+        scene.expect("It says what to change on it, and that it's worn", "tinker_tools", "{\"tool\": \"pickaxe\"}", "Repair it before[^]*Steel Pickaxe Head as the head: [^\\n]*mining level 3 -> 4, 5 \\(Obsidian\\) once boosted[^]*tool XP 300 -> [^]*50 Redstone: [^]*## Or a new one");
+        scene.expect("It builds the best pickaxe from what's there", "tinker_tools", "{\"make\": \"pickaxe\"}", "\\n1\\. Steel Pickaxe Head, [^]*Fastest: ");
         scene.breaks(cobble, chest, spare, diamondChest, barrel, ironChest, drawer, woodBarrel);
     }
 
     private static void machines(Scene scene) {
-        ItemList[] row = {ItemList.Machine_LV_Macerator, ItemList.Machine_LV_Compressor, ItemList.Machine_LV_E_Furnace, ItemList.Machine_LV_AlloySmelter, ItemList.Machine_LV_Wiremill, ItemList.Machine_LV_Bender, ItemList.Machine_LV_Lathe, ItemList.Machine_LV_Assembler};
+        ItemList[] row = {ItemList.Machine_LV_Macerator, ItemList.Machine_LV_Compressor, ItemList.Machine_LV_E_Furnace, ItemList.Machine_LV_AlloySmelter, ItemList.Machine_LV_Wiremill, ItemList.Machine_LV_Bender, ItemList.Machine_LV_Lathe, ItemList.Machine_LV_Assembler, ItemList.Machine_LV_Extruder};
         for (int i = 0; i < row.length; i++) {
             var machine = scene.machine(row[i]).at(-4 + i, 4);
             // These two have work for a while.

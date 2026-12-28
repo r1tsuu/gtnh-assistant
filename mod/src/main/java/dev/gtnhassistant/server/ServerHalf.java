@@ -46,6 +46,12 @@ public final class ServerHalf {
             api.route("/v1/quests", request -> api.onGameThread(Quests::all));
             api.route("/v1/quests/progress", request -> api.onGameThread(() -> Quests.progress(request)));
         }
+        if (Loader.isModLoaded("TConstruct") && Loader.isModLoaded("IguanaTweaksTConstruct")) {
+            api.route("/v1/tinkers/kinds", request -> api.onGameThread(Tinkers::kinds));
+            api.route("/v1/tinkers/parts", request -> api.onGameThread(() -> Tinkers.parts(request)));
+            api.route("/v1/tinkers/held", request -> api.onGameThread(() -> Tinkers.held(request)));
+            api.route("/v1/tinkers/try", request -> api.onGameThread(() -> Tinkers.attempt(request)));
+        }
         FMLCommonHandler.instance().bus().register(this);
         var indexer = new Thread(() -> {
             try {

@@ -1,6 +1,6 @@
 ---
 name: gtnh
-description: Answer questions about GT New Horizons or the user's world with the gtnh MCP tools. Use for recipes, build costs, machine counts, what they own, where things are, quests, NEI bookmarks, pages shown in the game, moving or sorting items in chests, ore veins, and how the pack's mods work.
+description: Answer questions about GT New Horizons or the user's world with the gtnh MCP tools. Use for recipes, build costs, machine counts, what they own, where things are, quests, NEI bookmarks, pages shown in the game, moving or sorting items in chests, ore veins, Tinkers' Construct tools, and how the pack's mods work.
 ---
 
 # Answering GTNH questions
@@ -72,6 +72,21 @@ It can't place or break blocks, and it can't touch machines, AE2, ender chests o
 - The blocks are as old as the save. If they've just been digging, say that the last few minutes may be missing.
 - `mark_veins` marks veins as depleted on their map, or takes the mark off. Only do it when they ask or say yes. When a vein is nearly gone and not marked, offer it once, and don't bring it up again after a no. Marks can always be taken off, so "mark it" needs no second question.
 - `draw_map` with `veins` shows where they all are. Depleted ones are faded.
+
+## Tinkers' tools
+
+`tinker_tools` works out which parts and modifiers are best. The game's own code builds every option, so its numbers are what the Tool Forge gives. Never rate a material from memory or from the config files: the pack changes many of them.
+
+- "What should I do with my pickaxe": without arguments for the refs, then `tool` with the ref. "Best pickaxe I can make": `make`. Set `goal` when they say what they care about.
+- By default it only offers what they can make now, from the ingots and parts they own. It doesn't look at ores or dusts they could still smelt. For what to aim for next, use `from: "any"` with `materials` you've picked for their stage. Without `materials`, that's all endgame.
+- Give two or three real choices in a small table: what to change, what it does to speed, durability and mining level, and what it costs. Then say which one you'd take, and why.
+- Mining level: a new pickaxe or hammer head starts one level lower, until it's boosted by mining with it or by a mob head. Always give both numbers, and warn when the first is lower than what they have now, because until the boost they can't mine some ores.
+- XP: every swapped part costs a third of the progress to the next level, but the tool's level, slots and modifiers stay. A new tool starts at level 1 with none of them. Say what they'd lose and how far the next slot is, and compare with a new tool when it's close.
+- A worn tool has to be repaired before a part can be swapped. Say so first.
+- Modifiers: "best for this goal" only goes by the numbers. Luck, Silky, Auto-Smelt and Auto-Repair don't show in those, so bring them up when they fit how the tool is used. Things that give a slot are nearly free, so mention one they have or could craft.
+- A new head takes away the extra mining level that a diamond or emerald gave, so swap the head first.
+- To check a whole plan, use `parts` and `add` together. It says what comes out in the end.
+- Bows, ammo and shields aren't covered. Say so instead of guessing.
 
 ## Suggesting storage
 

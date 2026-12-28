@@ -1,5 +1,5 @@
 import { describe as group, expect, test } from "bun:test";
-import { Reply, textParts } from "../src/reply.ts";
+import { describe, Reply, textParts } from "../src/reply.ts";
 
 const shown = (text: string, finished = true) => textParts(text, finished).map((part) => part.text);
 
@@ -116,4 +116,10 @@ test("a link goes through when it's to a guide page, and is only its text otherw
 
 test("an icon of its own goes in front of a vein's link", () => {
   expect(shown('| <ItemImage id="gregtech:gt.blockores2:810" /> [Redstone](at:-72,27,24) |')).toEqual(['| <ItemImage id="gregtech:gt.blockores2:810" /> [Redstone](https://at.invalid/0/-72,27,24#Redstone) |']);
+});
+
+test("says which tool it looked at", () => {
+  expect(describe({ name: "tinker_tools", input: {} })).toBe("Looked at your Tinkers' tools");
+  expect(describe({ name: "tinker_tools", input: { make: "pickaxe" } })).toBe("Compared ways to make a pickaxe");
+  expect(describe({ name: "tinker_tools", input: { tool: "slot:4" } })).toBe("Looked at your Tinkers' tools");
 });

@@ -22,6 +22,7 @@ import { Save } from "./save.ts";
 import { ideas, type Looks, sortRules } from "./storage.ts";
 import { readSource, searchSource } from "./source.ts";
 import { amount, dungeonText, planText, rateText, recipeLine } from "./text.ts";
+import * as tinkers from "./tinkers.ts";
 import { chunksAround, type FoundVein, type VeinData } from "./veins.ts";
 import { age, once, type Place, suggestBases, World } from "./world.ts";
 
@@ -747,6 +748,215 @@ function entityText({ center: [x, z], radius, entities }: { center: [number, num
   });
   return [`${entities.length} loaded entities within ${radius} blocks of ${x}, ${z}, nearest first:`, ...lines, ...(kinds.size > 60 ? [`${kinds.size - 60} more kinds. Use find or a smaller radius`] : [])].join("\n");
 }
+
+type HeldTools = { tools: (tinkers.Stats & { ref: string; error?: string })[]; unread?: number[][]; missing?: string };
+
+const toolKinds = kept(async () => (await (await context()).server.call<{ kinds: tinkers.Kind[] }>("tinkers/kinds")).kinds);
+const toolParts = new Map<string, () => Promise<{ all: tinkers.Parts; recipes: Record<string, Recipe[]> }>>();
+/** A kind's parts, with the recipes other mods have for them. */
+const partsOf = (tool: string) => {
+  if (!toolParts.has(tool)) {
+    toolParts.set(tool, kept(async () => {
+      const { server } = await context();
+      const all = await server.call<tinkers.Parts>("tinkers/parts", { tool });
+      const { found } = await server.call<Found>("recipes/query", { items: all.parts.map((part) => part.key), limit: 20 });
+      return { all, recipes: Object.fromEntries(Object.entries(found).map(([key, { recipes }]) => [key, recipes])) };
+    }));
+  }
+  return toolParts.get(tool)!();
+};
+
+/** What `text` names, by its whole name first, and then by a part of it. */
+const named = <T,>(list: T[], text: string, names: (each: T) => string[]): T[] => {
+  const wanted = text.trim().toLowerCase();
+  const by = (fits: (name: string) => boolean) => list.filter((each) => names(each).some((name) => fits(name.toLowerCase())));
+  for (const fits of [(name: string) => name === wanted, (name: string) => name.startsWith(wanted), (name: string) => wanted.split(/\s+/).every((word) => name.includes(word))]) {
+    const found = by(fits);
+    if (found.length) return found;
+  }
+  return [];
+};
+
+tool(
+  "tinker_tools",
+  "Tinkers' Construct tools: which parts and modifiers are best, worked out by the game's own code. Without arguments, the player's tools with their stats, level and XP. With `tool`, what to change on one of them: other parts, modifiers, and a new tool to compare with. With `make`, the best new tools of a kind. Each option has its mining level right away and once boosted, the XP a swap costs, and the XP to the next modifier slot. Changes nothing.",
+  {
+    tool: z.string().optional().describe("One of the player's tools: its ref from the list, such as slot:4, or its name"),
+    make: z.string().optional().describe("A kind of tool to make new, such as pickaxe, hammer or broadsword"),
+    goal: z.enum(["balanced", "speed", "durability", "level", "damage"]).default("balanced").describe("What counts most. level is the mining level"),
+    from: z.enum(["owned", "any"]).default("owned").describe("owned: only parts they can make now, with their items and machines. any: every material in the game, including endgame ones, so better give materials too"),
+    materials: z.array(z.string()).optional().describe("Only these materials, such as Steel or Damascus Steel"),
+    parts: z.record(z.enum(["head", "handle", "accessory", "extra"]), z.string()).optional().describe("Exactly these materials, by role: a whole tool with make, or the parts to swap with tool"),
+    add: z.array(z.string()).optional().describe("Modifiers to put on it in this order, by the ID in brackets or by item, such as Redstone. Each fills one slot"),
+    limit: z.number().int().min(1).max(20).default(4),
+  },
+  async ({ tool: asked, make, goal, from, materials, parts: exact, add, limit }) => {
+    const { config, server, world } = await context();
+    const all = await items();
+    const kinds = await toolKinds();
+    const who = { ...(config.player?.name && { player: config.player.name }), ...(config.player?.uuid && { uuid: config.player.uuid }) };
+    const { stock, places, notes } = await world.belongings();
+    const holds = (key: string) => kinds.some((kind) => key.startsWith(`${kind.key}@`));
+    const chests = places.filter((place) => place.items.some((stack) => holds(stack.item)));
+    const attempt: tinkers.Attempt = async (tries) => (await server.call<{ results: tinkers.Result[] }>("tinkers/try", { ...who, tries })).results;
+    const kindOf = (key: string) => kinds.find((kind) => kind.key === key)!;
+    const out: string[] = [];
+
+    const held = make ? undefined : await server.call<HeldTools>("tinkers/held", { ...who, places: chests.map((place) => [place.dimension, ...place.position]) });
+    if (held?.missing && !notes.some((note) => note.startsWith("No inventory"))) notes.push(`The tools they carry are missing here: ${held.missing}.`);
+    if (held?.unread?.length) notes.push(`${held.unread.length} places with Tinkers' tools aren't loaded, so those tools are missing here: ${held.unread.map(([, ...at]) => at.join(", ")).join("; ")}. They load when the player is near.`);
+    const where = (ref: string) => (ref.startsWith("slot:") ? "carried" : `in the chest at ${ref.slice(6).split(",").slice(1, 4).join(", ")}`);
+    const about = (each: HeldTools["tools"][number]) => {
+      const kind = kindOf(each.tool);
+      const numbers = tinkers.isRanked(kind) ? tinkers.statsText(each, kind) : `durability ${each.durability}, ${each.slots} free modifier slots`;
+      return [`[${each.ref}] ${tinkers.heading(each, kind)}, ${where(each.ref)}`, `   ${tinkers.wornText(each)}${numbers}`, `   ${tinkers.xpText(each)}${each.effects.length ? ` Modifiers: ${each.effects.join(", ")}` : ""}`];
+    };
+    const readable = held?.tools.filter((each) => !each.error) ?? [];
+
+    if (!asked && !make) {
+      return [
+        readable.length ? `${readable.length} Tinkers' tools. Ask again with one's ref in brackets for what to change on it.` : "No Tinkers' tools found.",
+        ...readable.flatMap(about),
+        ...(held!.tools.length > readable.length ? [`${held!.tools.length - readable.length} more couldn't be read.`] : []),
+        `Kinds that can be made: ${kinds.filter(tinkers.isRanked).map((kind) => kind.name).join(", ")}.`,
+        ...notes,
+      ].join("\n");
+    }
+
+    let kind: tinkers.Kind;
+    let now: HeldTools["tools"][number] | undefined;
+    if (make) {
+      const found = named(kinds, make, (each) => [each.name, each.key]);
+      if (!found.length) throw new Error(`There's no kind of tool called ${make}. There are: ${kinds.map((each) => each.name).join(", ")}`);
+      if (found.length > 1) throw new Error(`Which one: ${found.map((each) => each.name).join(", ")}?`);
+      kind = found[0]!;
+    } else {
+      const found = readable.some((each) => each.ref === asked) ? readable.filter((each) => each.ref === asked) : named(readable, asked!, (each) => [each.name, kindOf(each.tool).name]);
+      if (!found.length) throw new Error([`They have no Tinkers' tool called ${asked}. ${readable.length ? "They have:" : ""}`, ...readable.flatMap(about), ...notes].join("\n"));
+      if (found.length > 1) return [`${found.length} tools fit. Ask again with the ref of one:`, ...found.flatMap(about), ...notes].join("\n");
+      now = found[0]!;
+      kind = kindOf(now.tool);
+    }
+    if (!tinkers.isRanked(kind)) throw new Error(`${kind.name}: this only works out tools and melee weapons. Bows, ammo and shields go by other numbers.`);
+
+    const { all: parts, recipes } = await partsOf(kind.key);
+    const names = await mapNames();
+    const shop: tinkers.Shop = {
+      stock,
+      recipes,
+      name: all.name,
+      mapName: names,
+      machines: [...new Set(places.flatMap((place) => (place.machine ? [all.name(place.machine)] : [])))],
+      smeltery: places.some((place) => /^TConstruct[:.]Smeltery(Nether)?(@0)?$/.test(place.block)),
+      // Worn or not, and from any mod: what they own of it counts.
+      variants: (option) => (option.endsWith("@*") ? [...new Set([...all.variants(option), ...[...stock.keys()].filter((key) => key.startsWith(option.slice(0, -1)))])] : [option]),
+    };
+    const only = materials && new Set(materials.flatMap((text) => {
+      const found = named(Object.values(parts.materials), text, (each) => [each.name]);
+      if (!found.length) throw new Error(`No material for a ${kind.name} is called ${text}`);
+      return found.slice(0, found[0]!.name.toLowerCase() === text.toLowerCase() ? found.length : 1);
+    }));
+    const search: tinkers.Search = { kind, all: parts, shop, goal, owned: from === "owned", ...(now && { now }), ...(only && { allowed: (material: tinkers.Material) => only.has(material) }) };
+
+    /** The part for a role by its material's name. The one they can make goes first. */
+    const partFor = (role: tinkers.Role, material: string) => {
+      const found = named(parts.parts.filter((part) => part.roles.includes(role)), material, (part) => [parts.materials[part.material]!.name]);
+      const lacks = (part: tinkers.Part) => tinkers.wayTo(part, parts, shop)?.lacks.length ?? 99;
+      const best = found.toSorted((a, b) => lacks(a) - lacks(b))[0];
+      if (!best) throw new Error(`Nothing called ${material} fits as the ${role} of a ${kind.name}`);
+      return best;
+    };
+    const roles = kind.roles.map(({ role }) => role);
+    const wanted = roles.flatMap((role) => (exact?.[role] ? [{ role, part: partFor(role, exact[role]) }] : []));
+    if (exact && wanted.length < Object.keys(exact).length) throw new Error(`A ${kind.name} has these: ${kind.roles.map(({ role, part }) => `${role} (${part})`).join(", ")}`);
+
+    // One build, or changes to one tool, as asked for.
+    if (wanted.length || (now && add?.length)) {
+      if (!now && wanted.length < roles.length) throw new Error(`A new ${kind.name} needs a material for each of these: ${kind.roles.map(({ role, part }) => `${role} (${part})`).join(", ")}`);
+      const start: tinkers.Try = now ? { tool: now.ref, ...(wanted.length && { swap: Object.fromEntries(wanted.map(({ role, part }) => [role, part.key])) }) } : { build: wanted.map(({ part }) => part.key) };
+      const ways = tinkers.waysTo(wanted.map(({ part }) => part), parts, shop);
+      const [made] = await attempt([{ ...start, options: true }]);
+      if (!made?.stats) throw new Error(made?.error ?? "The game refuses that");
+      if (now) {
+        out.push(...about(now), "");
+        if (wanted.length) out.push(`With ${wanted.map(({ part }) => part.name).join(" and ")}: ${tinkers.changes(now, made.stats, kind)}`, `   ${tinkers.xpChange(now, made.stats)}`, ...wanted.map(({ part }, i) => `   ${part.name}: ${tinkers.wayText(ways[i])}`));
+      } else out.push(...tinkers.buildText({ parts: wanted.map(({ part }) => part), ways, stats: made.stats, score: 0 }, kind));
+      if (now?.damage && wanted.length) out.push("It's worn, and the Tool Forge only swaps parts on a repaired tool. This is for after that.");
+      let stats = made.stats;
+      const ids: string[] = [];
+      for (const text of add ?? []) {
+        const [step] = await attempt([{ ...start, add: ids, options: true }]);
+        const options = step?.options ?? [];
+        const option = options.find((each) => each.id === text) ?? named(options, text, (each) => [each.items.map((used) => used.name).join(" + "), each.key, ...each.stats.effects.filter((effect) => !stats.effects.includes(effect))])[0];
+        if (!option) throw new Error([...out, `The game doesn't take ${text} here. It takes: ${tinkers.distinct(options, stats, shop).map((each) => each.items.map((used) => used.name).join(" + ")).join(", ")}`].join("\n"));
+        if (option.full) {
+          out.push(`${tinkers.optionText(option, stats, kind, shop)}: no free slot for it`);
+          break;
+        }
+        out.push(`+ ${tinkers.optionText(option, stats, kind, shop)}`);
+        ids.push(option.id);
+        stats = option.stats;
+      }
+      if (ids.length) out.push(`In the end: ${tinkers.statsText(stats, kind)}`, `   ${tinkers.xpText(stats)}`);
+      return [...out, ...notes].join("\n");
+    }
+
+    if (now) {
+      out.push(...about(now));
+      if (now.damage) out.push("Repair it before swapping a part: the Tool Forge refuses worn ones. The numbers below are for after that.");
+      const start = tinkers.score(now, kind, goal, now);
+      const { found, together } = await tinkers.swaps({ ...search, now, ref: now.ref }, attempt);
+      const better = found.filter((swap) => swap.score > start + 0.01);
+      out.push("", `## Parts to swap, best first (${found.length} tried, ${better.length} better)`);
+      out.push(...better.slice(0, limit).flatMap((swap) => tinkers.swapText(swap, now, kind)));
+      if (!better.length) out.push(`Nothing ${from === "owned" ? "they can make now " : ""}beats what's on it for this goal.`);
+      if (together && together.score > (better[0]?.score ?? start) + 0.01) out.push(`All at once, ${together.swaps.map((swap) => swap.part.name).join(" + ")}: ${tinkers.changes(now, together.stats, kind)}`, `   ${tinkers.xpChange(now, together.stats)}`);
+
+      const [here] = await attempt([{ tool: now.ref, options: true }]);
+      const options = tinkers.distinct(here?.options ?? [], now, shop);
+      const free = options.filter((option) => !option.full);
+      const mine = (option: tinkers.Option) => tinkers.canPay(option, shop);
+      const list = from === "owned" ? free.filter(mine) : free;
+      out.push("", `## Modifiers (${now.slots} free slots)`);
+      if (now.slots > 0) {
+        const { steps } = await tinkers.fill({ tool: now.ref }, now, kind, goal, shop, from === "owned", attempt);
+        out.push(...(steps.length ? ["Best for this goal, in order:", ...steps.map(({ option, from: before }, i) => `${i + 1}. ${tinkers.optionText(option, before, kind, shop)}`)] : ["None they have changes the numbers for this goal."]));
+      }
+      out.push(...(list.length ? ["All they can add now:", ...list.map((option) => `- ${tinkers.optionText(option, now, kind, shop)}`)] : []));
+      const others = [...free.filter((option) => !list.includes(option)), ...options.filter((option) => option.full)];
+      if (others.length) out.push(`${now.slots > 0 ? "With items they don't have" : "With a free slot, or items they don't have"}: ${others.map((option) => tinkers.optionText(option, now, kind, shop)).join(" | ")}`);
+    }
+
+    const { builds, tried, empty } = await tinkers.newTools(search, attempt);
+    out.push(...(out.length ? [""] : []), now ? "## Or a new one" : `## New ${kind.name}, best first for ${goal} (${tried} built and compared)`);
+    if (empty.length) out.push(`They can't make one now: nothing they have gives a ${kind.roles.filter(({ role }) => empty.includes(role)).map(({ part }) => part).join(" or a ")}${only ? " from those materials" : ""}. Ask with from any to see what it takes.`);
+    const best = tinkers.varied(builds, now ? 1 : limit);
+    best.forEach((build, i) => {
+      const [first, ...rest] = tinkers.buildText(build, kind);
+      out.push(`${now ? "" : `${i + 1}. `}${first}`, ...rest);
+    });
+    if (now && best.length) out.push("A new one starts at tool level 1 without XP, and has none of the modifiers of the old one.");
+    if (!now && builds.length) {
+      const top = (what: string, value: (stats: tinkers.Stats) => number, show: (stats: tinkers.Stats) => string) => {
+        const build = builds.reduce((a, b) => (value(b.stats) > value(a.stats) ? b : a));
+        return `${what}: ${Object.values(build.stats.materials).map((each) => each.name).join(", ")} (${show(build.stats)})`;
+      };
+      out.push("", "The most of one thing, with the materials in the order above:");
+      if (!tinkers.isWeapon(kind)) out.push(top("Fastest", (stats) => stats.speed, (stats) => `speed ${Number(stats.speed.toFixed(2))}`), top("Highest mining level", (stats) => stats.boosted, (stats) => `${stats.level}, ${stats.boosted} once boosted`));
+      out.push(top("Lasts longest", tinkers.uses, (stats) => `${stats.reinforced >= 10 ? "unbreakable" : `about ${tinkers.whole(tinkers.uses(stats))} uses`}`), top("Most attack", (stats) => stats.attack, (stats) => `attack ${stats.attack}`), top("Most free slots", (stats) => stats.slots, (stats) => `${stats.slots}`));
+    }
+    if (from === "owned") {
+      // What one machine more would open up.
+      const lacks = new Map<string, number>();
+      for (const part of parts.parts) {
+        const way = tinkers.wayTo(part, parts, shop);
+        if (way?.lacks.length === 1 && /^an? /.test(way.lacks[0]!)) lacks.set(way.lacks[0]!, (lacks.get(way.lacks[0]!) ?? 0) + 1);
+      }
+      if (lacks.size) out.push("", `They have the material for more parts, but not the machine: ${[...lacks].map(([what, count]) => `${count} with ${what}`).join(", ")}.`);
+    }
+    return [...out, ...notes].join("\n");
+  },
+);
 
 tool("suggest_base", "Guess where the player's bases are from where their machines stand, for the bases in config.json.", {}, async () => {
   const { world } = await context();

@@ -25,6 +25,7 @@ import com.hfstudio.guidenh.guide.scene.SceneTagCompiler;
 import com.hfstudio.guidenh.guide.ui.GuideUiHost;
 import dev.gtnhassistant.Api;
 import dev.gtnhassistant.GtnhAssistant;
+import java.awt.Desktop;
 import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
@@ -32,13 +33,17 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiConfirmOpenLink;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.GuiYesNoCallback;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.Util;
 import org.apache.logging.log4j.Level;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -51,7 +56,7 @@ import org.lwjgl.opengl.GL11;
  * It's a window in the resource pack's looks, and has a GUI scale of its own: the game's is changed while the chat is
  * drawn or gets input, which GuideNH and the tooltips go by too.
  */
-final class AssistantScreen extends GuiScreen implements GuideUiHost {
+final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCallback {
     private static final int TEXT = Skin.TEXT, SOFT = Skin.SOFT, DIM = Skin.DIM, BLUE = Skin.BLUE, RED = Skin.RED;
     /** The window is never larger than this, so there's some of the world around it. */
     private static final int LARGEST_WIDTH = 780, LARGEST_HEIGHT = 520;
@@ -65,6 +70,8 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost {
     /** Around what a card shows, and its title's height. */
     private static final int INSET = 5, BAR = 17;
     private static final int TALLEST_PICTURE = 300;
+    /** The only website a link can go to. */
+    private static final String WIKI = "wiki.gtnewhorizons.com";
     private static final List<String> IDEAS = List.of("Sort my chests", "What should I do next?", "Which quest rewards can I claim?");
 
     /** Something to click, where it was last drawn. */
@@ -98,6 +105,10 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost {
     private final Map<Threads.Part, List<List<Integer>>> picking = new IdentityHashMap<>();
     private final List<Spot> spots = new ArrayList<>();
     private final List<Shown> shown = new ArrayList<>();
+    /** The page the player was asked about opening. */
+    private URI asked;
+    /** When the browser last didn't open. */
+    private long unopened;
     /** The open thread, or null for a new one. */
     private Threads.Talk talk;
     private Map<String, String> titles = Map.of();
@@ -907,6 +918,11 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost {
     }
 
     private void drawTooltip(int mouseX, int mouseY) {
+        if (System.currentTimeMillis() - unopened < 6000) {
+            drawHoveringText(List.of("The browser didn't open.", "The link is copied, so you can paste it there."), mouseX, mouseY, fontRendererObj);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            return;
+        }
         var hit = hit(mouseX, mouseY);
         var tooltip = hovered != null ? tooltip(hovered, mouseX, mouseY) : hit == null ? null : tooltip(hit);
         if (tooltip instanceof ItemTooltip item && item.getStack() != null) renderToolTip(item.getStack(), mouseX, mouseY);
@@ -928,6 +944,7 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost {
         for (var each : hit.at.interactiveFlowTargets()) {
             String place = each instanceof LytFlowLink link ? Pins.hint(link.getExternalUrl()) : null;
             if (place != null) return new TextTooltip(place);
+            if (each instanceof LytFlowLink link && isWiki(link.getExternalUrl())) return new TextTooltip("Click to open the wiki in your browser");
             var found = GuideScreen.tryGetTooltip(each, hit.x, hit.y);
             if (found.isPresent()) return found.get();
         }
@@ -1115,10 +1132,55 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost {
         GuideScreen.open(guide, anchor);
     }
 
-    /** The only ones that get here are places in the world. The chat closes, so the player sees it. */
+    /** Either a place in the world, where the chat closes so the player sees it, or a page on the wiki. */
     @Override
     public void openExternalUrl(URI link) {
         if (pages.pins.show(link)) close();
+        else if (isWiki(link)) {
+            asked = link;
+            mc.displayGuiScreen(new GuiConfirmOpenLink(this, link.toString(), 0, false) {
+                @Override
+                protected void keyTyped(char typed, int code) {
+                    // Minecraft would go back to the world.
+                    if (code == Keyboard.KEY_ESCAPE) mc.displayGuiScreen(AssistantScreen.this);
+                }
+            });
+        }
+    }
+
+    private static boolean isWiki(URI link) {
+        return link != null && "https".equals(link.getScheme()) && WIKI.equals(link.getHost());
+    }
+
+    @Override
+    public void confirmClicked(boolean yes, int id) {
+        URI link = asked;
+        asked = null;
+        mc.displayGuiScreen(this);
+        if (yes && link != null) Thread.ofVirtual().start(() -> {
+            if (browse(link)) return;
+            mc.func_152344_a(() -> {
+                setClipboardString(link.toString());
+                unopened = System.currentTimeMillis();
+            });
+        });
+    }
+
+    /** Can take a moment, so not on the game's thread. */
+    private static boolean browse(URI link) {
+        try {
+            if (Util.getOSType() != Util.EnumOS.LINUX) {
+                Desktop.getDesktop().browse(link);
+                return true;
+            }
+            // Java only knows GNOME's way there.
+            var opening = new ProcessBuilder("xdg-open", link.toString()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+            // On some desktops it stays around as long as the browser.
+            return !opening.waitFor(8, TimeUnit.SECONDS) || opening.exitValue() == 0;
+        } catch (IOException | InterruptedException | RuntimeException | LinkageError broken) {
+            GtnhAssistant.LOG.warn("Opening " + link + " in the browser failed", broken);
+            return false;
+        }
     }
 
     @Override

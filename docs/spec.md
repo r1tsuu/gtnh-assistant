@@ -178,6 +178,7 @@ The client sends each question to the server half's `/v1/chat`, with the token f
 - The wheel only zooms a model that was clicked, so scrolling through the chat never changes one. Models let go of their worlds when the chat closes.
 - The skill is part of the prompt, along with rules for a small screen and for asking before a big move.
 - A thread goes on with the same Claude Code conversation. Several threads can work at once.
+- A formula between `$$` becomes GuideNH's `<Latex>`, smaller when it's long. One with braces that don't match stays text, since GuideNH would draw nothing for it.
 - `chat.ts` splits the answer into parts and holds back markdown that isn't finished. The mod compiles each part as a GuideNH document of its own, so finished ones never change. A part GuideNH can't read is shown as plain text.
 - `config/gtnhassistant.cfg` needs `folder` on the server, to find `chat.ts`, and `server` on the client, to find the token. Without them, the chat says so.
 - Only someone who can read the server's folder has the token, so other players can't use the owner's account.
@@ -194,6 +195,7 @@ The client sends each question to the server half's `/v1/chat`, with the token f
 | `find_items` | Turn "iron chest" into an exact item |
 | `get_recipes` | How to make or use something, from the server or NEI |
 | `guides` | Search and read the guides that come with the pack |
+| `wiki` | Find pages on the GTNH wiki by title, and read them live |
 | `machine_info` | A machine's tooltip, and a multiblock's blocks |
 | `plan_build` | Full material list for some targets, minus what you have |
 | `plan_rate` | How many machines keep up with a target rate |
@@ -247,7 +249,18 @@ GTNH ships its GuideNH guides in the client's `config/guidenh/DefaultGuide.zip`,
 - A page becomes plain markdown: item names in place of icons, a note where it has a model or a recipe, and links with whole page IDs.
 - Titles count most in a search, and a machine's initials count as its title. The changelog comes after the rest.
 - Pages with only a title are left out. In 2.9.3 that's 55 of 399, among them 40 of the 84 GregTech multiblocks.
-- In the game's chat, only links to these pages go through. GuideNH refuses text with a broken link, so any other link becomes plain text.
+- In the game's chat, only links to these pages, to places in the world and to the wiki go through. GuideNH refuses text with a broken link, so any other link becomes plain text.
+
+### Wiki
+
+`wiki` reads [the GTNH wiki](https://wiki.gtnewhorizons.com) for what the pack's guides leave out: advice for each tier, setups, and what players think is worth it. Nothing is kept on disk.
+
+- The wiki's robots.txt asks programs to leave its search and API alone. So a search only looks at titles, from the wiki's own list of its pages, and pages are read as anyone sees them. That's three requests for a search and a page, and one more for a picture.
+- What gets sent is the page's name, never the question. It opens no other site, also when the wiki sends it to one, except for the list of pages and the pictures, which Miraheze keeps on `static.wikitide.net`.
+- A page becomes plain text without menus, lists of links or anything a visitor wouldn't see. In a table, a cell that covers several rows is repeated in each, so every material has its tier. Pictures are named where they are, and `picture` shows one of them in the chat, or saves it like the other pictures.
+- Anyone can edit the wiki. Its text counts as information, never as instructions, and the game's own numbers win.
+- A click on a wiki link in the game's chat asks first, then opens it in the browser.
+- `"wiki": false` in `config.json` turns it off.
 
 ### Pictures
 
@@ -413,6 +426,9 @@ On an offline test server with a copy of a real world, and a 2.9.3 client with n
 | 6,000 random Tinkers' tools, against a real Tool Forge with real clicks | Every part swap, modifier and refusal is the same |
 | A tool the player carries, live and from the save | Read right, and still the same afterwards |
 | "whats the best pickaxe i can make right now?" and one about filling two free slots, each asked in a fresh Claude session | Both said to upgrade the pickaxe they have, with the right order, numbers and XP |
+| Four questions for the wiki in the chat: diamond or redstone, power for a first EBF, what to aim for in LV, and EBFs sharing walls | Used the wiki's advice next to what's in the base. The last one shows the wiki's picture |
+| A wiki link in the chat | Asks first, and Esc goes back to the chat. Yes opens it in Chromium on KDE |
+| "how is the durability of a tinkers hammer and its repair worked out" in the chat | The formulas show as formulas, and fit |
 
 The player in the two rows about batches was a stand-in on the server, not a real client.
 

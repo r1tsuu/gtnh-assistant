@@ -73,6 +73,8 @@ Everything is a `POST` with a JSON body. The mod hands over whole lists, and the
 | `/v1/recipes/query` | Recipes that make or use some items, optionally from one map |
 | `/v1/recipes/maps` | Recipe maps with counts, and the crafting classes it couldn't read |
 | `/v1/machines` | A machine's tooltip, where the server can read it |
+| `/v1/worldgen` | What can generate on each planet: ore veins with layers, heights and weights, small ores, and underground fluids |
+| `/v1/biomes` | Every biome by the number the save has for it: name, climate, types, ground and mobs |
 | `/v1/player` | Position, dimension and inventory |
 | `/v1/inspect` | Everything the game keeps about the world, a player, a block or the entities around a place, as NBT, with what saves don't have |
 | `/v1/watch` | What changed in some blocks, players or mobs each tick, for up to 30 seconds, and how long each tick took |
@@ -95,7 +97,7 @@ Items go by `modid:name@damage`, `@*` for any damage, and `fluid:name`. Extra da
 
 **Recipes.** After the server starts, the mod builds two in-memory lookups: item or fluid to the recipes that make it, and to the recipes that use it. It reads:
 
-- `RecipeMap.ALL_RECIPE_MAPS` for GregTech, with inputs, alternatives, fluids, chances, duration and EU/t. Disabled, hidden and fake recipes are flagged, and left out of planning.
+- `RecipeMap.ALL_RECIPE_MAPS` for GregTech, with inputs, alternatives, fluids, chances, duration and EU/t, what a fusion reactor needs stored to start, and what a fuel gives. Most fuels only have a recipe with a cell, so they're also found by the fluid in it. Disabled, hidden and fake recipes are flagged, and left out of planning.
 - `CraftingManager` for crafting: the vanilla, ore dictionary, IC2 and AE2 recipe classes. A recipe whose inputs only its own code knows is counted as unreadable, never dropped silently. That's 2,588 of about 257,000. 2,304 of them are for shulker boxes, 66 are Blood Magic orb recipes, and the rest mostly recolour, repair or copy things. Try NEI for those.
 - `FurnaceRecipes` for smelting.
 
@@ -208,6 +210,9 @@ The client sends each question to the server half's `/v1/chat`, with the token f
 | `move_items` | Move items between containers, and to or from you |
 | `sort_containers` | Merge and order the stacks in your chests, as your own middle click would |
 | `veins` | The ore veins you've found: what's left of each ore, how much is mined, what else is in there, and how comfortable it is to mine |
+| `worldgen` | Which planets have an ore or a fluid, in which veins, how deep and how likely, and everything one planet has |
+| `biomes` | Where the biomes are on the ground you've mapped, the nearest one of a kind, or the one at a place |
+| `biome_info` | What a biome is like: climate, types, ground, mobs, and what bees and trees make of it |
 | `mark_veins` | Mark veins as depleted on your VisualProspecting map, or take the mark off |
 | `tinker_tools` | Which Tinkers' tool to make, from what and with which modifiers, or what to change on one of yours |
 | `suggest_base` | Guess where your bases are |
@@ -221,7 +226,7 @@ The client sends each question to the server half's `/v1/chat`, with the token f
 | `show_here` | A model, a flowchart or other markdown, right in the answer. Only in the game's chat |
 | `ask_user` | A question with a button for each option. Only in the game's chat |
 | `show_page` | A page inside the game, with recipes, models and flowcharts |
-| `draw_map` | A map with bases, machines, dungeons, ore veins, the player or any other places |
+| `draw_map` | A map with bases, machines, dungeons, ore veins, the player or any other places, or with the ground colored by biome |
 | `draw_plan` | A build or rate plan with item icons |
 | `draw_multiblock` | A multiblock, its layers, and several of them sharing walls. Not in the game's chat, which has `show_here` |
 | `search_source`, `read_source` | Look up how something works in the 2.9.3 code |
@@ -290,6 +295,8 @@ The assistant picks what to show, and code places every icon and number. Each to
 - **Plans** come from the same planner as `plan_build` and `plan_rate`. An item without an icon shows its initials, and the answer says why. Icons are kept in `.local/icons`, so delete that folder after changing the resource pack.
 - **Multiblocks** are built by StructureLib, the way the game's own preview does it. Controllers and hatches show their icons in the layer views, since their faces are on the side. Copies are placed by their controllers. The tool reports spots where two copies need different blocks, and where one fills a gap another leaves.
 
+- **Biomes** go over the map as colors, with a list beside it and a name on each patch that has room for one.
+
 ### What counts as "yours"
 
 Naturally generated chests must not count. "What I have" means your inventory plus containers inside a configured base area:
@@ -304,7 +311,7 @@ With no base set, `suggest_base` finds where your machines and crafting stations
 
 Read-only, and safe while the server runs. If a chunk is caught mid-write, retry it, then report it as unread. Item IDs in the save are numeric, so map them through the item table in `level.dat`.
 
-Most tools read tile entities only. `veins` reads the blocks too, but only in the chunks around a vein. The first test scanned 5,593 overworld chunks in under a second, so it needs no cache.
+Most tools read tile entities only. `veins` reads the blocks too, but only in the chunks around a vein, and `biomes` only reads each chunk's biomes. The first test scanned 5,593 overworld chunks in under a second, so it needs no cache.
 
 **Roguelike dungeons.** The mod doesn't record them, so combine two checks:
 
@@ -330,6 +337,29 @@ When no attempt fits, it says that it can't tell, and only counts the ore it see
 Comfort is Easy, Okay, Rough or Slog, always with its reasons. Points come from hard rock, thin ore, lava, water and other fluids, falling gravel or sand, caves, mob spawners and depth. It's about mining by hand.
 
 A vein takes about 50 ms, so one question looks at 200 at most, the nearest ones.
+
+### What can generate
+
+`worldgen` says what the generator picks from. That's the same in every world, so it gives nothing away. Where veins really are stays with `veins`, which only has found ones, and an answer about an ore ends with those.
+
+- The veins and small ores are the lists GregTech generates with, so ones that are turned off in its config aren't there. The planets, their names and the fluids are what NEI shows.
+- A vein's chance is its weight against all the others on that planet. When one finds no place, GregTech rolls again, so the real share can be a bit off.
+- A fluid's amount is what one untouched chunk gives in a cycle at full speed. It's not even: most fields are near the low end.
+- In the End, veins go by the height of the ground, and in asteroids by the asteroid, so there are no heights there.
+
+### Biomes
+
+`biomes` reads which biome each block has from the saved chunks, so it works for any land generator, RTG and RWG alike.
+
+- It only looks at chunks that JourneyMap has something of, on any layer. Everything else counts as unknown, and the answer never says whether the save has more. On one world a third of the generated chunks weren't on the map.
+- EndlessIDs gives biomes 16 bits. They're in the chunk's `Biomes16v2` tag, two bytes for each block with the low one first. Chunks from before EndlessIDs have `Biomes16` or the game's own `Biomes`, and those are read the way it reads them.
+- The save only has numbers. The names come from the server, since mods and configs can move them. Several mods have a biome called Ocean, for one, and those count as one.
+- A patch is all the blocks of one biome that touch. Specks under 64 blocks are left out when you look for one.
+- The whole map of a world with 5,300 mapped chunks takes under a second, so nothing is kept.
+
+`biome_info` has what the game knows about a biome. The climate for bees goes by Forestry's own limits.
+
+The lists of both tools only change with the pack, so the last ones are kept in `.local/remembered/`. After the server has run once with this mod, they work with the game closed.
 
 ### Tinkers' tools
 
@@ -393,7 +423,7 @@ While it runs, saving the mod's Java puts it into the game in one or two seconds
 - Old builds stay in memory until the game closes.
 - It's only in the playground's own mod, so a game you play never does this.
 
-`bun run playground` runs the checks there instead: counting, moving, sorting, following the pipes, finding the dungeon, and comparing 2,000 random Tinkers' tools with what a real Tool Forge makes. It takes about a minute. `--client` starts the client too, compares sorting with a real click, looks at a tool the player carries, and checks the ore veins: it puts some on the player's map in three dimensions, digs known amounts out of them, and marks two.
+`bun run playground` runs the checks there instead: counting, moving, sorting, following the pipes, finding the dungeon, comparing the biomes in the save with the game's, and 2,000 random Tinkers' tools with what a real Tool Forge makes. It takes about a minute. `--client` starts the client too, compares sorting with a real click, looks at a tool the player carries, compares the biomes on its map with the game's, and checks the ore veins: it puts some on the player's map in three dimensions, digs known amounts out of them, and marks two.
 
 The usual scene is `lv-base`: a storage hall, a row of LV machines, a bricked blast furnace, and an electric one that isn't finished. Nine hot solar boilers feed two steam turbines, which charge the batteries for the LV machines, and fifteen more feed a line of steam multiblocks that turns copper ore into dust. It all runs from the start, on water from a Water Reservoir. `--scene full-chests` has three chests that need a barrel. To make another, describe it with builders in `tools/playground/java/dev/gtnhassistant/playground/scenes` and add it to `Scenes.java`:
 
@@ -456,6 +486,12 @@ On an offline test server with a copy of a real world, and a 2.9.3 client with n
 | Digging in copies of 19 of them, in memory | Only ores: within a point at the low end, for anything from 23% to all of it. With a third of the stone too: about 8 points too low at the low end. A quarry: a range, with the truth usually at its high end |
 | Veins in the playground's overworld, Nether and End | 80 of 81 fit, and half of a vein dug out in each comes back as what was really taken |
 | "Which vein has the most ruby left", "show me the easiest ore veins near me" and "mark that vein as depleted" in the chat | Right counts with icons and links, and the mark is on the map |
+| The biome of 1,500 places in the playground's save, on RWG land and on RTG land | The same as the running game says, for all of them |
+| `biomes` on a client's own map there | The nearest spot of every biome is right, and land that's generated but not on the map stays unknown |
+| `biomes` and the biome map on a real RTG world with 5,317 mapped chunks, only read | All 37 kinds have a name, in about a second. 2,727 generated chunks weren't on the map, and were left out |
+| `worldgen` against a community spreadsheet, for its 55 rows with a vein of the same name | 48 have the same height, size, density and weight. Two are empty in the sheet and two have a date for a height. In three the sheet has another weight or height, and there the game's own number counts |
+| "where is the nearest desert, and where can i find helium-3?" in the chat's program, with the game closed | The right desert with a link and how old that is, and the three places with helium-3 with their chances |
+| Asking there for a prompt to paste somewhere else | One code block marked as text, with nothing but the prompt |
 | 6,000 random Tinkers' tools, against a real Tool Forge with real clicks | Every part swap, modifier and refusal is the same |
 | A tool the player carries, live and from the save | Read right, and still the same afterwards |
 | "whats the best pickaxe i can make right now?" and one about filling two free slots, each asked in a fresh Claude session | Both said to upgrade the pickaxe they have, with the right order, numbers and XP |
@@ -502,7 +538,9 @@ Use these as test cases. The recipes are confirmed against the 2.9.3 server.
 - **How much of a vein is mined is a guess.** A quarry and a cave look the same, tunnels that take more stone than ore come out low, and it's as old as the last save.
 - **Tinkers' advice only counts what's ready to use.** Ingots and parts count, ores and dusts don't, and neither do modifier items you could craft. Bows, ammo and shields aren't covered, and tools inside backpacks or unloaded chests aren't seen.
 - **Which tool is best is a matter of taste.** The score only knows the numbers. Attack leaves out what stonebound and jagged add as a tool wears.
-- **Underground fluids aren't in there,** though VisualProspecting has them. Asteroid fields and planets haven't been tried, only the overworld, the Nether and the End.
+- **Fluid fields you've found aren't in there.** `worldgen` knows what a planet can have, but not what VisualProspecting has on your map. Asteroid fields and planets haven't been tried, only the overworld, the Nether and the End.
+- **`biomes` needs JourneyMap's map.** Without a client folder there's no telling what you've seen, so it says nothing.
+- **Mobs in `biome_info` are only the ones in a biome's own list.** Mods that spawn them in another way aren't in it.
 - **`watch` and `live_values` only see the server.** What only the client knows, such as rendering, isn't there. `live_values` also leaves out Minecraft's own fields in a mod's object, since those have scrambled names in the game.
 - **`watch` can miss what's shorter than a tick,** or than a few ticks when it has a lot to look at.
 - **Setup has only run on Linux.** The Mac's JDK is pinned and its bundle layout is tested, but nobody has installed the mod on one yet.
@@ -511,5 +549,5 @@ Use these as test cases. The recipes are confirmed against the 2.9.3 server.
 
 - Open a quest page, or bookmark a quest's items.
 - Overclocking and power in rate math.
-- More structures from the save, and underground fluids from VisualProspecting.
+- More structures from the save, and the fluid fields on the VisualProspecting map.
 - Singleplayer worlds.

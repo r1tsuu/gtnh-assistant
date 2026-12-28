@@ -97,6 +97,22 @@ function blocks(text: string): string[] {
   return out.map((block) => block.replace(/^\n+|\s+$/g, "")).filter(Boolean);
 }
 
+/** GuideNH guesses the language of code that doesn't name one, and then colors a sentence as YAML. */
+function named(text: string): string {
+  let fence = "";
+  return text.split("\n").map((line, i, lines) => {
+    const [, start = "", mark = "", language] = /^(\s*)(`{3,}|~{3,})\s*(\S*)/.exec(line) ?? [];
+    if (!mark) return line;
+    if (fence) {
+      if (!language && mark.startsWith(fence)) fence = "";
+      return line;
+    }
+    fence = mark;
+    // On the last line, the language may still be on its way.
+    return language || i === lines.length - 1 ? line : `${start}${mark}text`;
+  }).join("\n");
+}
+
 /** What can be shown of a block that's still being written. */
 function unfinished(block: string): string {
   if (/^\s*(```|~~~)/.test(block)) return block;
@@ -116,7 +132,7 @@ function unfinished(block: string): string {
 }
 
 export function textParts(text: string, finished: boolean, pages: ReadonlySet<string> = new Set()): Part[] {
-  const all = blocks(text);
+  const all = blocks(named(text));
   if (!finished && all.length) all.push(unfinished(all.pop()!));
   return all.filter((block) => block.trim()).map((block) => ({ kind: "text", text: clean(block, pages) }));
 }
@@ -143,6 +159,12 @@ export function describe({ name, input }: Call): string {
       return "Sorted chests";
     case "veins":
       return said(input.ore) ? `Looked for ${said(input.ore)} in your ore veins` : "Looked at your ore veins";
+    case "worldgen":
+      return said(input.ore) || said(input.fluid) || !said(input.planet) ? `Looked up where ${(said(input.ore) || said(input.fluid)).replace(/^\S+:.*/, "") || "things"} can be` : /^here$|^-?\d+$/.test(said(input.planet)) ? "Looked up what this place has" : `Looked up what ${said(input.planet)} has`;
+    case "biomes":
+      return said(input.name) ? `Looked for ${said(input.name)} on your map` : "Looked at the biomes on your map";
+    case "biome_info":
+      return said(input.search) ? `Read about ${said(input.search)}` : "Looked up biomes";
     case "mark_veins":
       return input.depleted === false ? "Took a mark off your map" : "Marked your map";
     case "tinker_tools":

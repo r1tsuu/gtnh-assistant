@@ -11,6 +11,10 @@ export type Recipe = {
   ticks?: number;
   eut?: number;
   special?: number;
+  /** What a fusion reactor needs stored before it starts, in EU. */
+  start?: number;
+  /** What burning it gives, for each item or for each liter of `fluid`. That one may come in a cell. */
+  fuel?: { eu: number; fluid?: string };
   flags?: string[];
 };
 export type Found = { found: Record<string, { total: number; recipes: Recipe[] }>; names: Record<string, string> };

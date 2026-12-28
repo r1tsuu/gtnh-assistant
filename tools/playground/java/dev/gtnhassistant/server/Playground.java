@@ -35,6 +35,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.DimensionManager;
@@ -73,11 +74,25 @@ public final class Playground {
         api.route("/v1/play/forge", request -> api.onGameThread(() -> PlaygroundForge.run(request, overworld())));
         api.route("/v1/play/tool", request -> api.onGameThread(() -> tool(request)));
         api.route("/v1/play/veins", request -> api.onGameThread(() -> Digging.find(request, World.online(null))));
+        api.route("/v1/play/biomes", request -> api.onGameThread(() -> biomes(request)));
         api.route("/v1/play/dig", request -> api.onGameThread(() -> Digging.dig(request)));
         api.route("/v1/play/reload", request -> PlaygroundReload.take(request.get("jar").getAsString(), request.get("folder").getAsString()));
         api.route("/v1/play/reloaded", request -> PlaygroundReload.state());
         FMLCommonHandler.instance().bus().register(this);
         api.start();
+    }
+
+    /** {@code {"dimension", "spots": [[x, z]]}}: the biome the game itself has at each. */
+    private static Object biomes(JsonObject request) {
+        var world = MinecraftServer.getServer().worldServerForDimension(request.get("dimension").getAsInt());
+        var out = new ArrayList<String>();
+        for (var each : request.getAsJsonArray("spots")) {
+            var spot = each.getAsJsonArray();
+            // Asking the chunk, since the world makes one up for land that isn't loaded.
+            int x = spot.get(0).getAsInt(), z = spot.get(1).getAsInt();
+            out.add(world.getChunkFromBlockCoords(x, z).getBiomeGenForWorldCoords(x & 15, z & 15, world.getWorldChunkManager()).biomeName);
+        }
+        return Map.of("biomes", out);
     }
 
     /** {@code {"scene"}}: the one that everything after this is about. */

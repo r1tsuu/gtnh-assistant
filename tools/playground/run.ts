@@ -6,7 +6,7 @@
 //   bun run dev --keep                      the world as you left it, instead of a new one
 //   bun run dev --size 1600x900             the size of the game's window
 //   bun run playground                      tries the assistant's tools on it, without a client
-//   bun run playground --client             with one too, to compare sorting with a real click, and check a carried tool and ore veins
+//   bun run playground --client             with one too, to compare sorting with a real click, and check a carried tool, ore veins and biomes on the map
 //
 // Places are described with builders, in java/dev/gtnhassistant/playground/scenes. Every check runs on each of them.
 import { openSync } from "node:fs";
@@ -17,6 +17,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { $ } from "bun";
 import { Half } from "../../mcp/src/api.ts";
+import { type Biomes, biomeAt } from "../../mcp/src/biomes.ts";
 import { type Config, readConfig, root } from "../../mcp/src/config.ts";
 import { readNbt } from "../../mcp/src/nbt.ts";
 import { minedText, Prospector } from "../../mcp/src/prospect.ts";
@@ -362,10 +363,57 @@ async function checkVeins(play: Half, client: Half, config: Config, assistant: C
   const list = await ask("veins", { dimension: 0, near: [0, 0], show: "all", limit: 5 });
   const depleted = await ask("veins", { dimension: 0, show: "depleted" });
   const details = await ask("veins", { dimension: 0, vein: at(vein) });
+  const ore = data.materials[data.types[vein.type]!.main]!.name;
+  const where = await ask("worldgen", { ore });
+  say(/\n[1-9]\d* of the \d+ open ones they've found still ha(?:s|ve) it/.test(where) && where.includes("Overworld (T0)"), "Where an ore can be ends with the veins on the map that still have it", where.includes("they've found still") ? "" : where.slice(-900));
   await all.mark([other], false);
   say(list.split("\n").filter((line) => line.startsWith("[")).length === 5, "The list has the five nearest veins", list);
   say(depleted.startsWith("1 vein, marked as depleted") && depleted.includes(data.types[other.type]!.name), "Only the marked one is under depleted", depleted);
   say(details.includes("ore | left") && details.includes("What it's made of now"), "One vein has its ores and what's around them", details);
+}
+
+/** A chunk this far out, both ways, is in the save, and not on the player's map. */
+const UNSEEN = 40;
+
+/** The biomes read from the save, against the ones the game has. With a client, also what the tool says about its map. */
+async function checkBiomes(play: Half, server: Half, config: Config, assistant?: Client) {
+  const { biomes } = await server.call<{ biomes: Biomes }>("biomes");
+  const save = new Save(config.world);
+  const regions = ["0,0", "-1,0", "0,-1", "-1,-1"];
+  const truth = async (spots: [number, number][]) => (await play.call<{ biomes: string[] }>("play/biomes", { dimension: 0, spots })).biomes;
+  const ground = await save.biomes(0, new Map(regions.map((region) => [region, new Uint8Array(1024).fill(1)])));
+  const spots: [number, number][] = [];
+  // The same ones each time, over all of the land around the middle.
+  for (let i = 0; i < 1500; i++) spots.push([((i * 7919) % 601) - 300, ((i * 104729) % 599) - 299]);
+  const there = spots.filter(([x, z]) => biomeAt(ground, x, z) !== undefined);
+  const real = await truth(there);
+  const wrong = there.flatMap(([x, z], i) => (biomes[biomeAt(ground, x, z)!]?.name === real[i] ? [] : [`${x}, ${z} is ${real[i]}, not ${biomes[biomeAt(ground, x, z)!]?.name}`]));
+  say(!wrong.length && there.length > 1000, `Biomes in the save: ${there.length} spots are what the game says, ${new Set(real).size} kinds`, wrong.slice(0, 5).join("; "));
+  if (!assistant) return;
+  const ask = async (name: string, args: Record<string, unknown>) => ((await assistant.callTool({ name, arguments: args })).content as { text: string }[])[0]!.text;
+  // JourneyMap writes its tiles every now and then.
+  let list = "";
+  for (let i = 0; i < 40 && !/^\d+ biomes/.test(list); i++) {
+    if (i) await Bun.sleep(3000);
+    list = await ask("biomes", { dimension: 0 });
+  }
+  const rows = list.split("\n").flatMap((line) => {
+    const [, name, x, z] = /^(.+?) \| [\d,]+ \| .* at (-?\d+), (-?\d+)$/.exec(line) ?? [];
+    return name ? [{ name, at: [Number(x), Number(z)] as [number, number] }] : [];
+  });
+  const names = await truth(rows.map(({ at }) => at));
+  say(rows.length > 0 && rows.every(({ name }, i) => name === names[i]), `Biomes on the player's map: the nearest spot of all ${rows.length} is right`, rows.length ? rows.filter(({ name }, i) => name !== names[i]).map(({ name, at }, i) => `${name} at ${at} is ${names[i]}`).join("; ") : list);
+  const [nearest] = rows;
+  const one = nearest && (await ask("biomes", { dimension: 0, position: nearest.at }));
+  const search = nearest && (await ask("biomes", { dimension: 0, name: nearest.name }));
+  say(!!one?.startsWith(`${nearest!.name} (biome `) && !!search?.includes(`${nearest!.name}: `), "One place, and one biome by its name", `${one}\n${search}`.slice(0, one?.startsWith(nearest!.name) ? 0 : 900));
+  const [x, z] = [UNSEEN * 16 + 8, UNSEEN * 16 + 8];
+  const generated = biomeAt(await save.biomes(0, new Map([[`${x >> 9},${z >> 9}`, new Uint8Array(1024).fill(1)]])), x, z) !== undefined;
+  const far = await ask("biomes", { dimension: 0, position: [x, z] });
+  const secret = generated && far.includes("isn't on the player's map");
+  say(secret, "Land that's generated but not on the map stays a secret", secret ? "" : generated ? far : "That land isn't in the save, so this checked nothing");
+  const picture = await ask("draw_map", { layer: "biomes", show: ["bases", "player"] });
+  say(/^Saved to [^]*Biomes on it: /.test(picture), "The map with biomes is drawn", picture.split("\n")[0]!.replace("Saved to ", ""));
 }
 
 /** The numbers the assistant gives for Tinkers' tools, against tools made and changed in a real Tool Forge. */
@@ -413,6 +461,8 @@ async function run() {
   try {
     child = await start(server, play);
     if (isNew) await generate(play);
+    // One more chunk, far from where the player gets to see. The last one in a square of that radius is its corner.
+    if (isNew && withClient) await play.call("play/generate", { radius: UNSEEN, from: (UNSEEN * 2 + 1) ** 2 - 1 });
     const { spots, stock, expected, breaks, center, radius } = await play.call<Scene>(isNew ? "play/build" : "play/find", { scene: values.scene });
     await Bun.write(configFile, JSON.stringify({ ...written, bases: [{ name: values.scene, dimension: 0, center, radius }] }, null, 2));
     const config = await readConfig(configFile);
@@ -442,6 +492,7 @@ async function run() {
       say(good, what, good ? "" : text.slice(-600));
     }
 
+    if (!withClient) await checkBiomes(play, server, config).catch((error: Error) => say(false, "Biomes", error.message));
     await checkForge(play).catch((error: Error) => say(false, "Tinkers' tools", error.message));
 
     const totals = { moved: 0, refused: 0, sorted: 0, items: 0 };
@@ -477,9 +528,10 @@ async function run() {
         await Bun.sleep(9000);
         await checkSorting(play, hands, spots, assistant).catch((error: Error) => say(false, "Sorting", error.message));
         await checkCarried(play, assistant).catch((error: Error) => say(false, "A carried tool", error.message));
+        await checkBiomes(play, server, config, assistant).catch((error: Error) => say(false, "Biomes", error.message));
         await checkVeins(play, new Half("client", dirs.client, PORTS.client), config, assistant).catch((error: Error) => say(false, "Veins", error.message));
       } else say(false, `Sorting: the client didn't join in 5 minutes. See ${join(here, "client.log")}`);
-    } else console.log("  --   Sorting like a real click, a carried tool and ore veins weren't checked. Add --client for that");
+    } else console.log("  --   Sorting like a real click, a carried tool, ore veins and biomes on the map weren't checked. Add --client for that");
     await assistant.close();
 
     const world = new World(config, server, new Save(config.world));

@@ -110,7 +110,18 @@ public final class LvBase {
         scene.expect("It reads a Tinkers' tool in a chest", "tinker_tools", "{}", "Iron Pickaxe \\(Iron Pickaxe Head, Wooden Tool Rod, Wooden Binding\\), in the chest at [^]*148 of 188 durability left[^]*2 free modifier slots[^]*Tool level 4, 300 of ");
         scene.expect("It says what to change on it, and that it's worn", "tinker_tools", "{\"tool\": \"pickaxe\"}", "Repair it before[^]*Steel Pickaxe Head as the head: [^\\n]*mining level 3 -> 4, 5 \\(Obsidian\\) once boosted[^]*tool XP 300 -> [^]*50 Redstone: [^]*## Or a new one");
         scene.expect("It builds the best pickaxe from what's there", "tinker_tools", "{\"make\": \"pickaxe\"}", "\\n1\\. Steel Pickaxe Head, [^]*Fastest: ");
+        lists(scene);
         scene.breaks(cobble, chest, spare, diamondChest, barrel, ironChest, drawer, woodBarrel);
+    }
+
+    /** What's the same in every world of the pack. */
+    private static void lists(Scene scene) {
+        scene.expect("It knows where an ore can be", "worldgen", "{\"ore\": \"ruby\"}", "^Ores: Ruby Ore \\(gregtech:[^]*\\nRedstone: top Redstone Ore, [^]*size 24, density 2, weight 60[^]*\\nOverworld \\(T0\\): \\d[^\\n]*Redstone [\\d.]+% y 5 to 40[^]*From the running server");
+        scene.expect("It knows which fluids are under a planet", "worldgen", "{\"planet\": \"moon\"}", "^Moon \\(T1, dimension 28\\)[^]*Helium-3: 83% of the fields, 0 to 425 L");
+        scene.expect("Every planet has its dimension", "worldgen", "{}", "^Overworld \\(T0, dimension 0\\): \\d\\d kinds of veins, \\d+ small ores, \\d+ fluids\\n(?:.*, dimension [-\\d, ]+\\): .*\\n)*Deep Dark");
+        scene.expect("It knows what a biome is like", "biome_info", "{\"search\": \"mesa\"}", "Mesa");
+        scene.expect("It says what a fuel gives, also for the fluid itself", "get_recipes", "{\"item\": \"fluid:gas_natural_gas\", \"direction\": \"use\", \"map\": \"gasturbinefuel\"}", "burns for 20 EU per L of Natural Gas");
+        scene.expect("It says what fusion needs to start", "get_recipes", "{\"item\": \"fluid:plasma.helium\", \"map\": \"fusion\"}", "needs \\d{8,} EU stored to start");
     }
 
     private static void machines(Scene scene) {

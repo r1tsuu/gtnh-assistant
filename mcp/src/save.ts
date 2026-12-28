@@ -188,6 +188,33 @@ export class Save {
     return land;
   }
 
+  /**
+   * The biome of each block in some chunks, by region. `wanted` has a 1 for each chunk to read, in rows from the north.
+   * A block has its biome's ID and one, and zero is a chunk that isn't in the save.
+   */
+  async biomes(dimension: number, wanted: Map<string, Uint8Array>): Promise<Map<string, Uint16Array>> {
+    const out = new Map<string, Uint16Array>();
+    for (const [region, chunks] of wanted) {
+      const file = Bun.file(join(this.folder(dimension), `r.${region.replace(",", ".")}.mca`));
+      if (!chunks.includes(1) || !(await file.exists())) continue;
+      const read = async () => [...readRegion(Buffer.from(await file.bytes()), (key) => key.startsWith("Biomes"), (index) => chunks[index] === 1)];
+      let found = await read();
+      if (found.some((chunk) => !chunk.level)) {
+        await Bun.sleep(250);
+        found = await read();
+      }
+      const blocks = new Uint16Array(512 * 512);
+      for (const { index, level } of found) {
+        const biomeOf = level && chunkBiomes(level);
+        if (!biomeOf) continue;
+        const corner = (index >> 5) * 16 * 512 + (index & 31) * 16;
+        for (let i = 0; i < 256; i++) blocks[corner + (i >> 4) * 512 + (i & 15)] = biomeOf(i) + 1;
+      }
+      out.set(region, blocks);
+    }
+    return out;
+  }
+
   /** VisualProspecting's own ID for this world. */
   async prospectingId(): Promise<string | undefined> {
     const file = Bun.file(join(this.dir, "data", "visualprospecting.dat"));
@@ -238,6 +265,17 @@ export class Save {
       savedAt: new Date(file.lastModified),
     };
   }
+}
+
+/**
+ * Each block's biome in a chunk, row by row. EndlessIDs has 16 bits for each, and the chunks that nobody has been to
+ * since it came to the pack still have the older kinds. It reads those the same way, in this order.
+ */
+export function chunkBiomes(level: Compound): ((block: number) => number) | undefined {
+  const { Biomes16v2: wide, Biomes16: halves, Biomes: bytes } = level;
+  if (Buffer.isBuffer(wide) && wide.length >= 512) return (block) => wide.readUInt16LE(block * 2);
+  const old = Buffer.isBuffer(halves) ? halves : bytes;
+  return Buffer.isBuffer(old) && old.length >= 256 ? (block) => old[block]! : undefined;
 }
 
 function tile(dimension: number, nbt: Compound): Tile {

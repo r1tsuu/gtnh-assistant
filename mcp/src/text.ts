@@ -16,10 +16,17 @@ export function duration(seconds: number): string {
   return `${rounded(seconds / 3600)} h`;
 }
 
-const speed = (recipe: Recipe) => {
-  if (!recipe.ticks || recipe.map === "smelting") return "";
-  const power = recipe.eut ? `, ${recipe.eut} EU/t ${TIERS[tierOf(recipe.eut)] ?? ""}` : "";
-  return ` (${duration(recipe.ticks / 20)}${power}${recipe.special ? `, special ${recipe.special}` : ""})`;
+const speed = (recipe: Recipe, name: Name) => {
+  if (recipe.map === "smelting") return "";
+  const { ticks, eut, special, start, fuel } = recipe;
+  const parts = [
+    ...(fuel ? [`burns for ${fuel.eu} EU ${fuel.fluid ? `per L of ${name(fuel.fluid)} (${fuel.fluid})` : "each"}`] : []),
+    ...(ticks ? [duration(ticks / 20)] : []),
+    ...(ticks && eut ? [`${eut} EU/t ${TIERS[tierOf(eut)] ?? ""}`] : []),
+    ...(start ? [`needs ${start} EU stored to start`] : []),
+    ...(special ? [`special ${special}`] : []),
+  ];
+  return parts.length ? ` (${parts.join(", ")})` : "";
 };
 
 const part = (name: Name, item: string, count: number, chance?: number) => `${amount(count, item)} ${name(item)}${chance === undefined ? "" : ` (${chance / 100}%)`}`;
@@ -36,7 +43,7 @@ export function recipeLine(recipe: Recipe, name: Name): string {
   const kept = recipe.inputs.filter((each) => each.kept).map(input);
   const made = recipe.outputs.map((output) => part(name, output.item, output.count, output.chance));
   const flags = recipe.flags?.length ? ` [${recipe.flags.join(", ")}]` : "";
-  return `[${recipe.id}] ${shortMap(recipe.map)}: ${used.join(" + ") || "nothing"} -> ${made.join(" + ")}${kept.length ? `; needs but keeps ${kept.join(", ")}` : ""}${speed(recipe)}${flags}`;
+  return `[${recipe.id}] ${shortMap(recipe.map)}: ${used.join(" + ") || "nothing"} -> ${made.join(" + ")}${kept.length ? `; needs but keeps ${kept.join(", ")}` : ""}${speed(recipe, name)}${flags}`;
 }
 
 const needLine = (name: Name, { item, need, have }: Need) => {

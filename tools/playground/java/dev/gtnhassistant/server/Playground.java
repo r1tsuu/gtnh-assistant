@@ -69,6 +69,8 @@ public final class Playground {
         api.route("/v1/play/slots", request -> api.onGameThread(() -> Map.of("slots", slots(inventories(request)))));
         api.route("/v1/play/shuffle", request -> api.onGameThread(() -> shuffle(request)));
         api.route("/v1/play/visit", request -> api.onGameThread(() -> visit(request)));
+        api.route("/v1/play/forge", request -> api.onGameThread(() -> PlaygroundForge.run(request, overworld())));
+        api.route("/v1/play/tool", request -> api.onGameThread(() -> tool(request)));
         api.route("/v1/play/veins", request -> api.onGameThread(() -> Digging.find(request, World.online(null))));
         api.route("/v1/play/dig", request -> api.onGameThread(() -> Digging.dig(request)));
         FMLCommonHandler.instance().bus().register(this);
@@ -318,6 +320,15 @@ public final class Playground {
         int next = 0;
         for (IInventory inventory : inventories) for (int i = 0; i < Store.size(inventory); i++) inventory.setInventorySlotContents(i, stacks.get(next++));
         return Map.of("slots", slots(inventories));
+    }
+
+    /** {@code {"slot", "give"}}: what's in the player's slot, after putting a used pickaxe there if asked. */
+    private static Object tool(JsonObject request) throws Api.Refused {
+        var inventory = World.online(null).inventory;
+        int slot = request.get("slot").getAsInt();
+        if (request.get("give").getAsBoolean()) inventory.setInventorySlotContents(slot, Goods.usedPickaxe());
+        ItemStack stack = inventory.getStackInSlot(slot);
+        return Map.of("stack", stack == null ? "nothing" : Stacks.key(stack) + stack.getTagCompound());
     }
 
     /** {@code {"position"}}: puts the player in front of some storage, so that they can open it. {@code {"to": [x, y, z, yaw, pitch]}}: anywhere. */

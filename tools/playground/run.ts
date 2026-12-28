@@ -4,8 +4,8 @@
 //   bun run dev --scene full-chests         another place. lv-base is the usual one
 //   bun run dev --keep                      the world as you left it, instead of a new one
 //   bun run dev --size 1600x900             the size of the game's window
-//   bun run playground                      tries the assistant's storage tools on it, without a client
-//   bun run playground --client             with one too, to compare sorting with a real click and check ore veins
+//   bun run playground                      tries the assistant's tools on it, without a client
+//   bun run playground --client             with one too, to compare sorting with a real click, and check a carried tool and ore veins
 //
 // Places are described with builders, in java/dev/gtnhassistant/playground/scenes. Every check runs on each of them.
 import { openSync } from "node:fs";
@@ -288,6 +288,30 @@ async function checkVeins(play: Half, client: Half, config: Config, assistant: C
   say(details.includes("ore | left") && details.includes("What it's made of now"), "One vein has its ores and what's around them", details);
 }
 
+/** The numbers the assistant gives for Tinkers' tools, against tools made and changed in a real Tool Forge. */
+async function checkForge(play: Half) {
+  const counts: Record<string, number> = {};
+  const wrong: string[] = [];
+  for (let part = 0; part < 4; part++) {
+    const done = await play.call<{ counts: Record<string, number>; wrong: string[] }>("play/forge", { seed: Number(values.seed) * 100 + part, count: 500 });
+    for (const [what, count] of Object.entries(done.counts)) counts[what] = (counts[what] ?? 0) + count;
+    wrong.push(...done.wrong);
+  }
+  say(!wrong.length, `Tinkers' tools are what the Tool Forge makes: ${Object.entries(counts).map(([what, count]) => `${count} ${what}`).join(", ")}`, wrong.slice(0, 2).join("; ").slice(0, 2000));
+}
+
+/** A tool the player carries, which has to stay as it is whatever the assistant tries. */
+async function checkCarried(play: Half, assistant: Client) {
+  const ask = async (args: Record<string, unknown>) => ((await assistant.callTool({ name: "tinker_tools", arguments: args })).content as { text: string }[])[0]!.text;
+  const { stack: before } = await play.call<{ stack: string }>("play/tool", { slot: 4, give: true });
+  const list = await ask({});
+  const advice = await ask({ tool: "slot:4", goal: "speed" });
+  const exact = await ask({ tool: "slot:4", parts: { head: "steel" }, add: ["Redstone"] });
+  const { stack: after } = await play.call<{ stack: string }>("play/tool", { slot: 4, give: false });
+  say(/\[slot:4\] Iron Pickaxe .*, carried/.test(list) && advice.includes("Steel Pickaxe Head as the head") && /With Steel Pickaxe Head[^]*\+ 50 Redstone[^]*In the end: speed 11/.test(exact), "It reads a tool the player carries, and says what to change", `${list}\n${advice}\n${exact}`.slice(0, before === after ? 0 : 3000) || (exact.includes("In the end: speed 11") ? "" : exact));
+  say(before === after, "That tool is still the same", before === after ? "" : `${before} -> ${after}`);
+}
+
 async function run() {
   await mkdir(here, { recursive: true });
   console.log("Building the mods");
@@ -337,6 +361,8 @@ async function run() {
       say(good, what, good ? "" : text.slice(-600));
     }
 
+    await checkForge(play).catch((error: Error) => say(false, "Tinkers' tools", error.message));
+
     const totals = { moved: 0, refused: 0, sorted: 0, items: 0 };
     const why: Record<string, number> = {};
     try {
@@ -369,9 +395,10 @@ async function run() {
       if (joined) {
         await Bun.sleep(9000);
         await checkSorting(play, hands, spots, assistant).catch((error: Error) => say(false, "Sorting", error.message));
+        await checkCarried(play, assistant).catch((error: Error) => say(false, "A carried tool", error.message));
         await checkVeins(play, new Half("client", dirs.client, PORTS.client), config, assistant).catch((error: Error) => say(false, "Veins", error.message));
       } else say(false, `Sorting: the client didn't join in 5 minutes. See ${join(here, "client.log")}`);
-    } else console.log("  --   Sorting like a real click and ore veins weren't checked. Add --client for that");
+    } else console.log("  --   Sorting like a real click, a carried tool and ore veins weren't checked. Add --client for that");
     await assistant.close();
 
     const world = new World(config, server, new Save(config.world));

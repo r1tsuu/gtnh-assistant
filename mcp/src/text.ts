@@ -5,7 +5,7 @@ import type { Dungeons } from "./dungeons.ts";
 
 type Name = (item: string) => string;
 
-const TIERS = ["ULV", "LV", "MV", "HV", "EV", "IV", "LuV", "ZPM", "UV", "UHV", "UEV", "UIV", "UMV", "UXV", "MAX"];
+export const TIERS = ["ULV", "LV", "MV", "HV", "EV", "IV", "LuV", "ZPM", "UV", "UHV", "UEV", "UIV", "UMV", "UXV", "MAX"];
 
 export const amount = (count: number, item: string) => (item.startsWith("fluid:") ? `${count} L` : `${count}`);
 export const rounded = (value: number) => String(Math.round(value * 100) / 100);

@@ -84,6 +84,10 @@ Everything is a `POST` with a JSON body. The mod hands over whole lists, and the
 | `/v1/chat` | Answers a question from the chat, a line of JSON for each change |
 | `/v1/quests` | Every quest with text, tasks, rewards and prerequisites |
 | `/v1/quests/progress` | A player's open, unclaimed and done quests |
+| `/v1/tinkers/kinds` | The kinds of Tinkers' tools, with the parts each needs |
+| `/v1/tinkers/parts` | Every part that fits a tool, what its material does, and how the Part Builder or the smeltery makes it |
+| `/v1/tinkers/held` | The Tinkers' tools a player carries, from the save when they're offline, and those in some chests |
+| `/v1/tinkers/try` | Up to 300 tools to build or change, with the stats of each or why the game refuses |
 
 Items go by `modid:name@damage`, `@*` for any damage, and `fluid:name`. Extra data (NBT) isn't part of the key.
 
@@ -109,6 +113,13 @@ Each recipe gets an ID made from its content, so a choice stays valid across res
 - For a player it's the main inventory, never armor. "Everything" leaves the hotbar out.
 - The mod doesn't know the bases, so the MCP server checks them: every container has to be in one, and so does the player when items go to or from them. That also keeps natural chests out of it.
 - Each change goes in the server's log.
+
+**Tinkers' tools.** All of it works on copies, so nothing in the world changes.
+
+- The stats come from Tinkers' own `ToolBuilder` and `ModifyBuilder`, with the events they post. That way Iguana Tweaks' levels, TGregworks' parts and the pack's own changes to materials are all in there. Iguana Tweaks' `MaterialDefaults.cfg` can't replace that: for 54 pickaxe materials the running game has other numbers.
+- To find how much of an item fills a slot, it offers far too much and reads what the game would take.
+- When a modifier only needs a free slot, it's tried on a copy with one, and marked.
+- The game doesn't swap parts on a worn tool. Here it counts as repaired, and the answer says so.
 
 ### Client half
 
@@ -194,6 +205,7 @@ The client sends each question to the server half's `/v1/chat`, with the token f
 | `sort_containers` | Merge and order the stacks in your chests, as your own middle click would |
 | `veins` | The ore veins you've found: what's left of each ore, how much is mined, what else is in there, and how comfortable it is to mine |
 | `mark_veins` | Mark veins as depleted on your VisualProspecting map, or take the mark off |
+| `tinker_tools` | Which Tinkers' tool to make, from what and with which modifiers, or what to change on one of yours |
 | `suggest_base` | Guess where your bases are |
 | `get_player` | Where you are and what you're carrying |
 | `inspect` | Anything else: the raw data of the world, a player, a block, entities, or a file in the save |
@@ -286,6 +298,19 @@ Comfort is Easy, Okay, Rough or Slog, always with its reasons. Points come from 
 
 A vein takes about 50 ms, so one question looks at 200 at most, the nearest ones.
 
+### Tinkers' tools
+
+The mod builds, and `tinkers.ts` picks what to build and ranks what comes back.
+
+1. For each part it looks for the easiest way with what you own: the part itself, the Part Builder, the smeltery, or a GregTech machine of the right voltage. A missing cast or pattern is only mentioned, since those are cheap. No item counts for two parts.
+2. It leaves out parts that another one beats at everything, and has the game build all combinations of the rest, up to 1,500. When you name the materials, all of those are tried, however bad.
+3. The score adds up logarithms, so twice the speed counts the same at any speed. For tools it's speed, half as much for how long it lasts, and a bit for mining level and free slots. For weapons it's attack instead of speed. A `goal` makes its own number count more. Mining less than your tool does now costs a lot.
+4. It shows the best build for each head, and which one leads in each number.
+
+For a tool you have, it tries every other part, then the best part for each role together. Free slots are filled one at a time with what adds most to the score. Modifiers without a number, such as Luck or Silky, are listed for you to choose.
+
+XP is part of every answer. A new pickaxe or hammer head starts one mining level lower, until mining with it or a mob head boosts it. Each swapped part costs a third of the progress to the tool's next level, and a level can need more XP afterwards. The levels and slots it has stay. The answer has the mining level before and after the boost, the XP before and after, and what's left to the next slot.
+
 ## Setup
 
 `bun run setup <server folder> <client folder>` does the whole install, and without folders it updates one. It never touches a running game.
@@ -323,7 +348,7 @@ What's already in `config.json` is kept, so to look for a base again, take `base
 
 The world is a real GTNH one, always from the same seed, so everyone gets the same land and a roguelike dungeon at the same spot, 100 blocks southeast of the base. Only its rooms differ. It's generated once, 700 blocks across, and each run starts from a copy. `--keep` continues in the last one instead. It's creative and peaceful, so spawners don't spawn. For other land, change `[world]` in `tools/pack.toml`.
 
-`bun run playground` runs the checks there instead: counting, moving, sorting, following the pipes, and finding the dungeon. It takes about a minute. `--client` starts the client too, compares sorting with a real click, and checks the ore veins: it puts some on the player's map in three dimensions, digs known amounts out of them, and marks two.
+`bun run playground` runs the checks there instead: counting, moving, sorting, following the pipes, finding the dungeon, and comparing 2,000 random Tinkers' tools with what a real Tool Forge makes. It takes about a minute. `--client` starts the client too, compares sorting with a real click, looks at a tool the player carries, and checks the ore veins: it puts some on the player's map in three dimensions, digs known amounts out of them, and marks two.
 
 The usual scene is `lv-base`: a storage hall, a row of LV machines, a bricked blast furnace, and an electric one that isn't finished. Nine hot solar boilers feed two steam turbines, which charge the batteries for the LV machines, and fifteen more feed a line of steam multiblocks that turns copper ore into dust. It all runs from the start, on water from a Water Reservoir. `--scene full-chests` has three chests that need a barrel. To make another, describe it with builders in `tools/playground/java/dev/gtnhassistant/playground/scenes` and add it to `Scenes.java`:
 
@@ -380,12 +405,14 @@ On an offline test server with a copy of a real world, and a 2.9.3 client with n
 | An answer that comes with the chat closed | A note in the corner, and `H` opens the thread |
 | The chat from a client that can't see Bun, Claude Code or this folder | Works |
 | The chat's key, changed in the controls, and the threads after a restart | Both kept |
-
 | 855 ore veins of a real world, rolled again from its seed | 853 fit what's in the ground. The other two were mostly replaced by a neighbor, or have 13 ore left |
 | The same veins, as good as untouched | Nine in ten come out under 5% mined, and for one in a hundred the range reaches 15 to 25%, for a cave |
 | Digging in copies of 19 of them, in memory | Only ores: within a point at the low end, for anything from 23% to all of it. With a third of the stone too: about 8 points too low at the low end. A quarry: a range, with the truth usually at its high end |
 | Veins in the playground's overworld, Nether and End | 80 of 81 fit, and half of a vein dug out in each comes back as what was really taken |
 | "Which vein has the most ruby left", "show me the easiest ore veins near me" and "mark that vein as depleted" in the chat | Right counts with icons and links, and the mark is on the map |
+| 6,000 random Tinkers' tools, against a real Tool Forge with real clicks | Every part swap, modifier and refusal is the same |
+| A tool the player carries, live and from the save | Read right, and still the same afterwards |
+| "whats the best pickaxe i can make right now?" and one about filling two free slots, each asked in a fresh Claude session | Both said to upgrade the pickaxe they have, with the right order, numbers and XP |
 
 The player in the two rows about batches was a stand-in on the server, not a real client.
 
@@ -418,6 +445,8 @@ Use these as test cases. The recipes are confirmed against the 2.9.3 server.
 - **Maps only show what JourneyMap has drawn,** which is what the player's client has seen.
 - **Chests in unloaded chunks can't be changed.** Someone has to be near them. AE2, ender chests, Infinity Chests and GregTech's own storage can't either. Compacting drawers aren't supported at all, since the pack turns them off.
 - **How much of a vein is mined is a guess.** A quarry and a cave look the same, tunnels that take more stone than ore come out low, and it's as old as the last save.
+- **Tinkers' advice only counts what's ready to use.** Ingots and parts count, ores and dusts don't, and neither do modifier items you could craft. Bows, ammo and shields aren't covered, and tools inside backpacks or unloaded chests aren't seen.
+- **Which tool is best is a matter of taste.** The score only knows the numbers. Attack leaves out what stonebound and jagged add as a tool wears.
 - **Underground fluids aren't in there,** though VisualProspecting has them. Asteroid fields and planets haven't been tried, only the overworld, the Nether and the End.
 - **Setup has only run on Linux.** The Mac's JDK is pinned and its bundle layout is tested, but nobody has installed the mod on one yet.
 

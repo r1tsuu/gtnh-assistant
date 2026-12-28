@@ -19,6 +19,11 @@ dependencies {
     compileOnly('com.github.GTNewHorizons:EnderStorage:1.8.9:dev') { transitive = false }
     // JABBA's classes name an interface that EnderIO has a copy of.
     compileOnly('com.github.GTNewHorizons:EnderIO:2.10.56:dev') { transitive = false }
+    compileOnly('com.github.GTNewHorizons:TinkersConstruct:1.14.126-GTNH:dev') { transitive = false }
+    compileOnly('com.github.GTNewHorizons:IguanaTweaksTConstruct:2.7.15:dev') { transitive = false }
+    compileOnly('com.github.GTNewHorizons:Mantle:0.5.4:dev') { transitive = false }
+    // Tinkers' tools name one of its interfaces.
+    compileOnly('curse.maven:cofh-core-69162:2388751') { transitive = false }
     compileOnly('net.industrial-craft:industrialcraft-2:2.2.828-experimental:dev') { transitive = false }
     compileOnly('it.unimi.dsi:fastutil:8.5.18') { transitive = false }
 }

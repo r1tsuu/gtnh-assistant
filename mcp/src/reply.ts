@@ -123,6 +123,8 @@ export function describe({ name, input }: Call): string {
       return said(input.ore) ? `Looked for ${said(input.ore)} in your ore veins` : "Looked at your ore veins";
     case "mark_veins":
       return input.depleted === false ? "Took a mark off your map" : "Marked your map";
+    case "tinker_tools":
+      return said(input.make) ? `Compared ways to make a ${said(input.make)}` : said(input.tool) && !said(input.tool).includes(":") ? `Looked at your ${said(input.tool)}` : "Looked at your Tinkers' tools";
     case "get_player":
       return "Checked where you are";
     case "inspect":

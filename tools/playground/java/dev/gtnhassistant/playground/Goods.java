@@ -17,6 +17,7 @@ import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.oredict.OreDictionary;
+import tconstruct.library.crafting.ToolBuilder;
 
 /** Items for a scene. */
 public final class Goods {
@@ -40,6 +41,19 @@ public final class Goods {
 
     public static ItemStack item(ItemList item, int count) {
         return item.get(count);
+    }
+
+    /** An iron pickaxe with a wooden handle that has been used for a while: level 4, mining level 3, two free slots, and worn. */
+    public static ItemStack usedPickaxe() {
+        ItemStack tool = ToolBuilder.instance.buildTool(item("TConstruct:pickaxeHead@2", 1), item("TConstruct:toolRod@0", 1), item("TConstruct:binding@0", 1), null, "");
+        var tags = tool.getTagCompound().getCompoundTag("InfiTool");
+        tags.setInteger("ToolLevel", 4);
+        tags.setLong("ToolEXP", 300);
+        tags.setInteger("Modifiers", 2);
+        tags.setInteger("HarvestLevel", tags.getInteger("HarvestLevel") + 1);
+        tags.setBoolean("HarvestLevelModified", true);
+        tags.setInteger("Damage", 40);
+        return tool;
     }
 
     /** Of a machine, from GregTech's own list of numbers. */

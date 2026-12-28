@@ -10,7 +10,7 @@ export type Naming = (key: string) => string;
 
 const PAGE = /^assets\/([^/]+)\/guidenh\/_en_us\/(.+\.md)$/i;
 const LONGEST = 14_000;
-const COMMON = new Set("a an and are as at be by can do does for from get how i in into is it make my of on or should the to up use what when where which why with work works you your".split(" "));
+export const COMMON = new Set("a an and are as at be by can do does for from get how i in into is it make my of on or should the to up use what when where which why with work works you your".split(" "));
 
 const idOf = (path: string) => {
   const [, mod, page] = PAGE.exec(path) ?? [];
@@ -151,9 +151,9 @@ export function excerpt(text: string, section?: string): { text: string; left: s
   return { text: shown.trim(), left: all.slice(at, to).map(({ heading }) => heading) };
 }
 
-const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+export const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 /** So that hatches finds hatch. */
-const stem = (word: string) => (word.length > 4 ? word.replace(/(?:(?<=ch|sh|x|ss)es|(?<!s)s|ing|ed)$/, "") : word);
+export const stem = (word: string) => (word.length > 4 ? word.replace(/(?:(?<=ch|sh|x|ss)es|(?<!s)s|ing|ed)$/, "") : word);
 const count = (all: string[]) => {
   const out = new Map<string, number>();
   for (const word of all) out.set(stem(word), (out.get(stem(word)) ?? 0) + 1);

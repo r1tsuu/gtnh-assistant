@@ -9,7 +9,7 @@ Ask Claude about GT New Horizons or your own world, and get the answer from the 
 
 *Real answers, with the waiting sped up. Click for the full video, with sound.*
 
-It looks up recipes, quests, guides, what you own, what your machines are doing and what's left in the ore veins you've found, works out the best Tinkers' tools and modifiers for you, plans builds, and draws maps and 3D models. If you ask, it also adds NEI bookmarks, marks veins as depleted, and moves or sorts the items in your chests. It never places blocks, makes items or runs commands.
+It looks up recipes, quests, guides, the GTNH wiki, what you own, what your machines are doing and what's left in the ore veins you've found, works out the best Tinkers' tools and modifiers for you, plans builds, and draws maps and 3D models. If you ask, it also adds NEI bookmarks, marks veins as depleted, and moves or sorts the items in your chests. It never places blocks, makes items or runs commands.
 
 ## Install
 
@@ -24,6 +24,8 @@ bun run setup <server folder> <client folder>
 It asks where your base is, builds the mod and installs it on both sides. Start them again and press `H`.
 
 To update, pull and run `bun run setup` again. Your settings in `config.json` stay.
+
+The wiki is the only website the assistant's own tools open, and all it gets is the name of the page. To turn that off, add `"wiki": false` to `config.json`.
 
 ## Use
 

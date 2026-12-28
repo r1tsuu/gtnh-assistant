@@ -43,6 +43,17 @@ export async function save(canvas: Canvas, name: string): Promise<Picture> {
   return { path, png };
 }
 
+/** A picture from elsewhere, made into a PNG no larger than anyone needs. */
+export async function saveCopy(bytes: Buffer, name: string, most = 1800): Promise<Picture> {
+  const image = await loadImage(bytes).catch(() => undefined);
+  if (!image?.width || !image.height) throw new Error("That picture can't be read");
+  const scale = Math.min(1, most / Math.max(image.width, image.height));
+  const { canvas, draw } = sheet(image.width * scale, image.height * scale);
+  draw.imageSmoothingQuality = "high";
+  draw.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return save(canvas, name);
+}
+
 /** For the assistant to look at: no larger than it can see. */
 export async function preview(png: Buffer, most = 1400): Promise<string> {
   const image = await loadImage(png);

@@ -1,6 +1,8 @@
 // Turns Claude's text into the parts the game's chat shows. The game compiles each part as GuideNH markdown, which reads
 // < and { as code, so a stray one is escaped. A part never changes once the next one has started.
 
+import { wikiLink } from "./wiki.ts";
+
 export type Part = { kind: "text" | "tool"; text: string } | { kind: "view"; text: string; view: object };
 
 /** The only tags that go through. Any other < is a plain character. */
@@ -10,21 +12,38 @@ const ITEM = /^\[\[([^\s\][@"]+:[^\][@"]+)@(\d+)\]\]/;
 const LINK = /^\[([^[\]\n]+)\]\(([^()\n]+)\)/;
 /** A place in the world: blocks, and a dimension when it isn't the overworld. */
 const PLACE = /^at:(-?\d+,-?\d+,-?\d+(?:;-?\d+,-?\d+,-?\d+)*)(?:\/(-?\d+))?$/;
+/** A formula, however it's written. */
+const FORMULA = /^(?:\$\$([^$]+)\$\$|<Latex\s+formula="([^"]*)"[^<>]*>)/;
+/** About how many letters of a formula fit in the chat's narrowest usual width. */
+const FORMULA_WIDTH = 64;
 const LIST = /^\s*(?:[-*+]|\d+[.)])\s/;
 
 /** Where a link goes in the game, or undefined when it goes nowhere. */
 function target(text: string, to: string, pages: ReadonlySet<string>): string | undefined {
   if (pages.has(to.replace(/#.*$/, ""))) return to;
   const [, blocks, dimension = "0"] = PLACE.exec(to.replace(/\s/g, "")) ?? [];
-  if (!blocks) return undefined;
+  // The client asks before it opens one in the browser.
+  if (!blocks) return wikiLink(to);
   // The mod's Pins reads this, and shows the text over the place. GuideNH only takes real URLs.
   const name = encodeURIComponent(text.replace(/[*_`\\]/g, "")).replace(/[()']/g, (char) => `%${char.charCodeAt(0).toString(16)}`);
   return `https://at.invalid/${dimension}/${blocks}#${name}`;
 }
 
+/** GuideNH draws nothing at all when it can't read a formula, and lets a long one run out of the chat. */
+function formula(source: string): string {
+  const tex = source.replace(/(?<!\\)%/g, "\\%").replace(/</g, "\\lt ").replace(/>/g, "\\gt ").replace(/"/g, "''").replace(/\s+/g, " ").trim();
+  let depth = 0;
+  for (const brace of tex.replace(/\\[{}]/g, "").match(/[{}]/g) ?? []) if ((depth += brace === "{" ? 1 : -1) < 0) break;
+  if (!tex || depth) return `\`${source.replace(/\s+/g, " ").replaceAll("`", "'").trim()}\``;
+  // A fraction is as wide as its longer half.
+  const drawn = tex.replace(/\\d?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, (_, over: string, under: string) => (over.length > under.length ? over : under)).replace(/\\(?:text|mathrm|mathbf|operatorname|left|right)\b/g, "").replace(/\\[a-z]+/gi, "x").replace(/[{}^_\\]/g, "");
+  const scale = Math.max(0.5, Math.min(1, FORMULA_WIDTH / drawn.length));
+  return `<Latex formula="${tex}"${scale < 1 ? ` scale="${scale.toFixed(2)}"` : ""} />`;
+}
+
 /**
  * Escapes what isn't meant as markup, and turns [[modid:name@damage]] into an item with its icon. A link that's
- * neither to a guide page nor to a place becomes its text: GuideNH would refuse the whole block for it.
+ * not to a guide page, a place or the wiki becomes its text: GuideNH would refuse the whole block for it.
  */
 function clean(block: string, pages: ReadonlySet<string>): string {
   if (/^\s*(```|~~~)/.test(block)) return block;
@@ -33,16 +52,18 @@ function clean(block: string, pages: ReadonlySet<string>): string {
     CODE.lastIndex = at;
     const rest = block.slice(at);
     const kept = (block[at] === "`" && CODE.exec(block)?.[0]) || (block[at] === "\\" && rest.slice(0, 2)) || TAGS.exec(rest)?.[0];
+    const math = kept ? null : FORMULA.exec(rest);
     const item = ITEM.exec(rest);
     const link = item ? null : LINK.exec(rest);
     if (kept) out += kept;
+    else if (math) out += formula(math[1] ?? math[2]!);
     else if (item) out += `<ItemLink id="${item[1]}:${item[2]}" showIcon="left" />`;
     else if (link) {
       const to = target(link[1]!, link[2]!, pages);
       out += to ? `[${clean(link[1]!, pages)}](${to})` : clean(link[1]!, pages);
     }
     else out += "<{}".includes(block[at]!) ? `\\${block[at]}` : block[at];
-    at += kept ? kept.length : (item ?? link)?.[0].length ?? 1;
+    at += kept ? kept.length : (math ?? item ?? link)?.[0].length ?? 1;
   }
   return out;
 }
@@ -87,6 +108,7 @@ function unfinished(block: string): string {
     const rows = shown.split("\n").slice(0, -1);
     return rows.length < 2 ? "" : rows.join("\n");
   }
+  if ((shown.match(/\$\$/g)?.length ?? 0) % 2) shown = shown.slice(0, shown.lastIndexOf("$$"));
   shown = shown.replace(/[*_`]+$/, "").trimEnd();
   if ((shown.match(/`/g)?.length ?? 0) % 2) shown += "`";
   else if ((shown.match(/\*\*/g)?.length ?? 0) % 2) shown += "**";
@@ -155,6 +177,8 @@ export function describe({ name, input }: Call): string {
       return "Made a page";
     case "guides":
       return said(input.search) ? `Searched the guides for ${said(input.search)}` : "Read a guide";
+    case "wiki":
+      return said(input.search) ? `Searched the wiki for ${said(input.search)}` : /^\w[^/:]*$/.test(said(input.page)) ? `Read the wiki on ${said(input.page)}` : "Read the wiki";
     case "search_source":
     case "read_source":
       return "Read the mods' code";

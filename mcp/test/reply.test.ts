@@ -21,7 +21,18 @@ group("textParts", () => {
     expect(shown("Take 3 [[gregtech:gt.metaitem.01@11305]].")).toEqual(['Take 3 <ItemLink id="gregtech:gt.metaitem.01:11305" showIcon="left" />.']);
   });
 
+  test("turns formulas into GuideNH's, smaller when they're long", () => {
+    expect(shown("$$\\frac{a}{b} < 50%$$")).toEqual(['<Latex formula="\\frac{a}{b} \\lt 50\\%" />']);
+    expect(shown('So <Latex formula="a^2" /> it is')).toEqual(['So <Latex formula="a^2" /> it is']);
+    expect(shown(`$$\\text{${"a".repeat(128)}}$$`)[0]).toContain('scale="0.50"');
+    // It would show nothing.
+    expect(shown("$$\\frac{a}{b$$")).toEqual(["`\\frac{a}{b`"]);
+    expect(shown("costs 5$ or $$")).toEqual(["costs 5$ or $$"]);
+  });
+
   test("holds back what isn't whole yet", () => {
+    expect(shown("So $$\\frac{a", false)).toEqual(["So"]);
+    expect(shown("So $$a$", false)).toEqual(["So"]);
     expect(shown("See <RecipesFor id=", false)).toEqual(["See"]);
     expect(shown("See [[minecraft:br", false)).toEqual(["See"]);
     expect(shown("**Bo", false)).toEqual(["**Bo**"]);
@@ -110,6 +121,8 @@ test("a place in the world becomes a link the mod knows", () => {
 test("a link goes through when it's to a guide page, and is only its text otherwise", () => {
   const link = (text: string, finished = true) => textParts(text, finished, new Set(["gregtech:power/cable.md"])).map((part) => part.text);
   expect(link("See [Cable {1}](gregtech:power/cable.md#loss).")).toEqual(["See [Cable \\{1\\}](gregtech:power/cable.md#loss)."]);
+  expect(link("[EBF](https://wiki.gtnewhorizons.com/wiki/Electric_Blast_Furnace)")).toEqual(["[EBF](https://wiki.gtnewhorizons.com/wiki/Electric_Blast_Furnace)"]);
+  expect(link("[a](https://wiki.gtnewhorizons.com.evil.net/wiki/A) [b](http://wiki.gtnewhorizons.com/wiki/A) [c](https://wiki.gtnewhorizons.com/w/index.php?title=A)")).toEqual(["a b c"]);
   expect(link("See [this](https://example.com) or [that](gregtech:nope.md).")).toEqual(["See this or that."]);
   expect(link("See [Cable](gregtech:pow", false)).toEqual(["See"]);
 });

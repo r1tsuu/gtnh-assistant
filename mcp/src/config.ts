@@ -24,6 +24,8 @@ const shape = z.object({
   player: z.object({ name: z.string(), uuid: z.string().uuid().optional() }).optional(),
   /** The chat in the game. Without a model, it's Claude Code's default. */
   chat: z.object({ model: z.string().optional() }).default({}),
+  /** Whether pages from the GTNH wiki may be opened. */
+  wiki: z.boolean().default(true),
   /** What's in containers here counts as yours. */
   bases: z.array(base).default([]),
 });

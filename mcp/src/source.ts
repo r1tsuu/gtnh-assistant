@@ -28,16 +28,23 @@ const matching = (all: Folder[], mod: string) => {
   return exact.length ? exact : all.filter((folder) => names(folder).some((name) => name.includes(wanted)));
 };
 
+/** How many mods' sources are here, for `status`. */
+export async function haveSources(): Promise<{ here: number; missing: string[] }> {
+  const all = (await folders()).filter(({ pins }) => !pins.length || pins.some((pin) => !pin.extra));
+  const there = await Promise.all(all.map(({ path }) => exists(join(sourcesDir, path))));
+  return { here: there.filter(Boolean).length, missing: all.filter((_, i) => !there[i]).map(({ name }) => name) };
+}
+
 export type Hit = { path: string; line: number; text: string };
 
 export async function searchSource(options: { pattern: string; regex: boolean; mod?: string; files?: string; limit: number }): Promise<{ hits: Hit[]; total: number; versions: string[] }> {
-  if (!(await exists(sourcesDir))) throw new Error("There are no sources yet. Run `bun run sources:fetch` in the repository");
+  if (!(await exists(sourcesDir))) throw new Error("There are no sources yet. The user gets them with `bun run setup` in the assistant's folder");
   const all = await folders();
   const picked = options.mod ? matching(all, options.mod) : all;
   if (!picked.length) throw new Error(`No mod is called "${options.mod}"`);
   const present: Folder[] = [];
   for (const folder of picked) if (await exists(join(sourcesDir, folder.path))) present.push(folder);
-  if (!present.length) throw new Error(`The source of ${options.mod} isn't fetched, or there is none`);
+  if (!present.length) throw new Error(`The source of ${options.mod} isn't here. Running bun run setup in the assistant's folder fetches it, if the pack has that mod`);
   const glob = options.files ? [`:(glob)**/${options.files}`] : ["*.java", "*.kt", "*.scala", "*.md", "*.lang", "*.cfg", "*.json", "*.zs"];
   // git grep is there wherever git is, and uses every core. --no-index has it search files it doesn't track.
   const run = Bun.spawn(
@@ -57,6 +64,29 @@ export async function searchSource(options: { pattern: string; regex: boolean; m
   const shown = hits.slice(0, options.limit);
   const used = present.filter((folder) => shown.some((hit) => hit.path.startsWith(folder.path + sep)));
   return { hits: shown, total: hits.length, versions: used.map((folder) => `${folder.name} ${folder.pins.map((pin) => pin.version ?? pin.tag ?? pin.jar).join(", ") || "1.7.10"}`) };
+}
+
+const places = new Map<string, { mod: string; path: string } | undefined>();
+
+/** The file a class is in, by its full name. Mods bring copies of each other's APIs, so a mod's own code comes first. */
+export async function whereIs(type: string): Promise<{ mod: string; path: string } | undefined> {
+  const file = type.replace(/\$.*$/, "").replaceAll(".", "/");
+  if (!/^[\w/]+$/.test(file)) return undefined;
+  if (places.has(file)) return places.get(file);
+  const all = await folders();
+  const own = ["src/main/java", "src/main/scala", "src/main/kotlin"];
+  const tries = [
+    all.flatMap((folder) => (folder.path.startsWith("git") ? own.flatMap((dir) => (dir.endsWith("java") ? [".java"] : [".scala", ".kt"]).map((end) => ({ folder, path: join(folder.path, dir, file + end) }))) : [{ folder, path: join(folder.path, `${file}.java`) }])),
+    all.map((folder) => ({ folder, path: join(folder.path, "src/api/java", `${file}.java`) })),
+  ];
+  let found: { mod: string; path: string } | undefined;
+  for (const some of tries) {
+    const there = await Promise.all(some.map(({ path }) => exists(join(sourcesDir, path))));
+    const hit = some[there.indexOf(true)];
+    if (hit && !found) found = { mod: hit.folder.name, path: hit.path };
+  }
+  places.set(file, found);
+  return found;
 }
 
 export async function readSource(path: string, start: number, count: number): Promise<{ text: string; total: number }> {

@@ -353,7 +353,7 @@ async function run() {
       const right = new RegExp(answer);
       let text = await ask();
       // Multiblocks take five seconds to check their structure, and then some to start.
-      for (let more = 0; tool === "machines" && !right.test(text) && more < 20; more++) {
+      for (let more = 0; ["machines", "watch"].includes(tool) && !right.test(text) && more < 20; more++) {
         await Bun.sleep(1000);
         text = await ask();
       }

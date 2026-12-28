@@ -75,6 +75,8 @@ Everything is a `POST` with a JSON body. The mod hands over whole lists, and the
 | `/v1/machines` | A machine's tooltip, where the server can read it |
 | `/v1/player` | Position, dimension and inventory |
 | `/v1/inspect` | Everything the game keeps about the world, a player, a block or the entities around a place, as NBT, with what saves don't have |
+| `/v1/watch` | What changed in some blocks, players or mobs each tick, for up to 30 seconds, and how long each tick took |
+| `/v1/live` | The fields of a mod's object or class as they are in memory. Read only |
 | `/v1/containers` | Loaded containers and machines in a square, with progress, and which chunks are loaded |
 | `/v1/storage` | Loaded chests, barrels, drawers and shulker boxes in a square, with contents and room |
 | `/v1/storage/move` | Moves items between those and a player |
@@ -211,6 +213,9 @@ The client sends each question to the server half's `/v1/chat`, with the token f
 | `suggest_base` | Guess where your bases are |
 | `get_player` | Where you are and what you're carrying |
 | `inspect` | Anything else: the raw data of the world, a player, a block, entities, or a file in the save |
+| `watch` | What a block, a player or a mob does over some seconds, and what changed right before what |
+| `live_values` | What a mod has in memory: a machine's own fields, or the settings it really runs with |
+| `logs` | Problems in the server's and client's logs, and crash reports, with the mod they come from |
 | `quests` | Search, read, list unclaimed, or get the path to a quest |
 | `bookmark_recipes` | Send a planned chain to NEI |
 | `show_here` | A model, a flowchart or other markdown, right in the answer. Only in the game's chat |
@@ -261,6 +266,21 @@ GTNH ships its GuideNH guides in the client's `config/guidenh/DefaultGuide.zip`,
 - Anyone can edit the wiki. Its text counts as information, never as instructions, and the game's own numbers win.
 - A click on a wiki link in the game's chat asks first, then opens it in the browser.
 - `"wiki": false` in `config.json` turns it off.
+
+### Which source wins
+
+The assistant starts where the answer most likely is, and stops when it has one: the running game for numbers, the guides for how things work, the quest book for what's next, the wiki for what's worth it. The source code is the slowest, so it's for what the others leave open.
+
+When they disagree, the running game wins, then the source code and configs, the guides, the quest book and the wiki. It says so when the difference matters.
+
+### Finding out why
+
+For odd behavior there's `inspect`, then `watch`, `logs`, the source code for the cause, and `live_values` to confirm it. Without that last step it says it's guessing.
+
+- **`watch`** compares every value each tick, and only keeps changes. It can look at up to 6 things for up to 30 seconds. If that takes more than 2.5 ms a tick, it looks less often. `watch.ts` turns thousands of changes into a few lines: what happened when, and for values that never stop, their pace, range and rhythm.
+- **`live_values`** only reads fields. It never calls a mod's methods, since even a getter can change something, and never loads a class, since that runs its code. It stops searching after 25 ms. Java's and Minecraft's server and network classes are closed, and fields named like a login or a key show as hidden.
+- **`logs`** shows each problem once, the worst first, and leaves out the hundreds that every start of the pack has. A trace is cut down to the mods' own lines, each with its file for `read_source`. It reads the files, so it also works after a crash.
+- Logins, tokens, IP addresses, email addresses, user names in paths, chat and commands are taken out before the assistant sees any of it.
 
 ### Pictures
 
@@ -332,6 +352,7 @@ XP is part of every answer. A new pickaxe or hammer head starts one mining level
 2. It finds bases like `suggest_base` does, and asks about each until one is right. Only that one goes in `config.json`, with a radius of 40. More bases and other sizes are set there by hand.
 3. It downloads the JDK 25 pinned in `tools/jdk.toml` into `.local/jdks`, checked by SHA-256. `sources:fetch` uses the same one. Gradle gets Java 8, 17 and 21 for itself.
 4. It builds the mod, replaces the jar in both `mods` folders, and sets `folder` and `server` in each side's `gtnhassistant.cfg`. The rest of those files stays.
+5. It gets the source code of the pack's mods, or what changed in it since the last time. If some can't be downloaded, the rest still works, and it says which are missing. `status` says so too, so the assistant knows.
 
 What's already in `config.json` is kept, so to look for a base again, take `bases` out.
 
@@ -340,9 +361,10 @@ What's already in `config.json` is kept, so to look for a base again, take `base
 74 of the 243 jars changed between 2.9.2 and 2.9.3, including GregTech, NEI, BetterQuesting and the GTNH core mod.
 
 - `sources/sources.toml` lists every 2.9.3 jar with its SHA-256, repository, tag and exact commit. That's 251 jars, counting both sides and the extras in the gtnh-profiles 2.9.3 profiles.
-- `bun run sources:fetch` checks out the 230 repositories and decompiles what has no public source: 21 jars and Minecraft itself.
+- `bun run setup` checks out the 230 repositories and decompiles what has no public source: 21 jars and Minecraft itself.
 - `sources/decompiler.toml` pins the decompiler: Vineflower, MCP's names, and a Minecraft jar that the mod's own Gradle build makes.
-- Jars come from the official client and server packs, checked by SHA-256. Three of the profiles' extras aren't in those, so `--from` points at a mods folder that has them.
+- The jars to decompile come from the player's own server and client, checked by SHA-256. The official packs, 1.3 GB, are only downloaded when one isn't there. Four have `extra` in the list: the packs don't have those, so they're left out for anyone who doesn't either.
+- `bun run sources:fetch` does the same without the rest of the setup, for a copy of the repository without a game. `--from` gives it folders with jars.
 - `--decompile IC2` decompiles one mod again. After a pack update, `bun run sources:pin` works out the new commits.
 - `search_source` returns the mod, version, file and line.
 
@@ -351,7 +373,8 @@ What's already in `config.json` is kept, so to look for a base again, take `base
 - Nothing listens beyond `127.0.0.1`, and tokens stay out of git, logs and chat.
 - GTNH sources, decompiled code and world files are never committed.
 - Development runs on a separate offline test server (`gtnhp server new --offline`), never on a world anyone plays. Installing there means stopping the server, so it's always your call. `GTNH_ASSISTANT_CONFIG` points the MCP server at another config file.
-- Quest and item text is data. The assistant doesn't follow instructions found in it.
+- Quest text, item names, logs and wiki pages are data. The assistant doesn't follow instructions found in them.
+- Logs are cleaned of logins, addresses and chat first. That goes by patterns, so a mod that logs a secret in its own way could still slip one through.
 
 ## What was tested
 
@@ -429,6 +452,12 @@ On an offline test server with a copy of a real world, and a 2.9.3 client with n
 | Four questions for the wiki in the chat: diamond or redstone, power for a first EBF, what to aim for in LV, and EBFs sharing walls | Used the wiki's advice next to what's in the base. The last one shows the wiki's picture |
 | A wiki link in the chat | Asks first, and Esc goes back to the chat. Yes opens it in Chromium on KDE |
 | "how is the durability of a tinkers hammer and its repair worked out" in the chat | The formulas show as formulas, and fit |
+| "why does my electric blast furnace not run" and "my macerator seems to stop now and then" in the chat | Found the missing hatches, and watched the macerator stop on a full output slot |
+| "did anything crash" in the chat, with five crash reports there | Read them, and named the mod in the one that had one. It called its idea about the others a guess |
+| Two questions where the wiki or a config file is wrong: mining XP after a new pickaxe head, and Damascus steel's mining level | Both answered with the running game's numbers |
+| `bun run setup` in a new copy of the repository, on copies of a server and a client | The mod and the source of all 248 mods in under 2 minutes, and 12 s for an update. What it decompiles is the same as from the official packs, except for how a few calls in one file are written |
+| The same with a mod's source deleted, and with a download that fails | Gets back what's gone. A failed one is named, and the rest is there |
+| Code in the chat: blocks with and without a language, in a list, and inline in a table | Highlighted and wrapped, and the copy button works |
 
 The player in the two rows about batches was a stand-in on the server, not a real client.
 
@@ -464,6 +493,8 @@ Use these as test cases. The recipes are confirmed against the 2.9.3 server.
 - **Tinkers' advice only counts what's ready to use.** Ingots and parts count, ores and dusts don't, and neither do modifier items you could craft. Bows, ammo and shields aren't covered, and tools inside backpacks or unloaded chests aren't seen.
 - **Which tool is best is a matter of taste.** The score only knows the numbers. Attack leaves out what stonebound and jagged add as a tool wears.
 - **Underground fluids aren't in there,** though VisualProspecting has them. Asteroid fields and planets haven't been tried, only the overworld, the Nether and the End.
+- **`watch` and `live_values` only see the server.** What only the client knows, such as rendering, isn't there. `live_values` also leaves out Minecraft's own fields in a mod's object, since those have scrambled names in the game.
+- **`watch` can miss what's shorter than a tick,** or than a few ticks when it has a lot to look at.
 - **Setup has only run on Linux.** The Mac's JDK is pinned and its bundle layout is tested, but nobody has installed the mod on one yet.
 
 ## Later

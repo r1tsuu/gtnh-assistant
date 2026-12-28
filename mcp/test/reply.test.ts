@@ -135,4 +135,7 @@ test("says which tool it looked at", () => {
   expect(describe({ name: "tinker_tools", input: {} })).toBe("Looked at your Tinkers' tools");
   expect(describe({ name: "tinker_tools", input: { make: "pickaxe" } })).toBe("Compared ways to make a pickaxe");
   expect(describe({ name: "tinker_tools", input: { tool: "slot:4" } })).toBe("Looked at your Tinkers' tools");
+  expect(describe({ name: "watch", input: {} })).toBe("Watched a block for a while");
+  expect(describe({ name: "watch", input: { of: "player" } })).toBe("Watched you for a while");
+  expect(describe({ name: "logs", input: { crash: "latest" } })).toBe("Read a crash report");
 });

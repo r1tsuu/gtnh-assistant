@@ -151,6 +151,12 @@ export function describe({ name, input }: Call): string {
       return "Checked where you are";
     case "inspect":
       return { world: "Checked the world", player: "Checked on you", block: "Looked at a block", entities: "Looked around", file: "Read the save" }[String(input.of)] ?? "Checked the game";
+    case "watch":
+      return input.of === "player" ? "Watched you for a while" : `Watched ${input.of === "entity" ? "a mob" : "a block"} for a while`;
+    case "live_values":
+      return "Looked inside a mod";
+    case "logs":
+      return input.crash ? "Read a crash report" : "Read the logs";
     case "find_items":
       return about ? `Looked up ${about}` : "Looked up items";
     case "get_recipes":

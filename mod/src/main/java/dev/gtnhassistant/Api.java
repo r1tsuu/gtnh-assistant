@@ -200,6 +200,19 @@ public final class Api {
         return null;
     }
 
+    /** An answer that takes a while. It gets a thread of its own, and says what went wrong as {@code error}. */
+    public static Stream later(Work<Object> work) {
+        return out -> {
+            Object answer;
+            try {
+                answer = work.run();
+            } catch (Exception failure) {
+                answer = error(failure instanceof Refused ? failure.getMessage() : failure.toString());
+            }
+            out.write(GSON.toJson(answer).getBytes(StandardCharsets.UTF_8));
+        };
+    }
+
     private static JsonObject error(String message) {
         var out = new JsonObject();
         out.addProperty("error", message);

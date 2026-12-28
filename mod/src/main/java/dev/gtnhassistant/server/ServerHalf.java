@@ -35,6 +35,8 @@ public final class ServerHalf {
         api.route("/v1/machines", request -> Machines.describe(request));
         api.route("/v1/player", request -> api.onGameThread(() -> World.player(request)));
         api.route("/v1/inspect", request -> api.onGameThread(() -> Inspect.answer(request)));
+        api.route("/v1/live", request -> api.onGameThread(() -> Fields.live(request)));
+        api.route("/v1/watch", request -> Watch.start(api, request));
         api.route("/v1/containers", request -> api.onGameThread(() -> World.containers(request)));
         api.route("/v1/storage", request -> api.onGameThread(() -> Storage.list(request)));
         api.route("/v1/flows", request -> api.onGameThread(() -> Flows.read(request)));
@@ -69,12 +71,15 @@ public final class ServerHalf {
 
     public void stop() {
         FMLCommonHandler.instance().bus().unregister(this);
+        Watch.clear();
         api.stop();
     }
 
     @SubscribeEvent
     public void tick(TickEvent.ServerTickEvent event) {
-        if (event.phase == TickEvent.Phase.END) api.tick();
+        if (event.phase != TickEvent.Phase.END) return;
+        Watch.tick();
+        api.tick();
     }
 
     private Recipes index() throws Api.Refused {

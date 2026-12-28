@@ -16,10 +16,12 @@ import { parseArgs } from "node:util";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { $ } from "bun";
-import { Half } from "../../mcp/src/api.ts";
+import { type Found, Half } from "../../mcp/src/api.ts";
 import { type Biomes, biomeAt } from "../../mcp/src/biomes.ts";
 import { type Config, readConfig, root } from "../../mcp/src/config.ts";
+import { problem, type Tried } from "../../mcp/src/machines.ts";
 import { readNbt } from "../../mcp/src/nbt.ts";
+import { shortMap } from "../../mcp/src/planner.ts";
 import { minedText, Prospector } from "../../mcp/src/prospect.ts";
 import { Save } from "../../mcp/src/save.ts";
 import { World } from "../../mcp/src/world.ts";
@@ -428,6 +430,89 @@ async function checkForge(play: Half) {
   say(!wrong.length, `Tinkers' tools are what the Tool Forge makes: ${Object.entries(counts).map(([what, count]) => `${count} ${what}`).join(", ")}`, wrong.slice(0, 2).join("; ").slice(0, 2000));
 }
 
+const block = (id: number) => `gregtech:gt.blockmachines@${id}`;
+const metal = (id: number) => `gregtech:gt.metaitem.01@${id}`;
+const [LV_INPUT_BUS, LV_INPUT_HATCH] = [{ item: block(71) }, { item: block(51), count: 2 }];
+const energy = (id: number, count = 1) => ({ item: block(id), count });
+/** One of each kind: overclocks, coils, layers, steam, one that gets faster as it runs, and single blocks. */
+const RUNS: { what: string; make: string; map: string; from: string; after?: number; machine: Record<string, unknown> }[] = [
+  { what: "a blast furnace on MV", make: metal(11305), map: "blastfurnace", from: metal(2304), machine: { machine: block(1000), hatches: [energy(42), LV_INPUT_BUS, LV_INPUT_HATCH] } },
+  { what: "one on 2 HV hatches with HSS-G coils", make: metal(11305), map: "blastfurnace", from: metal(2304), machine: { machine: block(1000), hatches: [energy(43, 2), LV_INPUT_BUS, LV_INPUT_HATCH], blocks: ["gregtech:gt.blockcasings5@5"] } },
+  { what: "a large chemical reactor", make: "fluid:molten.plastic", map: "largechemicalreactor", from: "fluid:oxygen", machine: { machine: block(1169), hatches: [energy(44), LV_INPUT_BUS, LV_INPUT_HATCH] } },
+  { what: "a distillation tower", make: "fluid:liquid_naphtha", map: "distillationtower", from: "", machine: { machine: block(1126), hatches: [energy(44), LV_INPUT_HATCH] } },
+  { what: "an industrial centrifuge up to speed", make: metal(2057), map: "multicentrifuge", from: "gregtech:gt.metaitem.01@3057", after: 1100, machine: { machine: block(15512), hatches: [energy(44, 2), LV_INPUT_BUS] } },
+  { what: "a steam grinder", make: metal(5032), map: "macerator", from: "", machine: { machine: block(31041) } },
+  { what: "an MV bending machine", make: metal(17305), map: "metalbender", from: metal(11305), machine: { machine: block(222) } },
+];
+
+/** An engine with a boost, a turbine, a boiler and a single block. */
+const GENERATORS: { what: string; after: number; trial: Record<string, unknown> }[] = [
+  { what: "a combustion engine with oxygen", after: 2200, trial: { machine: block(15533), burns: { item: "fluid:nitrofuel" }, with: [{ item: "fluid:oxygen" }] } },
+  { what: "a large steam turbine", after: 1200, trial: { machine: block(15524), burns: { item: "fluid:steam" }, rotor: { size: "large", material: "Titanium" } } },
+  { what: "a large bronze boiler", after: 800, trial: { machine: block(15529), burns: { item: "minecraft:coal@0" } } },
+  { what: "an LV combustion generator", after: 200, trial: { machine: block(1110), burns: { item: "fluid:nitrofuel" } } },
+];
+
+async function recipeFor(server: Half, { what, make, map, from }: (typeof RUNS)[number]): Promise<string> {
+  const { found } = await server.call<Found>("recipes/query", { items: [make], direction: "make", limit: 5000 });
+  const recipe = found[make]!.recipes.find((each) => shortMap(each.map) === map && (!from || each.inputs.some((input) => input.options.includes(from))));
+  if (!recipe) throw new Error(`There's no ${map} recipe for ${what}`);
+  return recipe.id;
+}
+
+/** The machines that try_machine tried, drawn by the client. It has to have each hatch that was tested. */
+async function checkModels(server: Half, client: Half) {
+  const wrong: string[] = [];
+  const all = [...(await Promise.all(RUNS.map(async (run) => ({ what: run.what, trial: { recipe: await recipeFor(server, run), ...run.machine } })))), ...GENERATORS];
+  for (const { what, trial } of all) {
+    const { model, hatches = {}, machine, blocks: tiered = [] } = await server.call<Tried>("recipes/try", { ...trial, model: true });
+    const { blocks, images } = await client.call<{ blocks: Record<string, number>; images: unknown[] }>("multiblock", { structure: model, pixels: 16 });
+    // Frame boxes come in a material, so a plain one is a mistake.
+    if (images.length !== 1 || !blocks[machine] || blocks["gregtech:gt.blockframes@0"] || tiered.some((block) => !blocks[block]) || !Object.entries(hatches).every(([hatch, count]) => blocks[hatch] === count)) wrong.push(`${what} has ${JSON.stringify(blocks)}, not ${JSON.stringify(hatches)}`);
+  }
+  say(!wrong.length, `The client draws those ${all.length} machines with every hatch and coil that was tested`, wrong.join("; "));
+}
+
+/** What try_machine says about machines, against the same ones built in the world. They run while everything else is tried. */
+async function buildRuns(server: Half, play: Half) {
+  for (const [i, run] of RUNS.entries()) {
+    const { what, after, machine } = run;
+    const built = await play.call<Tried & { error?: string }>("play/rates/build", { trial: { recipe: await recipeFor(server, run), ...machine }, to: [-90 + 30 * i, 150, -90], ...(after && { after }) });
+    if (!built.ticks) throw new Error(`${what}: ${built.error ?? problem(built)}`);
+  }
+  for (const [i, { what, after, trial }] of GENERATORS.entries()) {
+    const built = await play.call<Tried>("play/rates/build", { trial, to: [-90 + 30 * i, 150, -50], after });
+    if (!built.ticks) throw new Error(`${what}: ${problem(built)}`);
+  }
+}
+
+async function checkRuns(play: Half) {
+  type Run = { trial: Tried; done: boolean; ticks?: number; power?: number; uses?: Record<string, number>; makes?: Record<string, number>; at: string; result?: string };
+  let all: Run[] = [];
+  for (let i = 0; i < 200; i++) {
+    ({ all } = await play.call<{ all: Run[] }>("play/rates"));
+    if (all.every(({ done }) => done)) break;
+    await Bun.sleep(1000);
+  }
+  await play.call("play/rates", { clear: true });
+  const near = (a = 0, b = 0) => Math.abs(a - b) <= Math.max(0.01, Math.abs(b) * 0.001);
+  const wrong = all.slice(0, RUNS.length).flatMap(({ trial, ticks, power, uses = {}, at, result }, i) => {
+    const said = trial.uses ?? {};
+    const good = near(ticks, trial.ticks) && near(power, trial.eut ?? trial.steam) && [...new Set([...Object.keys(uses), ...Object.keys(said)])].every((item) => near(uses[item], said[item]));
+    return good ? [] : [`${RUNS[i]!.what} takes ${ticks} ticks, ${power} a tick and ${JSON.stringify(uses)}, not ${trial.ticks}, ${trial.eut ?? trial.steam} and ${JSON.stringify(said)} (${at}, ${result})`];
+  });
+  say(all.length === RUNS.length + GENERATORS.length && !wrong.length, `${RUNS.length} machines run just as try_machine says: ${RUNS.map(({ what }) => what).join(", ")}`, wrong.join("; "));
+
+  // A minute's worth of them, so one item more or less is that much in a second.
+  const close = (a = 0, b = 0) => Math.abs(a - b) <= Math.max(0.04, Math.abs(b) * 0.002);
+  const alike = (real: Record<string, number> = {}, said: Record<string, number> = {}) => [...new Set([...Object.keys(real), ...Object.keys(said)])].every((item) => close(real[item], said[item]));
+  const off = all.slice(RUNS.length).flatMap(({ trial, power, uses, makes, at, result }, i) => {
+    if (close(power, trial.generates) && alike(uses, trial.uses) && alike(makes, trial.makes)) return [];
+    return [`${GENERATORS[i]!.what} makes ${power} EU/t and ${JSON.stringify(makes)} on ${JSON.stringify(uses)}, not ${trial.generates} and ${JSON.stringify(trial.makes)} on ${JSON.stringify(trial.uses)} (${at}, ${result})`];
+  });
+  say(!off.length, `${GENERATORS.length} generators do too: ${GENERATORS.map(({ what }) => what).join(", ")}`, off.join("; "));
+}
+
 /** A tool the player carries, which has to stay as it is whatever the assistant tries. */
 async function checkCarried(play: Half, assistant: Client) {
   const ask = async (args: Record<string, unknown>) => ((await assistant.callTool({ name: "tinker_tools", arguments: args })).content as { text: string }[])[0]!.text;
@@ -477,6 +562,7 @@ async function run() {
     }
 
     await checkCounts("Live", config, server, spots, stock);
+    const running = await buildRuns(server, play).then(() => true, (error: Error) => void say(false, "Machines at work", error.message));
     const assistant = new Client({ name: "playground", version: "1" });
     await assistant.connect(new StdioClientTransport({ command: "bun", args: [join(root, "mcp/src/main.ts")], env: { ...(process.env as Record<string, string>), GTNH_ASSISTANT_CONFIG: configFile } }));
     for (const { what, tool, arguments: args, answer } of expected) {
@@ -518,6 +604,8 @@ async function run() {
       }
     }
 
+    if (running) await checkRuns(play).catch((error: Error) => say(false, "Machines at work", error.message));
+
     if (withClient) {
       let joined = false;
       for (let i = 0; i < 300 && !joined; i++) {
@@ -529,6 +617,7 @@ async function run() {
         await checkSorting(play, hands, spots, assistant).catch((error: Error) => say(false, "Sorting", error.message));
         await checkCarried(play, assistant).catch((error: Error) => say(false, "A carried tool", error.message));
         await checkBiomes(play, server, config, assistant).catch((error: Error) => say(false, "Biomes", error.message));
+        await checkModels(server, new Half("client", dirs.client, PORTS.client)).catch((error: Error) => say(false, "Models of machines", error.message));
         await checkVeins(play, new Half("client", dirs.client, PORTS.client), config, assistant).catch((error: Error) => say(false, "Veins", error.message));
       } else say(false, `Sorting: the client didn't join in 5 minutes. See ${join(here, "client.log")}`);
     } else console.log("  --   Sorting like a real click, a carried tool, ore veins and biomes on the map weren't checked. Add --client for that");

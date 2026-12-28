@@ -53,6 +53,10 @@ public final class Threads {
     static final class View {
         /** The inside of a {@code <GameScene>}. */
         String scene;
+        /** Where to look at the scene from, in degrees. From the northeast when there's none. */
+        Integer turn;
+        /** Starts as a button, for what the player didn't ask to see. */
+        boolean closed;
         String markdown;
         /** A PNG, in Base64. */
         String picture;
@@ -63,7 +67,7 @@ public final class Threads {
         /** @return the markdown, with a scene of this size */
         String markdown(int width, int height) {
             if (scene == null) return markdown;
-            return "<GameScene interactive={true} width=\"" + width + "\" height=\"" + height + "\">\n  " + scene + "\n</GameScene>";
+            return "<GameScene interactive={true} width=\"" + width + "\" height=\"" + height + "\"" + (turn == null ? "" : " rotateY={" + turn + "}") + ">\n  " + scene + "\n</GameScene>";
         }
 
         Map<String, String> assets() {
@@ -78,10 +82,20 @@ public final class Threads {
     static final class Part {
         String kind, text;
         View view;
+        /** What a tool part is made of. Older threads don't have it. */
+        List<Step> steps;
 
         boolean isTool() {
             return "tool".equals(kind);
         }
+    }
+
+    /** One thing the assistant looked up or did. */
+    static final class Step {
+        String text;
+        /** In milliseconds. {@code took} is null until it's done. */
+        long since;
+        Long took;
     }
 
     /** A question and its reply. */
@@ -94,6 +108,8 @@ public final class Threads {
         long started, ended;
         /** The options the player picked, for each question in the reply. Null when they didn't use the buttons. */
         List<List<Integer>> picked;
+        /** When the last bit of it came in. */
+        transient long heard;
 
         /** Whether the reply ends with something to choose. */
         boolean asks() {
@@ -274,6 +290,7 @@ public final class Threads {
         // Stopped, with a line still on its way.
         if (turn.ended != 0) return;
         if (change.has("size")) {
+            turn.heard = System.currentTimeMillis();
             int size = change.get("size").getAsInt();
             while (turn.parts.size() > size) turn.parts.removeLast();
             for (var each : change.getAsJsonArray("parts")) {

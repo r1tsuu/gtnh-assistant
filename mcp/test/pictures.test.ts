@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { createCanvas } from "@napi-rs/canvas";
 import { expect, test } from "bun:test";
 import type { Recipe } from "../src/api.ts";
-import { buildRows, drawMultiblock, rateRows } from "../src/diagrams.ts";
+import type { Tried } from "../src/machines.ts";
+import { buildRows, drawMultiblock } from "../src/diagrams.ts";
+import { chart, drawLine, turns } from "../src/flowchart.ts";
 import { around, drawMap, gridStep, mapFolder, mappedChunks } from "../src/map.ts";
 import { planBuild, planRate } from "../src/planner.ts";
 
@@ -19,10 +21,41 @@ test("a build plan's rows point at the step that makes each part", async () => {
   expect(rows[1]!.inputs).toEqual([{ item: "plate", amount: "6", from: 1 }, { item: "bar", amount: "6" }]);
 });
 
-test("a rate plan's rows start with the feeding machines", async () => {
-  const rows = rateRows(await planRate({ item: "box", machines: 1, make: ["plate"] }, book), mapName);
-  expect(rows.map((row) => [row.middle[0], row.outputs[0]!.item])).toEqual([["1 machine", "plate"], ["1 machine", "box"]]);
-  expect(rows[1]!.inputs[0]).toEqual({ item: "plate", amount: "3,600/h", from: 1 });
+test("a line's flowchart has each step and each ingredient once", async () => {
+  const line = await planRate({ item: "box", machines: 1, make: ["plate"] }, book);
+  const { nodes, edges } = chart(line);
+  expect(nodes.map(({ id }) => id).toSorted()).toEqual(["end", "raw bar", "step box", "step plate"]);
+  expect(nodes.find(({ id }) => id === "raw bar")).toEqual({ id: "raw bar", cell: { item: "bar", perHour: 10800 } });
+  expect(edges).toContainEqual({ from: "step plate", to: "step box", carries: { item: "plate", perHour: 3600 } });
+  // Two steps use it, so each arrow says how much.
+  expect(edges.filter(({ from }) => from === "raw bar").map(({ to, carries }) => [to, carries?.perHour])).toEqual([["step plate", 7200], ["step box", 3600]]);
+  const canvas = drawLine("Boxes", line, { name: (item) => item, icons: new Map(), mapName, shots: new Map() });
+  expect(canvas.height).toBeGreaterThan(400);
+  // A step that's short passes on what it makes, not what it was asked for.
+  const short = await planRate({ item: "box", machines: 1, make: ["plate"], setups: { plate: [{ machine: "x", count: 1 }] } }, book, async () => ({ machine: "x", name: "x", ticks: 20, uses: { bar: 0.5 }, makes: { plate: 0.25 } }));
+  expect(chart(short).edges).toContainEqual({ from: "step plate", to: "step box", carries: { item: "plate", perHour: 900 } });
+});
+
+test("what's recycled goes back up in the flowchart", async () => {
+  const of = (id: string, inputs: string[], outputs: string[]): Recipe => ({ id, map: "gregtech:wash", ticks: 20, inputs: inputs.map((item) => ({ options: [item], count: 1 })), outputs: outputs.map((item) => ({ item, count: 1 })) });
+  const wash = [of("wash", ["dirty", "acid"], ["clean", "slag"]), of("split", ["slag"], ["acid"])];
+  const known = { ...book, make: async (item: string) => wash.filter((each) => each.outputs[0]!.item === item), use: async (item: string) => wash.filter((each) => each.inputs.some(({ options }) => options.includes(item))) };
+  const line = await planRate({ item: "clean", perHour: 100, recycle: [{ item: "slag", recipe: wash[1]!.id, setups: [{ machine: "x" }] }], setups: { clean: [{ machine: "x" }] } }, known, async (_, id): Promise<Tried> => ({ machine: "x", name: "x", ticks: 20, ...(id === wash[1]!.id ? { uses: { slag: 1 }, makes: { acid: 2 } } : { uses: { dirty: 1, acid: 2 }, makes: { clean: 1, slag: 1 } }) }));
+  const { nodes, edges } = chart(line);
+  expect(nodes.map(({ id }) => id).toSorted()).toEqual(["end", "raw dirty", "step clean", "step recycle slag"]);
+  expect(edges).toContainEqual({ from: "step clean", to: "step recycle slag", carries: { item: "slag", perHour: 100 } });
+  expect(edges).toContainEqual({ from: "step recycle slag", to: "step clean", carries: { item: "acid", perHour: 200 }, back: true });
+  expect(drawLine("Clean", line, { name: String, icons: new Map(), mapName, shots: new Map() }).height).toBeGreaterThan(400);
+});
+
+test("a machine that several steps share is in the flowchart once", async () => {
+  const setups = { box: [{ machine: "x" }], plate: [{ machine: "x" }] };
+  const same = { ...book, make: async (item: string) => (await book.make(item)).map((recipe) => ({ ...recipe, map: "gregtech:same" })) };
+  const line = await planRate({ item: "box", perHour: 36, make: ["plate"], setups, share: true }, same, async (_, id): Promise<Tried> => ({ machine: "x", name: "x", ticks: 20, ...(id === "press" ? { uses: { bar: 2 }, makes: { plate: 1 } } : { uses: { bar: 1, plate: 1 }, makes: { box: 1 } }) }));
+  expect(line.pools).toMatchObject([{ isUsed: true, built: 1 }]);
+  // The first step of the chart is the machine, and the next one points to it.
+  expect(line.rates.map(({ item, groups }) => [item, turns(line).get(groups[0]!)?.turn])).toEqual([["box", 2], ["plate", 1]]);
+  expect(drawLine("Boxes", line, { name: String, icons: new Map(), mapName, shots: new Map() }).height).toBeGreaterThan(400);
 });
 
 test("the area fits its points and the grid stays readable", () => {

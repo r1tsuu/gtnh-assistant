@@ -32,6 +32,10 @@ public final class ServerHalf {
         api.route("/v1/items", request -> index().items());
         api.route("/v1/recipes/maps", request -> index().maps());
         api.route("/v1/recipes/query", request -> index().query(request));
+        api.route("/v1/recipes/try", request -> {
+            var recipes = index();
+            return api.onGameThread(() -> Trial.run(request, recipes));
+        });
         api.route("/v1/machines", request -> Machines.describe(request));
         api.route("/v1/worldgen", request -> api.onGameThread(Worldgen::all));
         api.route("/v1/biomes", request -> api.onGameThread(Worldgen::biomes));

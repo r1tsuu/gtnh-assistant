@@ -144,6 +144,11 @@ public final class LvBase {
         // Its hatches are missing.
         scene.machine(ItemList.Machine_Multi_BlastFurnace).at(22, 7).multiblock();
         scene.expect("It watches a machine work", "watch", "{\"position\": [-4, 69, 4], \"dimension\": 0, \"seconds\": 3}", "## Basic Macerator at -4, 69, 4\\n[^]*mProgresstime: goes up 20 a second");
+        scene.expect("It tries out a machine that's built", "plan_rate", "{\"item\": \"Crushed Iron Ore\", \"choose\": {\"Crushed Iron Ore\": \"macerator\"}, \"setups\": {\"Crushed Iron Ore\": [{\"position\": [-4, 69, 4]}]}}", "1 x Basic Macerator at -4, 69, 4, busy 100% [^]*\\nPower: ");
+        scene.expect("It counts hatches, coils and a mix of machines", "plan_rate",
+            "{\"item\": \"Steel Ingot\", \"per_hour\": 4000, \"choose\": {\"Steel Ingot\": \"blastfurnace\"}, \"setups\": {\"Steel Ingot\": [{\"machine\": \"Electric Blast Furnace\", \"hatches\": [{\"item\": \"HV Energy Hatch\", \"count\": 2}], \"blocks\": [\"HSS-G Coil Block\"], \"count\": 1}, {\"machine\": \"Electric Blast Furnace\", \"hatches\": [{\"item\": \"MV Energy Hatch\"}]}]}}",
+            "^Steel Ingot \\([^)]*\\): 4000/h\\n  1 x Electric Blast Furnace, busy [^]*HSS-G Coil Block[^]*Power: ");
+        scene.expect("It says what a machine is missing", "plan_rate", "{\"item\": \"Steel Ingot\", \"setups\": {\"Steel Ingot\": [{\"machine\": \"Electric Blast Furnace\"}]}}", "Electric Blast Furnace doesn't form: Missing Energy Hatch");
         scene.expect("It reads a machine's own fields", "live_values", "{\"position\": [22, 69, 7], \"dimension\": 0, \"find\": \"structureErrors\"}", "machine/structureErrors");
         scene.expect("It reads the settings a mod runs with", "live_values", "{\"of\": \"class\", \"class\": \"gregtech.common.config.Gregtech\", \"find\": \"machineExplosions\"}", "machines/machineExplosions: (true|false)");
         scene.expect("The server's own classes stay closed", "live_values", "{\"of\": \"class\", \"class\": \"net.minecraft.server.MinecraftServer\"}", "^Nothing in .* can be read$");

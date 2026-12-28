@@ -1,21 +1,21 @@
 // Diagrams of plans and multiblocks. Every number here comes from the planner or the game.
 import { type Canvas, createCanvas, type Image, loadImage, type SKRSContext2D } from "@napi-rs/canvas";
 import { COLOR, fit, font, sheet, slot } from "./pictures.ts";
-import type { Need, Plan, Rate } from "./planner.ts";
+import type { Need, Plan } from "./planner.ts";
 import { duration, rounded } from "./text.ts";
 
-type Look = { name: (item: string) => string; icons: ReadonlyMap<string, Image> };
-type Cell = { item: string; amount: string; from?: number };
-export type Row = { badge: string; inputs: Cell[]; middle: string[]; outputs: Cell[] };
+export type Look = { name: (item: string) => string; icons: ReadonlyMap<string, Image | Canvas> };
+export type Cell = { item: string; amount: string; from?: number };
+export type Row = { badge: string; inputs: Cell[]; middle: string[]; output: Cell };
 
-const PAD = 28;
+export const PAD = 28;
 const GAP = 10;
-const CELL = 100;
-const SLOT = 48;
-const CELL_HEIGHT = 104;
+export const CELL = 100;
+export const SLOT = 48;
+export const CELL_HEIGHT = 104;
 const MIDDLE = 150;
 
-const count = (value: number, item: string) => `${Number(rounded(value)).toLocaleString("en-US")}${item.startsWith("fluid:") ? " L" : ""}`;
+export const count = (value: number, item: string) => `${Number(rounded(value)).toLocaleString("en-US")}${item.startsWith("fluid:") ? " L" : ""}`;
 
 /** The rows of a build plan: one for each step, with the step an input comes from. */
 export function buildRows(plan: Plan, mapName: (map: string) => string): Row[] {
@@ -25,37 +25,22 @@ export function buildRows(plan: Plan, mapName: (map: string) => string): Row[] {
       badge: String(i + 1),
       inputs: step.uses.map((use) => ({ item: use.item, amount: count(use.count, use.item), ...(madeIn.has(use.item) && { from: madeIn.get(use.item)! }) })),
       middle: [mapName(step.recipe.map), `${step.times}x`, ...(step.recipe.ticks && step.recipe.map !== "crafting" ? [duration((step.recipe.ticks * step.times) / 20)] : [])],
-      outputs: [{ item: step.item, amount: count(step.makes, step.item) }],
+      output: { item: step.item, amount: count(step.makes, step.item) },
     };
     madeIn.set(step.item, i + 1);
     return row;
   });
 }
 
-/** The rows of a rate plan, with the feeding machines before what they feed. */
-export function rateRows(rates: Rate[], mapName: (map: string) => string): Row[] {
-  const order = rates.toReversed();
-  const madeIn = new Map(order.map((rate, i) => [rate.item, i + 1]));
-  return order.map((rate, i) => {
-    const whole = Math.ceil(rate.machines - 1e-9);
-    return {
-      badge: String(i + 1),
-      inputs: rate.uses.map((use) => ({ item: use.item, amount: `${count(use.perHour, use.item)}/h`, ...((madeIn.get(use.item) ?? i + 1) < i + 1 && { from: madeIn.get(use.item)! }) })),
-      middle: [`${whole} machine${whole === 1 ? "" : "s"}`, mapName(rate.recipe.map), `busy ${whole ? Math.round((rate.machines / whole) * 100) : 0}%`],
-      outputs: [{ item: rate.item, amount: `${count(rate.perHour, rate.item)}/h` }, ...rate.byproducts.map((each) => ({ item: each.item, amount: `${count(each.perHour, each.item)}/h` }))],
-    };
-  });
-}
-
 /** A name on up to two lines. */
-function wrapped(draw: SKRSContext2D, text: string, width: number): string[] {
+export function wrapped(draw: SKRSContext2D, text: string, width: number): string[] {
   const words = text.split(" ");
   let first = words.shift() ?? "";
   while (words.length && draw.measureText(`${first} ${words[0]}`).width <= width) first += ` ${words.shift()}`;
   return [fit(draw, first, width), ...(words.length ? [fit(draw, words.join(" "), width)] : [])];
 }
 
-function drawCell(draw: SKRSContext2D, x: number, y: number, cell: Cell, look: Look) {
+export function drawCell(draw: SKRSContext2D, x: number, y: number, cell: Cell, look: Look) {
   const name = look.name(cell.item);
   const middle = x + CELL / 2;
   slot(draw, middle - SLOT / 2, y, SLOT, name, look.icons.get(cell.item));
@@ -79,11 +64,11 @@ function drawCell(draw: SKRSContext2D, x: number, y: number, cell: Cell, look: L
   draw.textAlign = "left";
 }
 
-const rowHeight = (row: Row, across: number, outputs: number) => Math.max(Math.ceil(row.inputs.length / across), Math.ceil(row.outputs.length / outputs), 1) * CELL_HEIGHT + 14;
+const rowHeight = (row: Row, across: number) => Math.max(Math.ceil(row.inputs.length / across), 1) * CELL_HEIGHT + 14;
 
-function drawRow(draw: SKRSContext2D, x: number, y: number, width: number, row: Row, across: number, outputs: number, look: Look) {
-  const between = width - 44 - 8 - (across + outputs) * CELL;
-  const height = rowHeight(row, across, outputs);
+function drawRow(draw: SKRSContext2D, x: number, y: number, width: number, row: Row, across: number, look: Look) {
+  const between = width - 44 - 8 - (across + 1) * CELL;
+  const height = rowHeight(row, across);
   draw.fillStyle = COLOR.card;
   draw.beginPath();
   draw.roundRect(x, y, width, height, 8);
@@ -113,7 +98,7 @@ function drawRow(draw: SKRSContext2D, x: number, y: number, width: number, row: 
     draw.fillText(fit(draw, text, between - 12), left + between / 2, i ? line + i * 17 : line - 14);
   });
   draw.textAlign = "left";
-  row.outputs.forEach((cell, i) => drawCell(draw, left + between + (i % outputs) * CELL, y + 12 + Math.floor(i / outputs) * CELL_HEIGHT, cell, look));
+  drawCell(draw, left + between, y + 12, row.output, look);
 }
 
 const CARD = 62;
@@ -140,15 +125,14 @@ export type Section = { title: string; needs: Need[] };
 export function drawPlan(title: string, sections: Section[], rows: Row[], steps: string, foot: string, counted: boolean, look: Look): Canvas {
   const columns = rows.length > 7 ? 2 : 1;
   const across = Math.min(columns === 1 ? 8 : 4, Math.max(1, ...rows.map((row) => row.inputs.length)));
-  const outputs = Math.min(3, Math.max(1, ...rows.map((row) => row.outputs.length)));
-  const width = Math.max(PAD * 2 + (44 + (across + outputs) * CELL + MIDDLE + 8) * columns + GAP * (columns - 1), 720);
+  const width = Math.max(PAD * 2 + (44 + (across + 1) * CELL + MIDDLE + 8) * columns + GAP * (columns - 1), 720);
   const rowWidth = (width - PAD * 2 - GAP * (columns - 1)) / columns;
   const cards = Math.max(2, Math.floor((width - PAD * 2) / 300));
   const cardWidth = (width - PAD * 2 - GAP * (cards - 1)) / cards;
   const shown = sections.filter((section) => section.needs.length);
 
   // Down the first column, then the second, split where they come out most even.
-  const heights = rows.map((row) => rowHeight(row, across, outputs) + GAP);
+  const heights = rows.map((row) => rowHeight(row, across) + GAP);
   const total = heights.reduce((sum, each) => sum + each, 0);
   let split = rows.length;
   if (columns === 2) for (let i = 0, sum = 0; i < rows.length; i++) if ((sum += heights[i]!) >= total / 2) { split = i + 1; break; }
@@ -176,7 +160,7 @@ export function drawPlan(title: string, sections: Section[], rows: Row[], steps:
     const place = [y, y];
     rows.forEach((row, i) => {
       const column = i < split ? 0 : 1;
-      drawRow(draw, PAD + column * (rowWidth + GAP), place[column]!, rowWidth, row, across, outputs, look);
+      drawRow(draw, PAD + column * (rowWidth + GAP), place[column]!, rowWidth, row, across, look);
       place[column]! += heights[i]!;
     });
   }
@@ -216,7 +200,7 @@ export type Structure = {
 };
 type Tile = { label: string; canvas: Canvas };
 
-async function pictures({ images, size, pixels, machines }: Structure, look: Look): Promise<{ whole: Canvas; layers: Tile[] }> {
+export async function pictures({ images, size, pixels, machines }: Structure, look: Look): Promise<{ whole: Canvas; layers: Tile[] }> {
   let whole: Canvas | undefined;
   const layers: Tile[] = [];
   let before: { from: number; bytes: Buffer } | undefined;

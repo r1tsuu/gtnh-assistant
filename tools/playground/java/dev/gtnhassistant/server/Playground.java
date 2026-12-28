@@ -76,6 +76,12 @@ public final class Playground {
         api.route("/v1/play/veins", request -> api.onGameThread(() -> Digging.find(request, World.online(null))));
         api.route("/v1/play/biomes", request -> api.onGameThread(() -> biomes(request)));
         api.route("/v1/play/dig", request -> api.onGameThread(() -> Digging.dig(request)));
+        api.route("/v1/play/rates/build", request -> {
+            var recipes = PlaygroundRates.recipes();
+            return api.onGameThread(() -> PlaygroundRates.build(request, overworld(), recipes));
+        });
+        api.route("/v1/play/rates/machines", request -> PlaygroundRates.machines(request, PlaygroundRates.recipes()));
+        api.route("/v1/play/rates", request -> api.onGameThread(() -> PlaygroundRates.read(request, overworld())));
         api.route("/v1/play/reload", request -> PlaygroundReload.take(request.get("jar").getAsString(), request.get("folder").getAsString()));
         api.route("/v1/play/reloaded", request -> PlaygroundReload.state());
         FMLCommonHandler.instance().bus().register(this);
@@ -109,7 +115,9 @@ public final class Playground {
 
     @SubscribeEvent
     public void tick(TickEvent.ServerTickEvent event) {
-        if (event.phase == TickEvent.Phase.END) api.tick();
+        if (event.phase != TickEvent.Phase.END) return;
+        PlaygroundRates.tick();
+        api.tick();
     }
 
     /** The first time, in the middle of the base and looking at the chests. The game would put them somewhere near, such as on the roof. */

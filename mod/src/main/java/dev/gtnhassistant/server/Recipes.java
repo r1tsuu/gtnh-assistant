@@ -6,6 +6,8 @@ import com.google.gson.JsonObject;
 import dev.gtnhassistant.Api;
 import dev.gtnhassistant.GtnhAssistant;
 import dev.gtnhassistant.Stacks;
+import gregtech.api.GregTechAPI;
+import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.maps.FuelFrontend;
 import gregtech.api.util.GTOreDictUnificator;
@@ -64,6 +66,8 @@ final class Recipes {
     record Recipe(String id, String map, List<Input> inputs, List<Output> outputs, Integer ticks, Integer eut,
                   Integer special, Long start, Fuel fuel, List<String> flags) {}
 
+    record Source(RecipeMap<?> map, GTRecipe recipe) {}
+
     private final long started = System.nanoTime();
     private final List<Recipe> all = new ArrayList<>();
     private final Map<String, int[]> makes = new HashMap<>(), uses = new HashMap<>();
@@ -72,6 +76,8 @@ final class Recipes {
     private final Map<Object, String> oreLists = new IdentityHashMap<>();
     /** Equal lists of options, shared: ore dictionary lists repeat thousands of times. */
     private final Map<List<String>, List<String>> shared = new HashMap<>();
+    /** GregTech's own, by the ID each has here. */
+    final Map<String, Source> sources = new HashMap<>();
     private final Map<String, Integer> perMap = new TreeMap<>();
     private final Map<String, Integer> unreadable = new TreeMap<>();
     private final long millis;
@@ -93,7 +99,7 @@ final class Recipes {
         smelting();
         new TreeMap<>(RecipeMap.ALL_RECIPE_MAPS).forEach((name, map) -> {
             boolean fuels = map.getFrontend() instanceof FuelFrontend;
-            for (GTRecipe recipe : new ArrayList<>(map.getAllRecipes())) gregtech("gregtech:" + name, recipe, fuels);
+            for (GTRecipe recipe : new ArrayList<>(map.getAllRecipes())) gregtech(map, "gregtech:" + name, recipe, fuels);
         });
         index();
         shared.clear();
@@ -246,7 +252,7 @@ final class Recipes {
         }
     }
 
-    private void gregtech(String map, GTRecipe recipe, boolean isFuel) {
+    private void gregtech(RecipeMap<?> from, String map, GTRecipe recipe, boolean isFuel) {
         var inputs = new ArrayList<Input>();
         var outputs = new ArrayList<Output>();
         ItemStack[][] others = recipe instanceof GTRecipe.GTRecipe_WithAlt alternatives ? alternatives.mOreDictAlt : null;
@@ -290,6 +296,12 @@ final class Recipes {
         // The special value is what a fuel gives, and that has its own field.
         Integer special = recipe.mSpecialValue == 0 || isFuel ? null : recipe.mSpecialValue;
         add(map, inputs, outputs, recipe.mDuration, recipe.mEUt, special, start, isFuel ? fuel(recipe) : null, flags);
+        sources.put(all.getLast().id, new Source(from, recipe));
+    }
+
+    /** Null when it isn't one of GregTech's. */
+    Source source(String id) {
+        return sources.get(id);
     }
 
     /** As NEI shows it: a cell counts as the fluid in it, and an item gives a thousand times the number it has. */
@@ -377,7 +389,10 @@ final class Recipes {
         if (name != null) into.put(key, name);
     }
 
-    /** Every item and fluid known, as {@code [key, name, ore names...]}. */
+    /**
+     * Every item and fluid known, as {@code [key, name, ore names...]}. {@code old} has the machines that a newer one
+     * of the same name took over from. Those only still exist for where they're built already.
+     */
     Object items() {
         var out = new ArrayList<List<String>>(names.size());
         names.forEach((key, name) -> {
@@ -385,7 +400,9 @@ final class Recipes {
             row.addAll(ores.getOrDefault(key, Set.of()));
             out.add(row);
         });
-        return Map.of("items", out);
+        var old = new ArrayList<String>();
+        for (IMetaTileEntity machine : GregTechAPI.METATILEENTITIES) if (machine != null && machine.getClass().getSimpleName().endsWith("Legacy")) old.add(Stacks.key(machine.getStackForm(1)));
+        return Map.of("items", out, "old", old);
     }
 
     Object maps() {

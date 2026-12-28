@@ -3,7 +3,9 @@
 
 import { wikiLink } from "./wiki.ts";
 
-export type Part = { kind: "text" | "tool"; text: string } | { kind: "view"; text: string; view: object };
+/** One tool call. `since` is when it started, and `took` is there once it's done. Both in milliseconds. */
+export type Doing = { text: string; since: number; took?: number };
+export type Part = { kind: "text"; text: string } | { kind: "tool"; text: string; steps: Doing[] } | { kind: "view"; text: string; view: object };
 
 /** The only tags that go through. Any other < is a plain character. */
 const TAGS = /^<(\/?)(ItemLink|ItemImage|RecipesFor|details|summary|br)\b[^<>]*?(\/?)>/;
@@ -141,8 +143,10 @@ type Call = { name: string; input: Record<string, unknown> };
 
 const said = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim().slice(0, 40) : "");
 
-/** What a tool call looked at or did, for the line between two pieces of text. */
+/** What a tool call looks at or does, in Claude's own words when it gave them. */
 export function describe({ name, input }: Call): string {
+  const own = typeof input.doing === "string" ? input.doing.replace(/\s+/g, " ").trim().replace(/\.+$/, "") : "";
+  if (own) return own.length > 80 ? `${own.slice(0, 77).trimEnd()}...` : own;
   const item = said(input.item) || said(input.machine) || said(input.text);
   // A key says less to a player than a plain word.
   const about = /\w/.test(item) && !/^[^\s:]+:.+/.test(item) ? item : "";
@@ -185,6 +189,8 @@ export function describe({ name, input }: Call): string {
       return about ? `Read recipes for ${about}` : "Read recipes";
     case "plan_build":
       return "Planned a build";
+    case "try_machine":
+      return "Tried out machines";
     case "plan_rate":
       return "Worked out machine counts";
     case "find_in_world":
@@ -219,7 +225,7 @@ export function describe({ name, input }: Call): string {
 
 /** A reply as it comes in: stretches of text, with tool calls and what they show between them. */
 export class Reply {
-  private readonly stretches: ({ text: string } | { calls: Map<string, string> } | { title: string; view: object })[] = [];
+  private readonly stretches: ({ text: string } | { calls: Map<string, Doing> } | { title: string; view: object })[] = [];
   private finished = false;
 
   /** @param pages the guide pages a link can go to */
@@ -240,13 +246,21 @@ export class Reply {
   call(id: string, call: Call) {
     // The question itself shows up.
     if (call.name === "mcp__gtnh__ask_user") return;
+    const doing: Doing = { text: describe(call), since: Date.now() };
     let last = this.stretches.at(-1);
     if (last && "text" in last && !last.text.trim()) {
       this.stretches.pop();
       last = this.stretches.at(-1);
     }
-    if (last && "calls" in last) last.calls.set(id, describe(call));
-    else this.stretches.push({ calls: new Map([[id, describe(call)]]) });
+    if (last && "calls" in last) last.calls.set(id, doing);
+    else this.stretches.push({ calls: new Map([[id, doing]]) });
+  }
+
+  done(id: string) {
+    for (const stretch of this.stretches) {
+      const doing = "calls" in stretch ? stretch.calls.get(id) : undefined;
+      if (doing) doing.took ??= Date.now() - doing.since;
+    }
   }
 
   /** The line would say it was done, so it goes. */
@@ -269,9 +283,10 @@ export class Reply {
     return [...this.stretches.filter((stretch) => !asks(stretch)), ...this.stretches.filter(asks)].flatMap((stretch): Part[] => {
       if ("text" in stretch) return textParts(stretch.text, this.finished || stretch !== this.stretches.at(-1), this.pages);
       if ("view" in stretch) return [{ kind: "view", text: stretch.title, view: stretch.view }];
-      const done = [...new Set(stretch.calls.values())];
-      if (!done.length) return [];
-      return [{ kind: "tool", text: done.length > 3 ? `${done.slice(0, 3).join(", ")} and ${done.length - 3} more` : done.join(", ") }];
+      const steps = [...stretch.calls.values()];
+      if (!steps.length) return [];
+      const kinds = [...new Set(steps.map(({ text }) => text))];
+      return [{ kind: "tool", text: steps.length > 1 ? `${steps.length} steps: ${kinds.join(", ")}` : kinds[0]!, steps: steps.map((step) => ({ ...step })) }];
     });
   }
 }

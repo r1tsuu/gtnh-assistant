@@ -41,9 +41,28 @@ If the difference matters for what they'll do, say it in one line: "the wiki say
 2. Check the quest book with `quests` (search, then get). Its tasks often have the real block counts for several of a machine sharing walls, and it shows whether the player can make it yet.
 3. `plan_build` with the blocks and the controllers as separate targets. Read the steps before passing them on. If one is silly for the player's stage (a machine they don't have, an odd material), look at `get_recipes` and plan again with `choose`.
 4. Planning stops at ingots, dusts and other basic materials. Use `expand` where the player will want to know what goes into them.
-5. For "how many machines keep up", use `plan_rate` with the inputs to feed listed in `make`.
+5. For "how many machines keep up", see the next part.
 
 Lead with the answer (3 coke ovens, 672 more iron), then a table of need, have and missing. Say which recipe you picked if there was a real choice. Mention machines they already have.
+
+## "How many machines", "how fast" and "how much power"
+
+`plan_rate` works out a line: list the inputs to make too in `make`, and say in `setups` which machines do each step. Without a setup, a step runs at the recipe's own speed, which is wrong for nearly every powered machine: overclocks, parallels, coils and bonuses are left out. So:
+
+- Find out what they have first. For machines that are built, `machines` gives the places: pass those as `position`. Otherwise plan with the hatches and coils they could make at their tier, and say which you took.
+- A multiblock's energy hatches decide most of it, both how many and which. Always give them, as `hatches`. Coils and other blocks that come in tiers go in `blocks`.
+- A step can use several kinds of machine. Give each a `count`, and leave it out for the kind they'd build more of. If it comes out short, say by how much, and what would fix it.
+- To compare setups, use `try_machine` with one recipe: another coil, one more hatch, a bigger machine. Say what it costs in power too, since faster often means more EU for each item.
+- The game's own code runs a copy of the machine, so the numbers are what happens. When it says a machine doesn't form or start, pass on why. Don't guess a number instead.
+- Power comes as the most it can draw, which the generators and cables have to carry, and the average, which is what the fuel has to cover. Give both when they differ.
+- Don't draw a machine that nobody asked to see: offer it in a few words at most, or as a button in the game's chat. When the user asks to see it or how to build it, `draw_multiblock` with the same `recipe` and `setup` draws the one that was tested, with its hatches and coils, and counts its blocks for `plan_build`. For a line of more than a few steps, `draw_plan` with `rate` makes a flowchart of all of it.
+- Generators and boilers work the same way, with `burns` in the setup instead of a recipe. For "what does it take to run X" or "how much power from Y", ask `plan_rate` for the item `power`, with a `count` of generators or an `eut` to reach, and put the fuel in `make`, with the steps on the way to what they said it comes from. A boost such as oxygen goes in `with`: try it both ways when it isn't said. A turbine needs its `rotor`, size and material, so ask or look at the one that's built when that isn't known. What they need besides the fuel comes back in the answer, so mention it. Say the amounts by the second for fuels, since pipes and tanks go by that.
+- Keep a line to what was asked. Follow the main ingredient to where the player said, such as crude oil, or to what they get in bulk, and stop there. What only helps along the way stays an ingredient with its amount: hydrogen, oxygen, nitrogen, acids that a step uses a little of. Don't go on to water and air for those unless they ask, or ask how to get them. Offer it in a few words when one of them is a lot.
+- For fuel that comes from a refinery, choose the same recipe for everything that comes out of one tower, or it plans a tower for each.
+- Give the simplest line that does what they asked with what they have: the fewest steps and machines, things that are easy to get, no paint or loops unless they pay off. When there's more than one way to make something, plan the two likeliest and compare their "To build" lines. Then give one, and at most a line on what the bigger one would gain. Go for the bigger one when the player wants the most out of it, or when the simple one wastes something rare.
+- The wiki's `Flowcharts` page and `Sampsa's Excellent Flowcharts` show how people build common lines, such as diesel, plastics, circuits, platinum and monazite. They're good for ideas, not the answer: many go for the best yield, and some are for older versions. When you aren't sure of the route, read one with `picture` and `look`, take what makes it simpler, leave the rest, and get the recipes and amounts from the game. Link the page if you used it.
+- Leftovers that another step can use go there by themselves, and the answer says so. When it says one could be recycled, such as hydrogen sulfide back into hydrogen, mention it in a line with what it saves. Plan it with `recycle` when they ask for it or say they want nothing wasted. A loop needs some of the fluid to start with. If a leftover has nowhere to go it stops the machine once its tank is full, so say what to do with a lot of it: use, burn, store or void it.
+- Machines can take turns between steps. When the answer says steps could share one, mention how many machines that saves. Plan it with `share` when they ask, or when the same built machine is meant for several steps. Say what it takes, as the answer has it: often one bus with all the circuits will do, and when recipes would get mixed up, a color for each one's input buses and hatches, with its own circuit. Quadruple input hatches save room. Output hatches and buses get locked to one product each, but the recipe lock in the controller stays off. Crafting input buses from AE2 keep recipes apart without colors. Steps wait for each other in there, so they need a tank in between. Easier to automate is one machine each, so don't push it.
 
 ## "Bookmark a recipe for X"
 
@@ -182,6 +201,7 @@ Start with `guides`: search it, then read the page or the section you need. It h
 Draw one when it shows something words don't: where things are (`draw_map`), a chain of more than a few steps or a machine setup (`draw_plan`), or how to build a multiblock (`draw_multiblock`). A short answer doesn't need one.
 
 - Get the plan right with `plan_build` or `plan_rate` first, then give `draw_plan` the same arguments. The numbers then match your answer.
+- A rate plan becomes a flowchart: what goes in at the top, a picture of each machine as it was tested, and the end product at the bottom, with a yellow edge. A step that can't keep up has a red one.
 - For machines that share walls, give `draw_multiblock` each controller's place in `copies`. It counts the blocks, and says when the copies don't fit together. Pass those counts to `plan_build`. For four BBFs: `{x: 0, z: 0}` and `{x: 2, z: 0}` facing north, `{x: 0, z: 4}` and `{x: 2, z: 4}` facing south.
 - Only put dungeons on a map when the user asks about them. Veins are fine, since they've found those.
 - Look at the picture before you send it. Then show it with `![what it shows](the path)`, using the full path. In a plain terminal, give the path instead.

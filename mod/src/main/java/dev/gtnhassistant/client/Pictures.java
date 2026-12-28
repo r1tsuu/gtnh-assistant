@@ -22,10 +22,12 @@ import dev.gtnhassistant.Api;
 import dev.gtnhassistant.GtnhAssistant;
 import dev.gtnhassistant.Stacks;
 import gregtech.api.GregTechAPI;
+import gregtech.common.blocks.BlockFrameBox;
 import gregtech.common.tileentities.machines.multi.MTEBrickedBlastFurnace;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -39,12 +41,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import javax.imageio.ImageIO;
+import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraftforge.common.util.Constants;
 import net.minecraftforge.oredict.OreDictionary;
 import org.apache.logging.log4j.Level;
 import org.lwjgl.opengl.GL11;
@@ -143,7 +147,8 @@ final class Pictures {
      * {@code {"item": "gregtech:gt.blockmachines@140", "tier": 1, "view": "ne", "layers": false, "hatches": true,
      * "pixels": 48, "copies": [{"x": 0, "y": 0, "z": 0, "facing": "north"}]}}. A copy's place is its controller's.
      * With {@code layers}, each layer from above comes after the whole. Set {@code pictures} to false for only the facts,
-     * and {@code model} for the blocks as a structure GuideNH reads.
+     * and {@code model} to true for the blocks as a structure GuideNH reads. With {@code structure}, which is one of
+     * those, it's what gets drawn, and none of what says how to build it counts.
      */
     static Object multiblock(Api api, JsonObject request) throws Exception {
         Path folder = Files.createTempDirectory("gtnh-assistant");
@@ -194,6 +199,55 @@ final class Pictures {
 
     private static Scene drawMultiblock(JsonObject request, Path folder) throws Exception {
         Nei.inWorld();
+        var facts = new LinkedHashMap<String, Object>();
+        var blocks = request.has("structure") ? read(request.get("structure").getAsString()) : build(request, facts);
+        if (blocks.isEmpty()) throw new Api.Refused(422, "The structure is empty");
+
+        // GuideNH's own levels start at y 0, and copies may go below it.
+        int lowest = blocks.keySet().stream().mapToInt(Spot::y).min().getAsInt();
+        var level = new GuidebookLevel();
+        try {
+            var counts = new TreeMap<String, Integer>();
+            var rows = new TreeMap<Integer, Map<String, Integer>>();
+            for (var entry : blocks.entrySet()) {
+                Spot spot = entry.getKey();
+                var block = entry.getValue().block;
+                GuidebookPreviewBlockPlacer.place(level, spot.x, spot.y - lowest, spot.z, block.getBlock(), block.getMeta(), block.getTileTag(), block.getBlockId());
+                counts.merge(entry.getValue().key, 1, Integer::sum);
+                rows.computeIfAbsent(spot.y - lowest, none -> new TreeMap<>()).merge(entry.getValue().key, 1, Integer::sum);
+            }
+            boolean pictures = !request.has("pictures") || request.get("pictures").getAsBoolean();
+            if (pictures) level.prepareForStaticExport();
+
+            var view = StructureLibExportView.parse(request.has("view") ? request.get("view").getAsString() : "ne").withOverrides(degrees(request, "yaw"), degrees(request, "pitch"), null, null, null, null);
+            int pixels = Math.clamp(number(request, "pixels", 48), 8, 128);
+            var shots = new ArrayList<Shot>();
+            if (pictures) shots.add(shoot(level, view, pixels, GuidebookSceneLayerSelection.all(), "all", folder));
+            if (pictures && request.has("layers") && request.get("layers").getAsBoolean()) {
+                for (int y : rows.keySet()) shots.add(shoot(level, ABOVE, pixels, GuidebookSceneLayerSelection.eachLayer(y), String.valueOf(y), folder));
+            }
+
+            int[] bounds = level.getBounds();
+            facts.put("size", List.of(bounds[3] - bounds[0] + 1, bounds[4] - bounds[1] + 1, bounds[5] - bounds[2] + 1));
+            facts.put("blocks", counts);
+            facts.put("layers", rows);
+            facts.put("pixels", pixels);
+            // Controllers, hatches and buses sit in the walls, so a view from above doesn't show their faces.
+            var machines = new ArrayList<Map<String, Object>>();
+            blocks.forEach((spot, built) -> {
+                if (built.key.startsWith("gregtech:gt.blockmachines@")) machines.add(Map.of("item", built.key, "x", spot.x - bounds[0], "y", spot.y - lowest, "z", spot.z - bounds[2]));
+            });
+            facts.put("machines", machines);
+            if (request.has("model") && request.get("model").getAsBoolean()) facts.put("model", model(blocks, bounds, lowest));
+            return new Scene(shots, facts);
+        } finally {
+            level.clear();
+            level.close();
+        }
+    }
+
+    /** What StructureLib builds, with each copy in its place. */
+    private static Map<Spot, Built> build(JsonObject request, Map<String, Object> facts) throws Exception {
         if (!request.has("item")) throw new Api.Refused(400, "Needs item");
         String key = request.get("item").getAsString();
         ItemStack controller = Stacks.stack(key);
@@ -239,54 +293,28 @@ final class Pictures {
                 if (there != null && !there.key.equals(each.key)) clashes.add(spot.x + "," + spot.y + "," + spot.z + ": " + there.key + " and " + each.key);
             }
         }
-        if (blocks.isEmpty()) throw new Api.Refused(422, "The structure is empty");
+        facts.put("clashes", clashes);
+        facts.put("filled", filled(footprints, blocks.keySet()));
+        facts.put("warnings", warnings);
+        facts.put("fillsItself", fillsItself);
+        return blocks;
+    }
 
-        // GuideNH's own levels start at y 0, and copies may go below it.
-        int lowest = blocks.keySet().stream().mapToInt(Spot::y).min().getAsInt();
-        var level = new GuidebookLevel();
-        try {
-            var counts = new TreeMap<String, Integer>();
-            var rows = new TreeMap<Integer, Map<String, Integer>>();
-            for (var entry : blocks.entrySet()) {
-                Spot spot = entry.getKey();
-                var block = entry.getValue().block;
-                GuidebookPreviewBlockPlacer.place(level, spot.x, spot.y - lowest, spot.z, block.getBlock(), block.getMeta(), block.getTileTag(), block.getBlockId());
-                counts.merge(entry.getValue().key, 1, Integer::sum);
-                rows.computeIfAbsent(spot.y - lowest, none -> new TreeMap<>()).merge(entry.getValue().key, 1, Integer::sum);
-            }
-            boolean pictures = !request.has("pictures") || request.get("pictures").getAsBoolean();
-            if (pictures) level.prepareForStaticExport();
-
-            var view = StructureLibExportView.parse(request.has("view") ? request.get("view").getAsString() : "ne").withOverrides(degrees(request, "yaw"), degrees(request, "pitch"), null, null, null, null);
-            int pixels = Math.clamp(number(request, "pixels", 48), 8, 128);
-            var shots = new ArrayList<Shot>();
-            if (pictures) shots.add(shoot(level, view, pixels, GuidebookSceneLayerSelection.all(), "all", folder));
-            if (pictures && request.has("layers") && request.get("layers").getAsBoolean()) {
-                for (int y : rows.keySet()) shots.add(shoot(level, ABOVE, pixels, GuidebookSceneLayerSelection.eachLayer(y), String.valueOf(y), folder));
-            }
-
-            int[] bounds = level.getBounds();
-            var facts = new LinkedHashMap<String, Object>();
-            facts.put("size", List.of(bounds[3] - bounds[0] + 1, bounds[4] - bounds[1] + 1, bounds[5] - bounds[2] + 1));
-            facts.put("blocks", counts);
-            facts.put("layers", rows);
-            facts.put("pixels", pixels);
-            // Controllers, hatches and buses sit in the walls, so a view from above doesn't show their faces.
-            var machines = new ArrayList<Map<String, Object>>();
-            blocks.forEach((spot, built) -> {
-                if (built.key.startsWith("gregtech:gt.blockmachines@")) machines.add(Map.of("item", built.key, "x", spot.x - bounds[0], "y", spot.y - lowest, "z", spot.z - bounds[2]));
-            });
-            facts.put("machines", machines);
-            facts.put("clashes", clashes);
-            facts.put("filled", filled(footprints, blocks.keySet()));
-            facts.put("warnings", warnings);
-            facts.put("fillsItself", fillsItself);
-            if (request.has("model") && request.get("model").getAsBoolean()) facts.put("model", model(blocks, bounds, lowest));
-            return new Scene(shots, facts);
-        } finally {
-            level.clear();
-            level.close();
+    /** The other way around from {@link #model}. */
+    private static Map<Spot, Built> read(String structure) throws Exception {
+        NBTTagCompound root = GuideTextNbtCodec.readStructureNbt(structure.getBytes(StandardCharsets.UTF_8));
+        NBTTagList palette = root.getTagList("palette", Constants.NBT.TAG_COMPOUND), placed = root.getTagList("blocks", Constants.NBT.TAG_COMPOUND);
+        var blocks = new LinkedHashMap<Spot, Built>();
+        for (int i = 0; i < placed.tagCount(); i++) {
+            var entry = placed.getCompoundTagAt(i);
+            int[] at = entry.getIntArray("pos");
+            String name = palette.getCompoundTagAt(entry.getInteger("state")).getString("Name");
+            Block block = Block.getBlockFromName(name);
+            if (at.length != 3 || block == null || block == Blocks.air) continue;
+            var one = new StructureLibImportResult.PlacedBlock(at[0], at[1], at[2], block, entry.getInteger("meta"), entry.hasKey("nbt") ? entry.getCompoundTag("nbt") : null, name);
+            blocks.put(new Spot(at[0], at[1], at[2]), new Built(one, item(one)));
         }
+        return blocks;
     }
 
     private static String model(Map<Spot, Built> blocks, int[] bounds, int lowest) {
@@ -324,6 +352,8 @@ final class Pictures {
     private static String item(StructureLibImportResult.PlacedBlock placed) {
         var tag = placed.getTileTag();
         if (tag != null && tag.hasKey("mID")) return "gregtech:gt.blockmachines@" + tag.getInteger("mID");
+        // It says it drops one without a material.
+        if (placed.getBlock() instanceof BlockFrameBox frame) return Stacks.key(frame.getStackForm(1, placed.getMeta()));
         Item item = Item.getItemFromBlock(placed.getBlock());
         if (item == null) return placed.getBlockId() + "@" + placed.getMeta();
         return Stacks.key(new ItemStack(item, 1, placed.getBlock().damageDropped(placed.getMeta())));

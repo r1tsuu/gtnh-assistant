@@ -103,7 +103,18 @@ export async function icons(keys: Iterable<string>, client: Half | undefined, di
 }
 
 /** An item in its slot, or the first letters of its name when there's no icon. */
-export function slot(draw: SKRSContext2D, x: number, y: number, size: number, name: string, icon: Image | undefined) {
+/** Power has no item to show. */
+export function bolt(): Canvas {
+  const canvas = createCanvas(64, 64);
+  const draw = canvas.getContext("2d");
+  draw.fillStyle = COLOR.accent;
+  draw.beginPath();
+  for (const [x, y] of [[37, 4], [14, 36], [30, 36], [25, 60], [50, 26], [34, 26]] as const) draw.lineTo(x, y);
+  draw.fill();
+  return canvas;
+}
+
+export function slot(draw: SKRSContext2D, x: number, y: number, size: number, name: string, icon: Image | Canvas | undefined) {
   draw.fillStyle = COLOR.slot;
   draw.beginPath();
   draw.roundRect(x, y, size, size, 5);

@@ -19,7 +19,6 @@ It should also handle "how do I make X", "what uses X", "where did I put X", "wh
 - Placing or breaking blocks, making items, running commands, submitting quest tasks or claiming rewards. All it writes is NEI bookmarks, the assistant's pages, the depleted marks on VisualProspecting's map, and where the items in your chests are.
 - Blueprints or a web app.
 - Singleplayer worlds. The target is a server and a client on the same machine.
-- Overclocking, parallels and power use in rate math.
 
 ## Decisions
 
@@ -71,6 +70,7 @@ Everything is a `POST` with a JSON body. The mod hands over whole lists, and the
 | `/v1/health` | Pack version, world folder, players online, recipe counts |
 | `/v1/items` | Every item and fluid: key, name and ore dictionary names |
 | `/v1/recipes/query` | Recipes that make or use some items, optionally from one map |
+| `/v1/recipes/try` | How long a machine takes for a recipe, on how much power, and what goes in and comes out, or why it doesn't run. For a generator or a boiler, what it makes out of a fuel and whatever else it needs. With `model`, also the blocks of the machine it tried |
 | `/v1/recipes/maps` | Recipe maps with counts, and the crafting classes it couldn't read |
 | `/v1/machines` | A machine's tooltip, where the server can read it |
 | `/v1/worldgen` | What can generate on each planet: ore veins with layers, heights and weights, small ores, and underground fluids |
@@ -137,7 +137,7 @@ Each recipe gets an ID made from its content, so a choice stays valid across res
 | `/v1/veins/mark` | Marks some of them as depleted, or takes the mark off |
 | `/v1/blocks` | What some blocks are called, how hard they are, and whether they're stone, fluid or falling |
 | `/v1/icons` | Item and fluid icons as PNGs, up to 256 at once |
-| `/v1/multiblock` | A multiblock from one side, and each layer from above, with its blocks counted |
+| `/v1/multiblock` | A multiblock from one side, and each layer from above, with its blocks counted. StructureLib's example, or the blocks from `/v1/recipes/try` |
 | `/v1/view` | Tries out a model or some markdown for the chat, without showing it |
 | `/v1/page` | Keeps a page and tells the player with a note in the corner. The same ID replaces the old one |
 
@@ -174,11 +174,13 @@ The client sends each question to the server half's `/v1/chat`, with the token f
 - When Claude needs a choice or a yes, it calls `ask_user`, and the player gets a button for each option. The tool returns right away and the answer ends there. What the player picks is their next message, so they can also type something else, or come back to it tomorrow. The question always goes last in the answer.
 - The player picks the model and how long it thinks next to Send. That goes along with each question, and Claude Code's own default is used until then. Each answer says which model wrote it. The models to choose from are in the mod's config, so a new one doesn't need a new mod.
 - An answer that comes while the chat is closed shows a small note in the corner for seven seconds, over any screen: a tick, a question mark when it needs a choice, or an exclamation mark when it failed, and the thread's title. `H` opens that thread. Nothing is written in the game's chat.
+- While Claude works, each tool call has a line of its own that says what it's for, blue while it runs, with the time next to those that take two seconds or more. The words are Claude's: in the chat every tool also takes a `doing`. Without it, the line says what kind of tool it was. Once there's text after them, they fold into one line, and a click opens it.
 - `Table` goes around GuideNH's tables, which have all columns equally wide. It fits the columns to what's in them and stripes the rows.
 - Claude Code gets the gtnh tools and nothing else: no shell, files, web or settings of the user's.
 - What to show goes right in the answer: `show_here` for models and flowcharts, `draw_map` and `draw_plan` for pictures. The prompt has Claude make a page only when the player asks for one.
 - `chat.ts` gives the MCP server a folder, in `GTNH_CHAT_VIEWS`. The tools leave a view there, and once a tool is done `chat.ts` puts it in the answer as a part of its own. Pictures go along as Base64, because the client can't read this folder.
-- A model is a GuideNH scene. `show_here` uses GuideNH's own StructureLib import for one multiblock, which has the sliders. Copies that share walls, a Bricked Blast Furnace (its structure has lava in it) and blocks Claude places itself go as a structure file. Each is tried in the client first, and one with errors is refused.
+- A model starts as a small button that opens it in place, and it's only open right away when the player asked to see it. Drawings from `draw_map` and `draw_plan` are always open.
+- A model is a GuideNH scene. `show_here` uses GuideNH's own StructureLib import for one multiblock, which has the sliders. Copies that share walls, a Bricked Blast Furnace (its structure has lava in it), a machine as it was tested and blocks Claude places itself go as a structure file. Each is tried in the client first, and one with errors is refused.
 - The wheel only zooms a model that was clicked, so scrolling through the chat never changes one. Models let go of their worlds when the chat closes.
 - The skill is part of the prompt, along with rules for a small screen and for asking before a big move.
 - A thread goes on with the same Claude Code conversation. Several threads can work at once.
@@ -202,7 +204,8 @@ The client sends each question to the server half's `/v1/chat`, with the token f
 | `wiki` | Find pages on the GTNH wiki by title, and read them live |
 | `machine_info` | A machine's tooltip, and a multiblock's blocks |
 | `plan_build` | Full material list for some targets, minus what you have |
-| `plan_rate` | How many machines keep up with a target rate |
+| `plan_rate` | How many machines keep up with a target rate, and the power for the whole line. Or how many generators, with their fuel's line |
+| `try_machine` | How fast a machine with these hatches and coils, or one that's built, really runs a recipe, or how much a generator makes of its fuel |
 | `find_in_world` | Items, machines or structures across the whole world |
 | `list_owned` | Everything you own |
 | `machines` | What your machines are doing right now, why one stopped, and what feeds what: how power is made, or the line that some ore goes through |
@@ -227,8 +230,8 @@ The client sends each question to the server half's `/v1/chat`, with the token f
 | `ask_user` | A question with a button for each option. Only in the game's chat |
 | `show_page` | A page inside the game, with recipes, models and flowcharts |
 | `draw_map` | A map with bases, machines, dungeons, ore veins, the player or any other places, or with the ground colored by biome |
-| `draw_plan` | A build or rate plan with item icons |
-| `draw_multiblock` | A multiblock, its layers, and several of them sharing walls. Not in the game's chat, which has `show_here` |
+| `draw_plan` | A build plan with item icons, or a whole line as a flowchart |
+| `draw_multiblock` | A multiblock, its layers, and several of them sharing walls, or one with the hatches and coils of a plan. Not in the game's chat, which has `show_here` |
 | `search_source`, `read_source` | Look up how something works in the 2.9.3 code |
 
 Every answer says where its data came from (live server, NEI, save file or source) and, for the save, how old it is. Long lists are cut, and say by how much. When something is offline, the tool names what's missing and doesn't fall back to a guess.
@@ -246,11 +249,32 @@ Every answer says where its data came from (live server, NEI, save file or sourc
 
 It returns a table of need, have and missing, plus the crafting steps in order and the recipe IDs for bookmarks.
 
-`plan_rate` uses the recipe's base duration. v1 says so in its result, because powered machines overclock.
+`plan_rate` goes from the end product down, and adds up what every step needs before it works out the machines for it, so one step can feed several others. Each step has one or more setups. Kinds with a count add up, one kind without a count fills the rest, and when that's not enough it says how short the step is and what the line gets to. Peak power has every machine running, and the average counts how busy each one is. A step without a setup runs at the recipe's own speed, and the answer says so. When one recipe makes two things that the line needs, such as light and heavy fuel, both come out of the same machines, and what's too much of either is left over.
 
-It ranks crafting first, then smelting, then machines by voltage. Among those it prefers parts that are owned or basic materials.
+Leftovers go to any step that can use them before more of the same is made or brought in. `recycle` adds a step that takes all of a leftover and turns it into something else, and that goes back into the line too. Since a loop feeds the steps it came from, all of them are worked out together, over and over until nothing changes. A loop that gives back more than it takes never gets there, and that's an error. The answer also looks for leftovers that one more step would turn into something the line needs, and says how much that saves.
+
+`share` puts steps with the same setup in one machine. A multiblock looks through its inputs by color and starts the first recipe that has everything. When no other recipe runs on what all the steps take together, circuits included, they can use the same buses and hatches. Otherwise it takes as few colors as keep them apart, the least busy steps first, and a bus with their circuits for each. Then the game tries that machine with the hatches of all of them, and with quadruple input hatches when those don't fit. The trial's own tanks have no bottom, so it also says how much each hatch holds: every hatch is big enough for one go of any of the recipes, and for the machine to keep up. A setup with hatches that are too small gets a warning. A machine that stands in the world and does several steps counts as shared without asking. Peak power has only one of its recipes running. "To build" adds up the machines, steps and things to bring in, so that two ways to make something can be compared.
+
+Power can be the end product too, with generators as its setups. What they burn is an ingredient like any other, so the plan goes on to where the fuel comes from, and says what's left once the line has run itself.
+
+`plan_build` ranks crafting first, then smelting, then machines by voltage. Among those it prefers parts that are owned or basic materials.
 
 Block counts come from `draw_multiblock`, which also covers several machines sharing walls. Without the client, the assistant should check for a quest with real counts, or give the unshared number and say sharing lowers it.
+
+### Trying out machines
+
+Overclocks, parallels, coil heat and bonuses differ from machine to machine, and GregTech has over a hundred multiblocks. So nothing here knows how any of them works. `/v1/recipes/try` puts a copy of the machine in a world that only exists in memory, gives it more than enough of the recipe's inputs, lets GregTech's own code start it, and reads what it took and how long it will run.
+
+- **A built machine** is copied from the world block by block as its structure check looks at them, with its hatches, coils, mode, limits and maintenance problems. The real one is never touched.
+- **A planned one** is built by StructureLib, as a hologram projector would. Then its hatches go in by trying: the structure check stops at the first wrong block, so it gets further with a hatch where one belongs. Energy hatches have to be asked for. Buses, mufflers, maintenance hatches and special ones are added when it won't form without, along with a hatch for each fluid of the recipe and a bus for its items, and the answer lists them. Glass is as good as the best hatch unless it's given.
+- **Machines that get faster as they run** go on in there until nothing changes for 90 seconds of game time. The answer has the speed they end at, how long that takes, and how slow they start.
+- **Batch mode** bundles short runs, and is on by default. The rate is measured with it, and the time and parallels shown are for a single run.
+- **Chances** come from up to 5,000 runs. When those fit the recipe's own chances, it uses those. When they don't, the machine has odds of its own, and the measured ones count.
+- **Generators and boilers** burn a fuel, and often have no recipe that says what they do with it. So they run in there tick by tick until their output has been steady for a while, and then what goes in and what comes out is counted for six minutes of game time, an hour for a single block. They get as much as they take, or a given flow, and a turbine gets what its rotor is best at. A fluid it asks for and doesn't go without, such as lubricant, is added, and one it does without is mentioned. Of the dynamo hatches it gets the smallest that carries its power, unless they're given. One that's too small makes it explode, which costs nothing in there.
+- **Its blocks** can come along, for a model or a picture of what was tested. Hatches go in the first places that take them, the ones in view from the northeast before the others, and face out. Of a built machine, it's the blocks its structure check looked at, as they stand. Only the numbers in a block's data go along: what it is, where it faces, its casing. Not what's in it, or whose it is.
+- It runs on the game's thread. Most take a few milliseconds, the largest up to 1.5 s, and then it gives up looking for places. Answers for planned machines are kept.
+
+When a machine doesn't form or start, the answer is GregTech's own reason, never a guess.
 
 ### Guides
 
@@ -292,7 +316,7 @@ For odd behavior there's `inspect`, then `watch`, `logs`, the source code for th
 The assistant picks what to show, and code places every icon and number. Each tool saves a PNG in `.local/images` and returns its path, along with a copy for the assistant to look at.
 
 - **Maps** are JourneyMap's own tiles from the client's folder, stitched together. The right world is the one with the ID in the server's `config/JourneyMapServer/<world>.cfg`. If JourneyMap has no map with that ID, the tool says so and doesn't use another world's. Ground without a tile is hatched.
-- **Plans** come from the same planner as `plan_build` and `plan_rate`. An item without an icon shows its initials, and the answer says why. Icons are kept in `.local/icons`, so delete that folder after changing the resource pack.
+- **Plans** come from the same planner as `plan_build` and `plan_rate`. A rate plan is a flowchart, laid out by [dagre](https://github.com/dagrejs/dagre), with each step and each ingredient in it once. Machines with a setup get a picture of the one that was tested. One that several steps share is drawn once, with the hatches of all of them, and its other steps get a small dashed card that points to it. Without the client, it's the plan without those. An item without an icon shows its initials, and the answer says why. Icons are kept in `.local/icons`, so delete that folder after changing the resource pack.
 - **Multiblocks** are built by StructureLib, the way the game's own preview does it. Controllers and hatches show their icons in the layer views, since their faces are on the side. Copies are placed by their controllers. The tool reports spots where two copies need different blocks, and where one fills a gap another leaves.
 
 - **Biomes** go over the map as colors, with a list beside it and a name on each patch that has room for one.
@@ -423,7 +447,7 @@ While it runs, saving the mod's Java puts it into the game in one or two seconds
 - Old builds stay in memory until the game closes.
 - It's only in the playground's own mod, so a game you play never does this.
 
-`bun run playground` runs the checks there instead: counting, moving, sorting, following the pipes, finding the dungeon, comparing the biomes in the save with the game's, and 2,000 random Tinkers' tools with what a real Tool Forge makes. It takes about a minute. `--client` starts the client too, compares sorting with a real click, looks at a tool the player carries, compares the biomes on its map with the game's, and checks the ore veins: it puts some on the player's map in three dimensions, digs known amounts out of them, and marks two.
+`bun run playground` runs the checks there instead: counting, moving, sorting, following the pipes, finding the dungeon, comparing the biomes in the save with the game's, and 2,000 random Tinkers' tools with what a real Tool Forge makes. It also builds eleven machines in the air, from a blast furnace to a steam turbine, and compares how they really run with what `try_machine` says. It takes under three minutes. `--client` starts the client too, has it draw those eleven machines and counts their hatches, compares sorting with a real click, looks at a tool the player carries, compares the biomes on its map with the game's, and checks the ore veins: it puts some on the player's map in three dimensions, digs known amounts out of them, and marks two.
 
 The usual scene is `lv-base`: a storage hall, a row of LV machines, a bricked blast furnace, and an electric one that isn't finished. Nine hot solar boilers feed two steam turbines, which charge the batteries for the LV machines, and fifteen more feed a line of steam multiblocks that turns copper ore into dust. It all runs from the start, on water from a Water Reservoir. `--scene full-chests` has three chests that need a barrel. To make another, describe it with builders in `tools/playground/java/dev/gtnhassistant/playground/scenes` and add it to `Scenes.java`:
 
@@ -459,6 +483,8 @@ On an offline test server with a copy of a real world, and a 2.9.3 client with n
 | A page with seven mistakes planted in it | Not sent, and all seven came back |
 | 383 random batches of moves and sorts over seven kinds of container and a player, with NBT items | No item gained, lost or changed. All 247 refusals left every slot as it was |
 | `bun run playground`: 30 blocks of storage with 54 items in them | Live and from the save, every total is right. Linked storage counts once, creative storage as nothing |
+| `/v1/recipes/try` against the same machines built in the world, 27 kinds from single blocks to a Mega Chemical Reactor, each for three runs | 26 take the same ticks, power and inputs to the last one. The Industrial Centrifuge was measured while it was still speeding up, and it matches once it's up to speed. So do the Fluid Shaper, the Mass Solidifier and the Endothermic Fridge, which do that too |
+| The same for the 159 multiblocks that run GregTech recipes, with two energy hatches, some coils and nothing else said | 114 give numbers. The other 45 say what's missing: an item in the controller, better glass, more power to start, or the bigger machine they're part of. Most are from late in the game |
 | Saving the mod's Java while `bun run dev` runs: a text in the chat, a new field, a new class with a route, code both halves use, a scene, and a mistake | In the game after 1.2 to 1.6 s, and gone again when undone. The mistake is shown and changes nothing. After several of those, a question with a model still works, and both sides close as usual |
 | The roguelike dungeon next to the playground's base | Found, in three worlds generated from the same seed |
 | `bun run dev` with nothing downloaded | In the game in under 2 minutes, with the resource packs and the shader. Closing the game stops the server |
@@ -469,6 +495,7 @@ On an offline test server with a copy of a real world, and a 2.9.3 client with n
 | 15 of the earlier batches with a container made to throw or drop an item halfway | Every slot put back |
 | Asking in the chat: streaming, follow-ups, stopping, two threads at once | Works, at 854 x 480 and 1920 x 1080 |
 | Models in the chat: an Electric Blast Furnace, four BBFs sharing walls, a Tinkers' smeltery placed block by block | Right there in the answer. Turning, zooming, clicking and dragging sliders, Expand and Esc work, and they're still there after a restart |
+| `/v1/recipes/try` with a fuel, against a combustion engine with oxygen, a steam turbine, a boiler and a combustion generator built in the world, each for a minute | The same power, fuel, oxygen, lubricant, water and steam |
 | A drawn plan, a map and a flowchart in the chat | Shown in the answer. The plan opens full screen, zooms and moves |
 | "How does cable loss work" and "my EBF keeps stopping halfway" in the chat | Answered from the pack's guides, with a link that opens the real page. Esc goes back to the chat |
 | Chest links after "Sort my chests": one, three at once, five in one link, one in the Nether | Outlined through walls with their names. They sit at the screen's edge when they're behind you, and opening a chest clears it. Works with Complementary shaders too |
@@ -531,8 +558,10 @@ Use these as test cases. The recipes are confirmed against the 2.9.3 server.
 - **What's in AE2 cells isn't counted.** Neither is anything else that isn't an inventory slot, a fluid, a drawer, a JABBA barrel or a GregTech digital chest.
 - **Lexica Botania pages have no ingredients in NEI,** so things like Terrasteel need the source search.
 - **NEI lookups run on the client's game thread.** They took 50 to 450 ms each, so expect a hitch.
+- **`try_machine` can't do every machine.** It needs a GregTech recipe or a fuel, so furnace recipes in a Multi Smelter and the Assembly Line's own recipes aren't in there, and neither are miners, pumps and solar panels. Machines that only run as part of something bigger, such as purification units and Nano Forge modules, don't start on their own. Some want an item in the controller (`holds`), or in a special bus, which can't be given yet.
+- **It doesn't count what's around a machine.** Whether the buses keep up, the outputs have room and the cables carry the power is up to the player.
 - **Recipe ranking is a heuristic.** It gives sensible chains for early game. Later stages haven't been tried.
-- **Pictures of multiblocks show one way to build them.** Hatches are examples, and coils and other tiered blocks are the lowest tier unless `tier` says otherwise. The game can still refuse a layout of shared walls that looks fine here.
+- **Pictures of multiblocks show one way to build them.** Hatches are examples, and coils and other tiered blocks are the lowest tier unless `tier` or a `setup` says otherwise. The game can still refuse a layout of shared walls that looks fine here.
 - **Maps only show what JourneyMap has drawn,** which is what the player's client has seen.
 - **Chests in unloaded chunks can't be changed.** Someone has to be near them. AE2, ender chests, Infinity Chests and GregTech's own storage can't either. Compacting drawers aren't supported at all, since the pack turns them off.
 - **How much of a vein is mined is a guess.** A quarry and a cave look the same, tunnels that take more stone than ore come out low, and it's as old as the last save.
@@ -548,6 +577,6 @@ Use these as test cases. The recipes are confirmed against the 2.9.3 server.
 ## Later
 
 - Open a quest page, or bookmark a quest's items.
-- Overclocking and power in rate math.
+- One machine shared between several recipes in a rate plan.
 - More structures from the save, and the fluid fields on the VisualProspecting map.
 - Singleplayer worlds.

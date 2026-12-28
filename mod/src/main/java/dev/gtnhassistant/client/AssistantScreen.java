@@ -29,10 +29,12 @@ import java.awt.Desktop;
 import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
@@ -70,6 +72,10 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
     /** Around what a card shows, and its title's height. */
     private static final int INSET = 5, BAR = 17;
     private static final int TALLEST_PICTURE = 300;
+    /** From one step of the assistant's work to the next, and how many of them show while it's at it. */
+    private static final int STEP = 12, LIVE_STEPS = 6;
+    /** With no text for this many milliseconds, the assistant is on to something else. */
+    private static final int QUIET = 900;
     /** The only website a link can go to. */
     private static final String WIKI = "wiki.gtnewhorizons.com";
     private static final List<String> IDEAS = List.of("Sort my chests", "What should I do next?", "Which quest rewards can I claim?");
@@ -101,6 +107,8 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
     private final Map<Threads.Part, Compiled> documents = new IdentityHashMap<>();
     /** The open thread's pictures. One that can't be read is null. */
     private final Map<Threads.Part, PictureScreen.Texture> pictures = new IdentityHashMap<>();
+    /** The views that start as a button, and the steps, that got clicked. */
+    private final Set<Threads.Part> opened = Collections.newSetFromMap(new IdentityHashMap<>());
     /** What's picked for each question that isn't sent yet. */
     private final Map<Threads.Part, List<List<Integer>>> picking = new IdentityHashMap<>();
     private final List<Spot> spots = new ArrayList<>();
@@ -169,6 +177,7 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
     private void forget() {
         letGo();
         documents.clear();
+        opened.clear();
         picking.clear();
         for (var picture : pictures.values()) if (picture != null) picture.delete();
         pictures.clear();
@@ -567,12 +576,15 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
             y += 13 + GAP;
             for (var part : turn.parts) {
                 if (part.isTool()) {
-                    if (draw && visible(y, 9)) tool(shorten(part.text, wide - 14), x, y, SOFT);
-                    y += 9 + GAP;
+                    y += drawSteps(part, working && part == turn.parts.getLast(), x, wide, y, draw) + GAP;
                     continue;
                 }
                 if (part.view != null && part.view.ask != null) {
                     y = drawAsk(turn, part, x, wide, y, draw) + GAP;
+                    continue;
+                }
+                if (part.view != null && part.view.closed && !opened.contains(part)) {
+                    y += drawClosed(part, x, wide, y, draw) + GAP;
                     continue;
                 }
                 if (part.view != null) {
@@ -584,8 +596,8 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
                 if (draw && visible(y - PADDING, tall)) draw(document, x - PADDING, y - PADDING, wide + 2 * PADDING);
                 y += Math.max(0, tall - 2 * PADDING) + GAP;
             }
-            if (working && (turn.parts.isEmpty() || !"text".equals(turn.parts.getLast().kind))) {
-                if (draw && visible(y, 9)) tool("Thinking" + ".".repeat((int) (System.currentTimeMillis() / 400 % 4)), x, y, DIM);
+            if (working && isThinking(turn)) {
+                if (draw && visible(y, 9)) tool("Thinking" + dots(), x, y, DIM);
                 y += 9 + GAP;
             }
             if (turn.error != null) {
@@ -607,6 +619,58 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
     private void tool(String text, int x, int y, int color) {
         drawRect(x + 2, y + 2, x + 5, y + 5, color);
         fontRendererObj.drawString(text, x + 12, y, color);
+    }
+
+    private static String dots() {
+        return ".".repeat((int) (System.currentTimeMillis() / 400 % 4));
+    }
+
+    /** Whether nothing else shows that it's still going: no step that runs, and no text coming in. */
+    private static boolean isThinking(Threads.Turn turn) {
+        if (turn.parts.isEmpty()) return true;
+        var last = turn.parts.getLast();
+        if (last.isTool()) return last.steps == null || last.steps.stream().allMatch(step -> step.took != null);
+        return !"text".equals(last.kind) || System.currentTimeMillis() - turn.heard > QUIET;
+    }
+
+    /**
+     * What the assistant did between two pieces of text. While it's at it, that's a line for each step. After that it's
+     * one line, and a click shows the rest. @return its height
+     */
+    private int drawSteps(Threads.Part part, boolean isLive, int x, int wide, int y, boolean draw) {
+        int count = part.steps == null ? 0 : part.steps.size(), top = y;
+        boolean isOpen = opened.contains(part);
+        if (!isLive || count == 0) {
+            if (draw && visible(y, 9)) {
+                boolean over = count > 1 && buttonInside(x, y - 2, wide, 13, false, mouse(), () -> {
+                    if (!opened.remove(part)) opened.add(part);
+                    following = false;
+                });
+                int color = over ? TEXT : SOFT;
+                if (count > 1) fontRendererObj.drawString(isOpen ? "-" : "+", x + 1, y, color);
+                else drawRect(x + 2, y + 2, x + 5, y + 5, color);
+                fontRendererObj.drawString(isOpen ? count + " steps" : shorten(part.text, wide - 14), x + 12, y, color);
+            }
+            if (!isOpen) return 9;
+            y += STEP;
+        }
+        int left = isLive ? x : x + 12, from = isLive ? Math.max(0, count - LIVE_STEPS) : 0;
+        if (from > 0) {
+            if (draw && visible(y, 9)) fontRendererObj.drawString("+ " + from + " before that", left + 12, y, DIM);
+            y += STEP;
+        }
+        for (var step : part.steps.subList(from, count)) {
+            boolean runs = isLive && step.took == null;
+            if (draw && visible(y, 9)) {
+                long took = step.took != null ? step.took : runs ? System.currentTimeMillis() - step.since : 0;
+                String time = took < 2000 ? "" : time(took);
+                int room = x + wide - left - 14 - (time.isEmpty() ? 0 : fontRendererObj.getStringWidth(time) + 10);
+                tool(shorten(step.text, room - (runs ? 8 : 0)) + (runs ? dots() : ""), left, y, runs ? BLUE : SOFT);
+                if (!time.isEmpty()) fontRendererObj.drawString(time, x + wide - fontRendererObj.getStringWidth(time), y, DIM);
+            }
+            y += STEP;
+        }
+        return y - top - (STEP - 9);
     }
 
     private static String time(long millis) {
@@ -714,6 +778,22 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
         toEnd();
     }
 
+    /** The button for a view that isn't open. @return its height */
+    private int drawClosed(Threads.Part part, int x, int wide, int y, boolean draw) {
+        if (!draw || !visible(y, 16)) return 16;
+        String label = shorten("Show " + part.text, wide - 16);
+        int room = fontRendererObj.getStringWidth(label) + 16;
+        boolean over = buttonInside(x, y, room, 16, false, mouse(), () -> {
+            opened.add(part);
+            // It opens where the button was, instead of moving up with the end of the thread.
+            following = false;
+        });
+        var state = over ? Skin.State.LIT : Skin.State.NORMAL;
+        Skin.button(x, y, room, 16, state);
+        fontRendererObj.drawStringWithShadow(label, x + 8, y + 4, state.label());
+        return 16;
+    }
+
     /** A card with a model, a picture or something else to look at. @return its height */
     private int drawView(Threads.Part part, int x, int wide, int y, boolean draw) {
         int room = wide - 2 * INSET, tall;
@@ -742,7 +822,16 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
         drawRect(x + 1, y + 1, x + wide - 1, y + whole - 1, 0xC0101012);
         String action = "Expand";
         int actionX = x + wide - 7 - fontRendererObj.getStringWidth(action);
-        fontRendererObj.drawString(shorten(part.text, actionX - x - 16), x + 7, y + 5, TEXT);
+        int titleEnd = actionX;
+        if (part.view.closed) {
+            titleEnd -= 14 + fontRendererObj.getStringWidth("Hide");
+            boolean over = buttonInside(titleEnd - 5, y, actionX - titleEnd, BAR, false, mouse, () -> {
+                opened.remove(part);
+                following = false;
+            });
+            fontRendererObj.drawString("Hide", titleEnd, y + 5, over ? TEXT : SOFT);
+        }
+        fontRendererObj.drawString(shorten(part.text, titleEnd - x - 16), x + 7, y + 5, TEXT);
         if (part.view.picture == null || picture != null) {
             var texture = picture;
             Runnable expand = () -> {

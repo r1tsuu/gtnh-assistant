@@ -69,7 +69,7 @@ test("tool calls go between the text, and repeated ones show once", () => {
   reply.finish();
   expect(reply.parts()).toEqual([
     { kind: "text", text: "Looking." },
-    { kind: "tool", text: "Looked in your chests, Sorted chests" },
+    { kind: "tool", text: "3 steps: Looked in your chests, Sorted chests", steps: ["Looked in your chests", "Looked in your chests", "Sorted chests"].map((text) => ({ text, since: expect.any(Number) })) },
     { kind: "text", text: "Done" },
   ]);
 });
@@ -84,7 +84,7 @@ test("a view goes where it was made, and stays the same object", () => {
   const parts = reply.parts();
   expect(parts).toEqual([
     { kind: "text", text: "Here it is." },
-    { kind: "tool", text: "Made a preview" },
+    { kind: "tool", text: "Made a preview", steps: [{ text: "Made a preview", since: expect.any(Number) }] },
     { kind: "view", text: "EBF", view: { scene: "<X />" } },
     { kind: "text", text: "It needs 16 coils." },
   ]);
@@ -105,6 +105,15 @@ test("a question goes last, without a line that says it was asked", () => {
     { kind: "text", text: "Nothing moved yet." },
     { kind: "view", text: "Move them?", view: { ask } },
   ]);
+});
+
+test("each step says what it's for, and how long it took once it's done", () => {
+  const reply = new Reply();
+  reply.call("1", { name: "mcp__gtnh__plan_rate", input: { doing: "Checking if one reactor is enough." } });
+  const running = reply.parts();
+  reply.done("1");
+  expect(running).toEqual([{ kind: "tool", text: "Checking if one reactor is enough", steps: [{ text: "Checking if one reactor is enough", since: expect.any(Number) }] }]);
+  expect(reply.parts()).toMatchObject([{ steps: [{ took: expect.any(Number) }] }]);
 });
 
 test("a call that failed isn't listed as done", () => {

@@ -1,5 +1,6 @@
 // Every item the server knows, for turning words into item keys and back.
 import type { Found, Half, Recipe } from "./api.ts";
+import { POWER } from "./machines.ts";
 import type { Book } from "./planner.ts";
 
 export type Item = { key: string; name: string; ores: string[] };
@@ -8,7 +9,8 @@ export class Items {
   private readonly byKey = new Map<string, Item>();
   private readonly kinds = new Map<string, string[]>();
   private readonly all: Item[];
-  constructor(items: Item[]) {
+  /** `old` has the machines that a newer one of the same name took over from. */
+  constructor(items: Item[], private readonly old: ReadonlySet<string> = new Set()) {
     for (const item of items) this.byKey.set(item.key, item);
     // `@*` stands for any damage. It's how a recipe asks, not an item to find.
     this.all = items.filter((item) => !item.key.endsWith("@*"));
@@ -26,12 +28,12 @@ export class Items {
   variants = (option: string): string[] => (option.endsWith("@*") ? (this.kinds.get(option.slice(0, -2)) ?? [option]) : [option]);
 
   static async load(server: Half): Promise<Items> {
-    const { items } = await server.call<{ items: string[][] }>("items");
-    return new Items(items.map(([key, name, ...ores]) => ({ key: key!, name: name!, ores })));
+    const { items, old } = await server.call<{ items: string[][]; old?: string[] }>("items");
+    return new Items(items.map(([key, name, ...ores]) => ({ key: key!, name: name!, ores })), new Set(old));
   }
 
   /** A tool's damage is its wear, so a damage nobody listed goes by the new one's name. */
-  name = (key: string): string => this.byKey.get(key)?.name ?? this.byKey.get(key.replace(/@\d+$/, "@0"))?.name ?? key;
+  name = (key: string): string => this.byKey.get(key)?.name ?? this.byKey.get(key.replace(/@\d+$/, "@0"))?.name ?? (key === POWER ? "Power" : key);
   ores = (key: string): readonly string[] => this.byKey.get(key)?.ores ?? [];
 
   /** The best matches first. All the words must be in the name, the key or an ore name. */
@@ -61,6 +63,8 @@ export class Items {
     if (this.byKey.has(`${given}@0`)) return `${given}@0`;
     const named = this.all.filter((item) => item.name.toLowerCase() === given.toLowerCase());
     if (named.length === 1) return named[0]!.key;
+    const current = named.filter((item) => !this.old.has(item.key));
+    if (current.length === 1) return current[0]!.key;
     // Many mods bring their own Steel Ingot. GregTech's, or else the game's own, is the one recipes use.
     for (const mod of ["gregtech:", "minecraft:"]) {
       const main = named.filter((item) => item.key.startsWith(mod));
@@ -76,6 +80,7 @@ export class Items {
 /** The planner's view of the server's recipes, each item asked for once. */
 export class ServerBook implements Book {
   private readonly made = new Map<string, Promise<Recipe[]>>();
+  private readonly used = new Map<string, Promise<Recipe[]>>();
   /** `owned` adds the item keys nobody lists: a worn tool's damage fits a recipe that takes any. */
   constructor(private readonly server: Half, private readonly items: Items, private readonly owned: Iterable<string> = []) {}
 
@@ -85,11 +90,13 @@ export class ServerBook implements Book {
   }
   name = (item: string) => this.items.name(item);
   ores = (item: string) => this.items.ores(item);
-  make(item: string): Promise<Recipe[]> {
-    let recipes = this.made.get(item);
+  make = (item: string) => this.ask(item, "make", this.made);
+  use = (item: string) => this.ask(item, "use", this.used);
+  private ask(item: string, direction: "make" | "use", known: Map<string, Promise<Recipe[]>>): Promise<Recipe[]> {
+    let recipes = known.get(item);
     if (!recipes) {
-      recipes = this.server.call<Found>("recipes/query", { items: [item], limit: 5000 }).then(({ found }) => (found[item]?.recipes ?? []).map((recipe) => this.spelledOut(recipe)));
-      this.made.set(item, recipes);
+      recipes = this.server.call<Found>("recipes/query", { items: [item], direction, limit: 5000 }).then(({ found }) => (found[item]?.recipes ?? []).map((recipe) => this.spelledOut(recipe)));
+      known.set(item, recipes);
     }
     return recipes;
   }

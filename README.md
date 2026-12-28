@@ -9,7 +9,7 @@ Ask Claude about GT New Horizons or your own world, and get the answer from the 
 
 *Real answers, with the waiting sped up. Click for the full video, with sound.*
 
-It looks up recipes, quests, guides, the GTNH wiki, what you own, what your machines are doing, what's left in the ore veins you've found, which planet has which ores and fluids, and where the nearest biome of a kind is. It finds out why something acts oddly, works out the best Tinkers' tools and modifiers for you, plans builds, and draws maps and 3D models. If you ask, it also adds NEI bookmarks, marks veins as depleted, and moves or sorts the items in your chests. It never places blocks, makes items or runs commands.
+It looks up recipes, quests, guides, the GTNH wiki, what you own, what your machines are doing, what's left in the ore veins you've found, which planet has which ores and fluids, and where the nearest biome of a kind is. It finds out why something acts oddly, works out the best Tinkers' tools and modifiers for you, plans builds, production lines and power plants with your real machines' speed and power, and draws maps and 3D models. If you ask, it also adds NEI bookmarks, marks veins as depleted, and moves or sorts the items in your chests. It never places blocks, makes items or runs commands.
 
 ## Install
 

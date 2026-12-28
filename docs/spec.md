@@ -384,6 +384,15 @@ What's already in `config.json` is kept, so to look for a base again, take `base
 
 The world is a real GTNH one, always from the same seed, so everyone gets the same land and a roguelike dungeon at the same spot, 100 blocks southeast of the base. Only its rooms differ. It's generated once, 700 blocks across, and each run starts from a copy. `--keep` continues in the last one instead. It's creative and peaceful, so spawners don't spawn. For other land, change `[world]` in `tools/pack.toml`.
 
+While it runs, saving the mod's Java puts it into the game in one or two seconds, the playground's scenes too. Tools, the chat's rules and the skill never needed that, since each question starts them anew.
+
+- Java can't load a class twice, so each build gets a package of its own, such as `dev.gtnhassistant.r3`. `PlaygroundReload` stops everything of ours that listens to the game or has a port, and starts the new build the way the game starts a mod. So there's no mix of old and new code, and new classes, fields and routes work.
+- Only the half that changed is started again. An open chat opens again, and an answer that's being written ends with an error when the server's half changes. The server reads the recipes again, which takes about a second.
+- When it doesn't build, the errors are shown and the game keeps the last one.
+- Resources, such as the language file, the mod's settings and `PlaygroundReload` itself still need a restart.
+- Old builds stay in memory until the game closes.
+- It's only in the playground's own mod, so a game you play never does this.
+
 `bun run playground` runs the checks there instead: counting, moving, sorting, following the pipes, finding the dungeon, and comparing 2,000 random Tinkers' tools with what a real Tool Forge makes. It takes about a minute. `--client` starts the client too, compares sorting with a real click, looks at a tool the player carries, and checks the ore veins: it puts some on the player's map in three dimensions, digs known amounts out of them, and marks two.
 
 The usual scene is `lv-base`: a storage hall, a row of LV machines, a bricked blast furnace, and an electric one that isn't finished. Nine hot solar boilers feed two steam turbines, which charge the batteries for the LV machines, and fifteen more feed a line of steam multiblocks that turns copper ore into dust. It all runs from the start, on water from a Water Reservoir. `--scene full-chests` has three chests that need a barrel. To make another, describe it with builders in `tools/playground/java/dev/gtnhassistant/playground/scenes` and add it to `Scenes.java`:
@@ -420,6 +429,7 @@ On an offline test server with a copy of a real world, and a 2.9.3 client with n
 | A page with seven mistakes planted in it | Not sent, and all seven came back |
 | 383 random batches of moves and sorts over seven kinds of container and a player, with NBT items | No item gained, lost or changed. All 247 refusals left every slot as it was |
 | `bun run playground`: 30 blocks of storage with 54 items in them | Live and from the save, every total is right. Linked storage counts once, creative storage as nothing |
+| Saving the mod's Java while `bun run dev` runs: a text in the chat, a new field, a new class with a route, code both halves use, a scene, and a mistake | In the game after 1.2 to 1.6 s, and gone again when undone. The mistake is shown and changes nothing. After several of those, a question with a model still works, and both sides close as usual |
 | The roguelike dungeon next to the playground's base | Found, in three worlds generated from the same seed |
 | `bun run dev` with nothing downloaded | In the game in under 2 minutes, with the resource packs and the shader. Closing the game stops the server |
 | "What are my machines doing right now?", "how is my power generated rn?" and "which machines process ore?" in the playground's chat | One tool call each, in under 10 seconds. Right about the four steps of the ore line, the steam from boilers to turbines to batteries, what's idle and why the EBF stopped, each with a link. It also noticed that the scene made less steam than it used, which was true |

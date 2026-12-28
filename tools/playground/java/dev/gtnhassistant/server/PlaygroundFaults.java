@@ -22,7 +22,7 @@ final class PlaygroundFaults {
 
     /** A block without a name can't be saved, and that's how the playground looks into it. */
     static void register() {
-        for (var broken : List.of(BrokenChest.class, BrokenBarrel.class, BrokenDrawers.class)) GameRegistry.registerTileEntity(broken, "playground" + broken.getSimpleName());
+        for (var broken : List.of(BrokenChest.class, BrokenBarrel.class, BrokenDrawers.class)) GameRegistry.registerTileEntity(broken, broken.getName());
     }
 
     /** Breaks at one write, counted down, and works again after it. Either it throws, or it quietly loses an item. */

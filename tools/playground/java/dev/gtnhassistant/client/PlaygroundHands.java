@@ -11,6 +11,7 @@ import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import dev.gtnhassistant.Api;
+import dev.gtnhassistant.PlaygroundReload;
 import java.io.File;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
@@ -56,6 +57,8 @@ public final class PlaygroundHands {
         }));
         api.route("/v1/play/rules", request -> api.onGameThread(() -> rules(request)));
         api.route("/v1/play/fly", request -> api.onGameThread(() -> hands.fly(request)));
+        api.route("/v1/play/reload", request -> PlaygroundReload.take(request.get("jar").getAsString(), request.get("folder").getAsString()));
+        api.route("/v1/play/reloaded", request -> PlaygroundReload.state());
         FMLCommonHandler.instance().bus().register(hands);
         api.start();
     }

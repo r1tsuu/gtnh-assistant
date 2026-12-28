@@ -24,6 +24,7 @@ import { type Group, type Line, loops, planBuild, planRate, ranked, shortMap } f
 import { readNbt } from "./nbt.ts";
 import { describePart, type Quest, Quests } from "./quests.ts";
 import { remembered } from "./remembered.ts";
+import { type Rules, rulesText } from "./rules.ts";
 import { Save } from "./save.ts";
 import { ideas, type Looks, sortRules } from "./storage.ts";
 import { haveSources, readSource, searchSource, whereIs } from "./source.ts";
@@ -128,7 +129,7 @@ const resolved = async (map: Record<string, string> = {}) => {
   return Object.fromEntries(Object.entries(map).map(([key, value]) => [all.resolve(key), value]));
 };
 
-tool("status", "What's connected: the server, the client, the save and the sources. Start here when something fails.", {}, async () => {
+tool("status", "What's connected: the server, the client, the save and the sources, and what the world plays by: difficulty, pollution, and game rules and GregTech settings that aren't as usual. Start here when something fails.", {}, async () => {
   const at = await context();
   const { config, server, client, world } = at;
   const lines: string[] = [];
@@ -136,6 +137,7 @@ tool("status", "What's connected: the server, the client, the save and the sourc
     const health = await server.call<ServerHealth>("health");
     lines.push(`Server: GTNH ${health.pack}, ${health.recipes ? `${health.recipes.count} recipes, ${health.recipes.items} items` : "still reading recipes"}, online: ${health.players.join(", ") || "nobody"}`);
     lines.push(`Live world data: ${(await world.notLive()) ?? "yes"}`);
+    lines.push(`World: ${rulesText(await server.call<Rules>("rules", config.player && { name: config.player.name }))}`);
   } catch (error) {
     lines.push(`Server: ${(error as Error).message}`);
   }
@@ -890,7 +892,7 @@ tool("get_player", "Where a player is and what they carry.", { name: z.string().
 tool(
   "inspect",
   `Look at anything in the world as the game itself keeps it. Read only. Use it for whatever the other tools don't cover: weather, time, game rules, health, food, effects, a mod's data on the player, what a machine or block is doing, mobs and dropped items, server lag, deaths, statistics.
-of world: time, weather (raining, rainTime, thundering), rules, spawn, loaded dimensions and lag. of player: all of a player's data, with what they look at and their biome. of block: a block and everything its machine or container keeps, the one they look at when position is left out. of entities: loaded mobs, animals, vehicles and dropped items around a place, or all about one by id. of file: a file in the save, where mods keep the rest (stats, death inventories, teams, power networks). Without file, it lists them.
+of world: difficulty, time, weather (raining, rainTime, thundering), rules, spawn, loaded dimensions and lag. of player: all of a player's data, with what they look at and their biome. of block: a block and everything its machine or container keeps, the one they look at when position is left out. of entities: loaded mobs, animals, vehicles and dropped items around a place, or all about one by id. of file: a file in the save, where mods keep the rest (stats, death inventories, teams, power networks). Without file, it lists them.
 Times are in ticks, 20 a second. Big answers are cut to an outline: go deeper with path, or search with find.`,
   {
     of: z.enum(["world", "player", "block", "entities", "file"]),

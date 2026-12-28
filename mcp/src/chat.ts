@@ -4,9 +4,11 @@
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { readConfig, root } from "./config.ts";
+import { Half } from "./api.ts";
+import { type Config, readConfig, root } from "./config.ts";
 import { pageIds } from "./guides.ts";
 import { type Part, Reply } from "./reply.ts";
+import { type Rules, rulesText } from "./rules.ts";
 
 /** `session` is the Claude Code conversation to go on with. `model` and `effort` are what the player picked, if they did. */
 type Question = { text: string; session?: string; untitled?: boolean; model?: string; effort?: string };
@@ -49,6 +51,12 @@ What follows is how to use the tools. Pictures and models show up in the chat by
 
 `;
 
+/** Read for every question, since they can change halfway. Without an answer, it does without. */
+const world = async ({ server, player }: Config) => {
+  const rules = await new Half("server", server.dir, server.port).call<Rules>("rules", player && { name: player.name }, 3).catch(() => undefined);
+  return rules ? `\n\n## The world they play in\n\n${rulesText(rules)} Go by this without being asked, such as for what's dangerous and what dying costs. Only bring it up when it changes the answer.\n` : "";
+};
+
 const prompt = async () => RULES + (await Bun.file(join(root, ".claude", "skills", "gtnh", "SKILL.md")).text()).replace(/^---\n[\s\S]*?\n---\n/, "");
 
 /** A view never changes, so it's only sent once. */
@@ -64,13 +72,14 @@ function run(input: string, args: string[]) {
 }
 
 async function answer({ text, session, model, effort }: Question) {
-  const { chat, client } = await readConfig();
+  const config = await readConfig();
+  const { chat, client } = config;
   // A conversation would otherwise go on with the model it had last.
   const use = model ?? chat.model ?? "default";
   const pages = client ? pageIds(client.dir).catch(() => new Set<string>()) : new Set<string>();
   const child = run(text, [
     "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-    "--system-prompt", await prompt(),
+    "--system-prompt", (await prompt()) + (await world(config)),
     "--mcp-config", mcp, "--permission-mode", "dontAsk", "--allowedTools", "mcp__gtnh",
     ...(session ? ["--resume", session] : []),
     "--model", use,

@@ -40,6 +40,7 @@ public final class ServerHalf {
         api.route("/v1/worldgen", request -> api.onGameThread(Worldgen::all));
         api.route("/v1/biomes", request -> api.onGameThread(Worldgen::biomes));
         api.route("/v1/player", request -> api.onGameThread(() -> World.player(request)));
+        api.route("/v1/rules", request -> api.onGameThread(() -> Rules.read(request)));
         api.route("/v1/inspect", request -> api.onGameThread(() -> Inspect.answer(request)));
         api.route("/v1/live", request -> api.onGameThread(() -> Fields.live(request)));
         api.route("/v1/watch", request -> Watch.start(api, request));

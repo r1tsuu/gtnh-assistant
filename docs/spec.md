@@ -183,6 +183,7 @@ The client sends each question to the server half's `/v1/chat`, with the token f
 - A model is a GuideNH scene. `show_here` uses GuideNH's own StructureLib import for one multiblock, which has the sliders. Copies that share walls, a Bricked Blast Furnace (its structure has lava in it), a machine as it was tested and blocks Claude places itself go as a structure file. Each is tried in the client first, and one with errors is refused.
 - The wheel only zooms a model that was clicked, so scrolling through the chat never changes one. Models let go of their worlds when the chat closes.
 - The skill is part of the prompt, along with rules for a small screen and for asking before a big move.
+- What the world plays by goes along with every question, read from the running game: difficulty, hardcore, game mode, pollution, and the game rules and GregTech settings that aren't as the pack has them. `status` has the same line.
 - A thread goes on with the same Claude Code conversation. Several threads can work at once.
 - A formula between `$$` becomes GuideNH's `<Latex>`, smaller when it's long. One with braces that don't match stays text, since GuideNH would draw nothing for it.
 - `chat.ts` splits the answer into parts and holds back markdown that isn't finished. The mod compiles each part as a GuideNH document of its own, so finished ones never change. A part GuideNH can't read is shown as plain text.

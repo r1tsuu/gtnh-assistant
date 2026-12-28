@@ -1,6 +1,6 @@
 ---
 name: gtnh
-description: Answer questions about GT New Horizons or the user's world with the gtnh MCP tools. Use for recipes, build costs, machine counts, what they own, where things are, quests, NEI bookmarks, pages shown in the game, moving or sorting items in chests, homes and loaded chunks, ore veins, which planet has an ore or a fluid, biomes, Tinkers' Construct tools, the GTNH wiki, how the pack's mods work, and finding out why something acts oddly, crashes or lags.
+description: Answer questions about GT New Horizons or the user's world with the gtnh MCP tools. Use for recipes, build costs, machine counts, what they own, where things are, quests, NEI bookmarks, pages shown in the game, moving or sorting items in chests, homes and loaded chunks, JourneyMap waypoints, maps with marks and routes, putting unvisited land on the map, ore veins, which planet has an ore or a fluid, biomes, Tinkers' Construct tools, the GTNH wiki, how the pack's mods work, and finding out why something acts oddly, crashes or lags.
 ---
 
 # Answering GTNH questions
@@ -136,6 +136,29 @@ Both come from ServerUtilities, and only while the server runs. In the game's ch
 - Before loading a lot of chunks, say how many that takes and how many are left. Load what the machines need, not everything around it, since each one costs the server some time.
 - Loading claims a chunk for their team, and unloading leaves it claimed. You can't take a claim away: they do that on ServerUtilities' chunk map.
 
+## Waypoints
+
+`waypoints` has the ones on the player's JourneyMap, in every dimension, with the places where they died. `change_waypoints` adds, changes and deletes them. In the game's chat the list is at the end of these instructions.
+
+- Only change them when they ask for it or said yes. For one thing they named, do it and say what changed. For more than a few, or when you pick which ones, such as a clean-up, say which and ask first.
+- "Clean up my death points" is `delete` with `old_deaths: 1`. That keeps the latest one, since their items may still be there.
+- Look first when they say "my oil waypoint": a name can be there twice. If more than one fits, ask which.
+- Give a new one a short name and a color that fits, such as blue for water and purple for a portal. When there's one at that spot already, change it instead of adding another.
+- Coordinates are the ones of the dimension it's in. For a Nether portal, give its place in the overworld with `also: [-1]`, and JourneyMap shows it at the right place in both.
+- A wrong change can be taken back with `undo` until the game closes. Say so after deleting.
+- When you send them somewhere they'll want to find again, you can offer a waypoint in a few words. Don't offer it every time.
+- A waypoint's name is only what they called it. It proves nothing about what's there.
+
+## New land on the map
+
+`explore_land` generates land nobody has been to around a place and puts it on their JourneyMap.
+
+- Only when they ask for it. The world keeps that land for good: it gets larger on the disk, and an update of the pack can't change land that's there. Say how large it gets first when it's over 1000 chunks, which is a radius of about 250 blocks, and wait for a yes.
+- It only works in the dimension they're in, and not in ones with a roof, such as the Nether.
+- It's hard on the server while it runs, so on a server with others on it, say that too.
+- A search for a biome can go on from there: `biomes` knows the new land once the game has saved it, about a minute later. Don't generate more and more on your own until it turns up. Ask before each bigger circle.
+- It shows the ground, not the ore. Veins there still have to be prospected, so never say which are there.
+
 ## Ore veins
 
 `veins` has the ore veins on the player's VisualProspecting map, with what's left of each ore, how much is mined, and what it's like to dig there. It never has veins they haven't found, so don't go looking for those in the save either. `ore` narrows it to one ore and adds up how much is left in all of them. `vein` gives everything about one.
@@ -217,6 +240,8 @@ Draw one when it shows something words don't: where things are (`draw_map`), a c
 - Get the plan right with `plan_build` or `plan_rate` first, then give `draw_plan` the same arguments. The numbers then match your answer.
 - A rate plan becomes a flowchart: what goes in at the top, a picture of each machine as it was tested, and the end product at the bottom, with a yellow edge. A step that can't keep up has a red one.
 - For machines that share walls, give `draw_multiblock` each controller's place in `copies`. It counts the blocks, and says when the copies don't fit together. Pass those counts to `plan_build`. For four BBFs: `{x: 0, z: 0}` and `{x: 2, z: 0}` facing north, `{x: 0, z: 4}` and `{x: 2, z: 4}` facing south.
+- On `draw_map`, put your own marks when the answer is about places: an `icon` for what's there or what goes there, `number` with `lines` for a trip, `boxes` for the room a build takes, and `text` for the name of an area. Colors mean something: green for good, red for a problem, yellow for a plan. Two to eight marks say more than thirty. None of it changes their JourneyMap.
+- For a map of a base or a trip, set `center` and `radius` so that it fills the picture. Get the places from the tools first, never by guessing. A box covers blocks, corners included.
 - Only put dungeons on a map when the user asks about them. Veins are fine, since they've found those.
 - Look at the picture before you send it. Then show it with `![what it shows](the path)`, using the full path. In a plain terminal, give the path instead.
 - Never make up a picture of the game another way.

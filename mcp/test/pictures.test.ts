@@ -1,13 +1,13 @@
 import { mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createCanvas } from "@napi-rs/canvas";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { expect, test } from "bun:test";
 import type { Recipe } from "../src/api.ts";
 import type { Tried } from "../src/machines.ts";
 import { buildRows, drawMultiblock } from "../src/diagrams.ts";
 import { chart, drawLine, turns } from "../src/flowchart.ts";
-import { around, drawMap, gridStep, mapFolder, mappedChunks } from "../src/map.ts";
+import { around, colorOf, drawMap, gridStep, mapFolder, mappedChunks, tint } from "../src/map.ts";
 import { planBuild, planRate } from "../src/planner.ts";
 
 const recipe = (id: string, output: string, inputs: string[], ticks: number): Recipe => ({ id, map: `gregtech:gt.recipe.${id}`, ticks, inputs: inputs.map((item) => ({ options: [item], count: 2 })), outputs: [{ item: output, count: 1 }] });
@@ -124,6 +124,37 @@ test("colors go over the ground, also where the layer has no tile, and the list 
   const [mixed, alone] = [at(-3), at(3)];
   expect([mixed[0]! > 50, mixed[2]! > 150, alone[0]! < 50, alone[2]! > 150]).toEqual([true, true, true, true]);
   expect([...canvas.getContext("2d").getImageData(64 + 1400 + 28, 56 + 12, 1, 1).data]).toEqual([0, 255, 0, 255]);
+});
+
+test("marks, arrows and boxes go where they're meant to", async () => {
+  const dir = await world("aa-bb");
+  const area = { x: -100, z: 100, width: 200, height: 200 };
+  const options = { folder: await mapFolder(dir, dir, "/server/Skyblock"), dimension: 0, layer: "day", area, title: "" };
+  const pixel = (canvas: { getContext(kind: "2d"): { getImageData(x: number, y: number, w: number, h: number): { data: ArrayLike<number> } } }, x: number, z: number) => Array.from(canvas.getContext("2d").getImageData(Math.round(64 + (x + 100 + 0.5) * 7), Math.round(56 + (z - 100 + 0.5) * 7), 1, 1).data).slice(0, 3);
+  const red = [255, 0, 0];
+  const { canvas } = await drawMap({
+    ...options,
+    marks: [{ x: 20, z: 120, color: "#ff0000", size: "normal" }, { x: 80, z: 120, color: "#ff0000", size: "normal" }, { x: 50, z: 250, color: "#ff0000", size: "big", plain: true, label: "IIIIIIII" }],
+    lines: [{ through: [[20, 120], [80, 120]], color: "#00ff00", arrows: true }],
+    zones: [{ from: [40, 160], to: [31, 151], color: "#0000ff" }],
+  });
+  expect([pixel(canvas, 20, 120), pixel(canvas, 80, 120), pixel(canvas, 50, 120)]).toEqual([red, red, [0, 255, 0]]);
+  // The arrow stops before the mark, and the box has all 10 blocks each way in it, whichever corner came first.
+  expect(pixel(canvas, 77.6, 120)).not.toEqual([0, 255, 0]);
+  const [inside, edge, outside] = [pixel(canvas, 36, 156), pixel(canvas, 40.5, 153), pixel(canvas, 41.5, 156)];
+  expect([inside[2]! > 80, edge, outside[2]! > 80]).toEqual([true, [0, 0, 255], false]);
+});
+
+test("only ore with a color of its own gets one behind it", async () => {
+  const icon = async (...colors: string[]) => {
+    const canvas = createCanvas(16, 16);
+    const draw = canvas.getContext("2d");
+    colors.forEach((color, i) => { draw.fillStyle = color; draw.fillRect(0, i * 4, 16, 16); });
+    return loadImage(canvas.toBuffer("image/png"));
+  };
+  expect(tint(await icon("#808080", "#ff8000"))).toBe("rgb(255,128,0)");
+  expect(tint(await icon("#808080", "#303234"))).toBeUndefined();
+  expect([colorOf("Red"), colorOf("#ABCDEF")]).toEqual(["#ff6b5e", "#abcdef"]);
 });
 
 test("equal layers are drawn once", async () => {

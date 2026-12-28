@@ -17,14 +17,17 @@ Press `H` in the game and ask. It looks at your world, your recipes and your mac
 | "Where are my circuits?" | The chests they're in. Click one to see it through the walls |
 | "Sort my chests" | Sorted chests, and a hint when something should be in a barrel |
 | "Where's the most copper left?" | The veins you've found, how much is left in them and how nice they are to mine |
+| "Plan a trip to 3 good veins" | A map with the stops, the way between them and what's at each |
 | "Which planet has tungsten?" | Every planet that has it, how deep and how likely |
 | "Do my machines run while I'm away?" | Which ones are outside of your loaded chunks. It can load those for you |
 | "What should I change on my pickaxe?" | The best parts and modifiers, from what you own |
-| "What should I do next?" | Your open quests, and what you have for them |
+| "What should I do next?" | Your open quests, and what you have for them. Click one to open it in the quest book |
+| "Clean up my death points" | A tidy JourneyMap. It can add, move, rename and delete waypoints in every dimension |
+| "Put the land around my base on the map" | Land nobody has been to, generated and on your JourneyMap, in seconds |
 
-It also reads the pack's guides, the GTNH wiki and the mods' source code, and draws maps.
+It also reads the pack's guides, the GTNH wiki and the mods' source code.
 
-It only changes something when you ask: NEI bookmarks, marks on ore veins, the items in your chests, and your ServerUtilities homes and loaded chunks. It never places blocks, makes items, runs commands or teleports you.
+It only changes something when you ask: NEI bookmarks, marks on ore veins, the items in your chests, your ServerUtilities homes and loaded chunks, JourneyMap waypoints, and land that you want generated. It never places blocks, makes items, runs commands or teleports you.
 
 ## What it looks like
 
@@ -43,6 +46,18 @@ It only changes something when you ask: NEI bookmarks, marks on ore veins, the i
 ![A click on "9 Advanced Solar Boilers" in an answer, and they're outlined through the wall](assets/find.webp)
 
 *Click a machine or a chest in an answer to see where it is.*
+
+![A mining trip on a map, with three numbered stops and arrows between them](assets/trip.webp)
+
+*"Plan a mining trip to 3 good veins for LV, on a map." Maps can have item icons, routes, areas and notes on them.*
+
+![A click on a quest in an answer opens it in the quest book, and Back returns to the chat](assets/quest.webp)
+
+*Click a quest to open it in the quest book.*
+
+![New land filling in on JourneyMap](assets/explore.webp)
+
+*"Put the land west of here on my map." It's generated the way walking there would do it.*
 
 ![A map of the biomes around the player](assets/map.webp)
 
@@ -77,6 +92,8 @@ Press `H` in the game, or ask from Claude Code in this folder.
 - Drag a 3D model to turn it, or click Expand to see it on the whole screen.
 - Click a chest, machine or ore vein in an answer to see it outlined through walls.
 - Click an item for its recipes in NEI, or right-click it for its uses.
+- Click a quest to open it in the quest book.
+- Changes to your waypoints can be undone until you close the game. New land can't: the world keeps it and gets larger. A square of 500 by 500 blocks is about 1000 chunks.
 - Ask for a page if you want to keep something. It stays in the sidebar.
 - Homes and loaded chunks need ServerUtilities, with `home` and `chunk_claiming` turned on in the server's `serverutilities/serverutilities.cfg`. The pack ships with both off.
 - Stay near your chests while it sorts or moves things. Moves can be undone, sorting can't.
@@ -85,7 +102,7 @@ Press `H` in the game, or ask from Claude Code in this folder.
 
 ```sh
 bun run dev         # a GTNH server and client to try it in
-bun run playground  # checks the storage, ore vein, biome, home, chunk and Tinkers' tools in there
+bun run playground  # checks the storage, ore vein, biome, home, chunk, new land and Tinkers' tools in there
 bun run test
 bun run typecheck
 ```

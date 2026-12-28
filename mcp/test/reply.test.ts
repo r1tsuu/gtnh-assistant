@@ -131,6 +131,12 @@ test("a place in the world becomes a link the mod knows", () => {
   expect(shown("[Ores](at:1,2)")).toEqual(["Ores"]);
 });
 
+test("a quest's name opens it in the quest book", () => {
+  const shown = (text: string) => { const reply = new Reply(); reply.write(text); reply.finish(); return reply.parts().map((part) => part.text); };
+  expect(shown("Do [Steam Engine](quest:AAAAAAAAAAAAAAAAAAACWg==) next")).toEqual(["Do [Steam Engine](https://at.invalid/quest/AAAAAAAAAAAAAAAAAAACWg==) next"]);
+  expect(shown("[a](quest:12) [b](quest:AAAAAAAAAAAAAAAAAAACWg/../x)")).toEqual(["a b"]);
+});
+
 test("a link goes through when it's to a guide page, and is only its text otherwise", () => {
   const link = (text: string, finished = true) => textParts(text, finished, new Set(["gregtech:power/cable.md"])).map((part) => part.text);
   expect(link("See [Cable {1}](gregtech:power/cable.md#loss).")).toEqual(["See [Cable \\{1\\}](gregtech:power/cable.md#loss)."]);

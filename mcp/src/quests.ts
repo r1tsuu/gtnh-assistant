@@ -41,7 +41,7 @@ export class Quests {
 
   /** By ID, or by a name only one quest has. */
   find(text: string): Quest {
-    const quest = this.byId.get(text);
+    const quest = this.byId.get(text.replace(/^.*\(?quest:|\)$/g, ""));
     if (quest) return quest;
     const named = this.all.filter((each) => each.name.toLowerCase() === text.trim().toLowerCase());
     if (named.length === 1) return named[0]!;

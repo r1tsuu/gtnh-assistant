@@ -40,6 +40,11 @@ public final class ClientHalf {
             api.route("/v1/veins/mark", request -> api.onGameThread(() -> Veins.mark(request)));
             api.route("/v1/blocks", request -> api.onGameThread(() -> Veins.blocks(request)));
         }
+        if (Loader.isModLoaded("journeymap")) {
+            api.route("/v1/waypoints/change", request -> api.onGameThread(() -> Waypoints.change(request)));
+            api.route("/v1/waypoints/undo", request -> api.onGameThread(() -> Waypoints.undo(request)));
+            api.route("/v1/map/draw", request -> Mapper.draw(api, request));
+        }
         if (Loader.isModLoaded("NotEnoughItems")) {
             api.route("/v1/nei/query", request -> api.onGameThread(() -> Nei.query(request)));
             api.route("/v1/nei/bookmarks", request -> api.onGameThread(() -> Nei.bookmark(request)));

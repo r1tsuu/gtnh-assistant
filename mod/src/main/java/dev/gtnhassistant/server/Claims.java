@@ -16,7 +16,6 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.WorldServer;
-import net.minecraft.world.chunk.storage.AnvilChunkLoader;
 import net.minecraftforge.common.DimensionManager;
 import serverutils.ServerUtilitiesConfig;
 import serverutils.ServerUtilitiesPermissions;
@@ -191,7 +190,7 @@ final class Claims {
             ClaimedChunk chunk = claims.getChunk(at);
             if (chunk != null && !chunk.getTeam().equalsTeam(player.team)) refuse(refused, "another team's", place);
             else if (chunk == null ? !load : chunk.isLoaded() == load) already.add(place);
-            else if (load && !isGenerated(world, spot)) refuse(refused, "not generated yet, so nobody has been there", place);
+            else if (load && !Explore.isGenerated(world, spot)) refuse(refused, "not generated yet, so nobody has been there", place);
             else {
                 wanted.add(at);
                 if (chunk == null) unclaimed++;
@@ -235,11 +234,5 @@ final class Claims {
         if (!ServerUtilitiesConfig.world.chunk_loading) throw new Api.Refused(403, "Keeping chunks loaded is turned off on this server");
         if (!DimensionManager.isDimensionRegistered(dimension)) throw new Api.Refused(404, "There's no dimension " + dimension);
         return MinecraftServer.getServer().worldServerForDimension(dimension);
-    }
-
-    /** Keeping a chunk loaded that nobody has been to would make it. */
-    private static boolean isGenerated(WorldServer world, ChunkCoordIntPair at) {
-        return world.theChunkProviderServer.chunkExists(at.chunkXPos, at.chunkZPos)
-            || world.theChunkProviderServer.currentChunkLoader instanceof AnvilChunkLoader saved && saved.chunkExists(world, at.chunkXPos, at.chunkZPos);
     }
 }

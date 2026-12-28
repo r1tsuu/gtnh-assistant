@@ -31,7 +31,7 @@ public final class Pins {
      * The links look like {@code https://at.invalid/0/100,64,200;102,64,200#Tools}: the dimension, the blocks and
      * the text. GuideNH only takes real URLs, and nobody can own a name under .invalid.
      */
-    private static final String HOST = "at.invalid";
+    static final String HOST = "at.invalid";
     private static final long LASTS = 5 * 60 * 1000;
     private static final int COLOR = 0xC79BFF, EDGE = 14, LINE = 13;
 
@@ -57,7 +57,7 @@ public final class Pins {
 
     /** @return the pin a link stands for, or null when it's another kind of link */
     private static Pin read(URI link) {
-        if (link == null || !HOST.equals(link.getHost())) return null;
+        if (link == null || !HOST.equals(link.getHost()) || QuestBook.isQuest(link)) return null;
         try {
             var path = link.getPath().split("/");
             var spots = new ArrayList<Spot>();

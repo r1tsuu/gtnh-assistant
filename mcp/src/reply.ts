@@ -14,6 +14,8 @@ const ITEM = /^\[\[([^\s\][@"]+:[^\][@"]+)@(\d+)\]\]/;
 const LINK = /^\[([^[\]\n]+)\]\(([^()\n]+)\)/;
 /** A place in the world: blocks, and a dimension when it isn't the overworld. */
 const PLACE = /^at:(-?\d+,-?\d+,-?\d+(?:;-?\d+,-?\d+,-?\d+)*)(?:\/(-?\d+))?$/;
+/** A quest, by the ID the quests tool gives. */
+const QUEST = /^quest:([\w-]{20,24}={0,2})$/;
 /** A formula, however it's written. */
 const FORMULA = /^(?:\$\$([^$]+)\$\$|<Latex\s+formula="([^"]*)"[^<>]*>)/;
 /** About how many letters of a formula fit in the chat's narrowest usual width. */
@@ -23,6 +25,8 @@ const LIST = /^\s*(?:[-*+]|\d+[.)])\s/;
 /** Where a link goes in the game, or undefined when it goes nowhere. */
 function target(text: string, to: string, pages: ReadonlySet<string>): string | undefined {
   if (pages.has(to.replace(/#.*$/, ""))) return to;
+  const quest = QUEST.exec(to.trim())?.[1];
+  if (quest) return `https://at.invalid/quest/${quest}`;
   const [, blocks, dimension = "0"] = PLACE.exec(to.replace(/\s/g, "")) ?? [];
   // The client asks before it opens one in the browser.
   if (!blocks) return wikiLink(to);
@@ -45,7 +49,7 @@ function formula(source: string): string {
 
 /**
  * Escapes what isn't meant as markup, and turns [[modid:name@damage]] into an item with its icon. A link that's
- * not to a guide page, a place or the wiki becomes its text: GuideNH would refuse the whole block for it.
+ * not to a guide page, a place, a quest or the wiki becomes its text: GuideNH would refuse the whole block for it.
  */
 function clean(block: string, pages: ReadonlySet<string>): string {
   if (/^\s*(```|~~~)/.test(block)) return block;
@@ -179,6 +183,12 @@ export function describe({ name, input }: Call): string {
       return "Looked at your loaded chunks";
     case "load_chunks":
       return input.load === false ? "Stopped loading chunks" : "Set chunks to stay loaded";
+    case "waypoints":
+      return "Looked at your waypoints";
+    case "change_waypoints":
+      return { add: "Added waypoints", change: "Changed waypoints", delete: "Deleted waypoints", undo: "Took back a change to your waypoints" }[String(input.action)] ?? "Changed waypoints";
+    case "explore_land":
+      return "Explored new land";
     case "tinker_tools":
       return said(input.make) ? `Compared ways to make a ${said(input.make)}` : said(input.tool) && !said(input.tool).includes(":") ? `Looked at your ${said(input.tool)}` : "Looked at your Tinkers' tools";
     case "get_player":

@@ -1044,6 +1044,7 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
         for (var each : hit.at.interactiveFlowTargets()) {
             String place = each instanceof LytFlowLink link ? Pins.hint(link.getExternalUrl()) : null;
             if (place != null) return new TextTooltip(place);
+            if (each instanceof LytFlowLink link && QuestBook.isQuest(link.getExternalUrl())) return new TextTooltip("Click to open it in the quest book");
             if (each instanceof LytFlowLink link && isWiki(link.getExternalUrl())) return new TextTooltip("Click to open the wiki in your browser");
             var found = GuideScreen.tryGetTooltip(each, hit.x, hit.y);
             if (found.isPresent()) return found.get();
@@ -1233,11 +1234,13 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
         GuideScreen.open(guide, anchor);
     }
 
-    /** Either a place in the world, where the chat closes so the player sees it, or a page on the wiki. */
+    /** A place in the world, where the chat closes so the player sees it, a quest, or a page on the wiki. */
     @Override
     public void openExternalUrl(URI link) {
         if (pages.pins.show(link)) close();
-        else if (isWiki(link)) {
+        else if (QuestBook.isQuest(link)) {
+            if (!QuestBook.open(link, this)) pages.toasts.note(Toasts.Mark.NOTE, "Your quest book doesn't have this quest");
+        } else if (isWiki(link)) {
             asked = link;
             mc.displayGuiScreen(new GuiConfirmOpenLink(this, link.toString(), 0, false) {
                 @Override

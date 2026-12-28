@@ -65,7 +65,7 @@ public final class Pages {
     private final Threads threads;
     private final Settings settings;
     private final Sounds sounds;
-    private final Toasts toasts;
+    final Toasts toasts;
     /** Places in the world that links in the chat point at. */
     final Pins pins;
     private AssistantScreen chat;

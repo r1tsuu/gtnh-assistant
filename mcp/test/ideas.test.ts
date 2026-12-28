@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { readIdeas, readNext } from "../src/ideas.ts";
+import { readIdeas, readNext, SHOWN } from "../src/ideas.ts";
 
 test("questions come out plain, however they're written", () => {
   expect(readIdeas('1. "Why does my EBF not run?"\n- **What do I need for the next quest?**\n\nWhere are my circuits?\n')).toEqual(["Why does my EBF not run?", "What do I need for the next quest?", "Where are my circuits?"]);
@@ -13,5 +13,7 @@ test("what isn't a short question is left out, and there are never more than fou
 
 test("a guess at the next message is one short line, or nothing", () => {
   expect(readNext('"Yes, load those 7 chunks"\n')).toBe("Yes, load those 7 chunks");
-  expect(["-", "", "- ", `How ${"very ".repeat(20)}long?`].map(readNext)).toEqual([undefined, undefined, undefined, undefined]);
+  expect(["-", "", "- ", `How ${"very ".repeat(20)}long?`].map((text) => readNext(text))).toEqual([undefined, undefined, undefined, undefined]);
+  const said = `${SHOWN} a picture called LV mining trip)\n\nDo tin first.`;
+  expect([readNext("Show me the route on the map", said), readNext("Add those as waypoints", said), readNext("Show me where they are", "In 3 chests.")]).toEqual([undefined, "Add those as waypoints", "Show me where they are"]);
 });

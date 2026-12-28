@@ -16,7 +16,7 @@ It should also handle "how do I make X", "what uses X", "where did I put X", "wh
 
 ### Not in v1
 
-- Placing or breaking blocks, making items, running commands, submitting quest tasks or claiming rewards. All it writes is NEI bookmarks, the assistant's pages, the depleted marks on VisualProspecting's map, where the items in your chests are, and ServerUtilities' homes and loaded chunks. It never teleports you or gives up a claim.
+- Placing or breaking blocks, making items, running commands, submitting quest tasks or claiming rewards. All it writes is NEI bookmarks, the assistant's pages, the depleted marks on VisualProspecting's map, where the items in your chests are, ServerUtilities' homes and loaded chunks, JourneyMap's waypoints, and new land with its map when you ask for that. It never teleports you or gives up a claim.
 - Blueprints or a web app.
 - Singleplayer worlds. The target is a server and a client on the same machine.
 
@@ -89,6 +89,7 @@ Everything is a `POST` with a JSON body. The mod hands over whole lists, and the
 | `/v1/claims` | A player's homes, and the chunks their team has claimed and keeps loaded, with the limits. From ServerUtilities |
 | `/v1/claims/home` | Sets a home where the player stands, deletes one, or puts one back |
 | `/v1/claims/load` | Keeps chunks loaded, claiming them first when needed, or stops that |
+| `/v1/explore` | Loads some chunks, generates the ones that aren't there yet, and gives them as the game would send them to a client |
 | `/v1/chat` | Answers a question from the chat, a line of JSON for each change |
 | `/v1/quests` | Every quest with text, tasks, rewards and prerequisites |
 | `/v1/quests/progress` | A player's open, unclaimed and done quests |
@@ -139,6 +140,9 @@ Each recipe gets an ID made from its content, so a choice stays valid across res
 | `/v1/nei/bookmarks` | Adds a list of recipes as one crafting-chain group |
 | `/v1/veins` | The ore veins on the player's VisualProspecting map, with what GregTech's generator knows about each kind |
 | `/v1/veins/mark` | Marks some of them as depleted, or takes the mark off |
+| `/v1/waypoints/change` | Adds, changes and deletes JourneyMap waypoints, all of them or none |
+| `/v1/waypoints/undo` | Takes back the last change to them |
+| `/v1/map/draw` | Puts chunks from `/v1/explore` on JourneyMap's map |
 | `/v1/blocks` | What some blocks are called, how hard they are, and whether they're stone, fluid or falling |
 | `/v1/icons` | Item and fluid icons as PNGs, up to 256 at once |
 | `/v1/multiblock` | A multiblock from one side, and each layer from above, with its blocks counted. StructureLib's example, or the blocks from `/v1/recipes/try` |
@@ -166,6 +170,20 @@ Both picture endpoints use GuideNH, which GTNH ships, and draw off screen. Just 
 - Either every vein in the request is on the map, or nothing is marked.
 - The client also names its world. When that isn't the one in `config.json`, the tools say so.
 
+**Waypoints.** JourneyMap writes every change to a file for each waypoint, so the list is read from those, also with the game closed. Changes go through its own `WaypointStore`, so the map and the beams in the world follow right away.
+
+- JourneyMap keeps a waypoint from the Nether at eight times its coordinates. The tools only ever show and take the coordinates of the dimension it's in.
+- Either everything in a request is done or nothing. The last 20 changes can be taken back until the game closes, but not when the player has changed one of those waypoints since.
+- `old_deaths` deletes all death points but as many of the newest as it says.
+
+**New land.** The server generates it the way walking there does, trees, ores and snow included, and the client draws it with JourneyMap's own renderer. Chunks go from the one to the other as the packet the game would send, over localhost.
+
+- For each chunk, the server also loads the eight around it. The game only adds trees, ores and snow once those are there, and half of what's on a chunk comes from the ones to its north and west.
+- What's on the map already is skipped, except right next to new land: those were half bare until then, so they're drawn again.
+- The server takes 35 ms of each tick for it and the client 10. 366 chunks took 5 seconds on the dev server. Chunks that nobody has loaded are let go again right after.
+- One call does up to 4096 chunks, in the dimension the player is in. Dimensions with a roof are refused, since there's no map of those from above.
+- Only the map by day is drawn. The others fill in when the player goes there.
+
 ### Chat
 
 A window in the looks of the resource pack: threads and pages on the left, the open thread on the right, and the world around it. `H` opens it, which no other mod in the pack uses. There are no commands.
@@ -183,9 +201,11 @@ The client sends each question to the server half's `/v1/chat`, with the token f
 - Claude Code gets the gtnh tools and nothing else: no shell, files, web or settings of the user's.
 - What to show goes right in the answer: `show_here` for models and flowcharts, `draw_map` and `draw_plan` for pictures. The prompt has Claude make a page only when the player asks for one.
 - A new chat starts with up to four questions about what the player is up to. `ideas.ts` reads where they are, what they look at and carry, their machines with what's wrong, their chests and their open quests, and Haiku writes the questions. That takes about five seconds, and they stay for ten minutes. A click puts one in the box, to change it first. When it fails, there are four fixed ones.
-- Two seconds after an answer, Haiku's guess at the player's next message shows in the empty box as grey text, and Tab puts it in. It only gets the last question and answer. Typing something else hides it, and typing the same words keeps the rest of it there. There's none when the answer has buttons.
+- Two seconds after an answer, Haiku's guess at the player's next message shows in the empty box as grey text, and Tab puts it in. It only gets the last question and answer, with a note where a picture was shown. Typing something else hides it, and typing the same words keeps the rest of it there. There's none when the answer has buttons.
 - Both use a little of the player's Claude plan. `suggestions=false` in the client's `config/gtnhassistant.cfg` turns them off.
 - `chat.ts` gives the MCP server a folder, in `GTNH_CHAT_VIEWS`. The tools leave a view there, and once a tool is done `chat.ts` puts it in the answer as a part of its own. Pictures go along as Base64, because the client can't read this folder.
+- Quests are links that open in Better Questing's own screen, and its Back button returns to the chat. The `quests` tool gives each quest as a finished link there, because Claude often left the ID out when it had to write the link itself.
+- Maps for the chat have marks and names twice as large, since it shows them at less than half their size.
 - A model starts as a small button that opens it in place, and it's only open right away when the player asked to see it. Drawings from `draw_map` and `draw_plan` are always open.
 - A model is a GuideNH scene. `show_here` uses GuideNH's own StructureLib import for one multiblock, which has the sliders. Copies that share walls, a Bricked Blast Furnace (its structure has lava in it), a machine as it was tested and blocks Claude places itself go as a structure file. Each is tried in the client first, and one with errors is refused.
 - The wheel only zooms a model that was clicked, so scrolling through the chat never changes one. Models let go of their worlds when the chat closes.
@@ -237,11 +257,14 @@ The client sends each question to the server half's `/v1/chat`, with the token f
 | `live_values` | What a mod has in memory: a machine's own fields, or the settings it really runs with |
 | `logs` | Problems in the server's and client's logs, and crash reports, with the mod they come from |
 | `quests` | Search, read, list unclaimed, or get the path to a quest |
+| `waypoints` | Your JourneyMap waypoints in every dimension, and where you died |
+| `change_waypoints` | Add, change or delete them, clean up old death points, or take a change back |
+| `explore_land` | Generate land nobody has been to, and put it on your JourneyMap |
 | `bookmark_recipes` | Send a planned chain to NEI |
 | `show_here` | A model, a flowchart or other markdown, right in the answer. Only in the game's chat |
 | `ask_user` | A question with a button for each option. Only in the game's chat |
 | `show_page` | A page inside the game, with recipes, models and flowcharts |
-| `draw_map` | A map with bases, machines, dungeons, ore veins, the player or any other places, or with the ground colored by biome |
+| `draw_map` | A map with bases, machines, dungeons, ore veins, waypoints and the player, with marks, routes and areas of its own, or with the ground colored by biome |
 | `draw_plan` | A build plan with item icons, or a whole line as a flowchart |
 | `draw_multiblock` | A multiblock, its layers, and several of them sharing walls, or one with the hatches and coils of a plan. Not in the game's chat, which has `show_here` |
 | `search_source`, `read_source` | Look up how something works in the 2.9.3 code |
@@ -336,7 +359,7 @@ For odd behavior there's `inspect`, then `watch`, `logs`, the source code for th
 
 The assistant picks what to show, and code places every icon and number. Each tool saves a PNG in `.local/images` and returns its path, along with a copy for the assistant to look at.
 
-- **Maps** are JourneyMap's own tiles from the client's folder, stitched together. The right world is the one with the ID in the server's `config/JourneyMapServer/<world>.cfg`. If JourneyMap has no map with that ID, the tool says so and doesn't use another world's. Ground without a tile is hatched.
+- **Maps** are JourneyMap's own tiles from the client's folder, stitched together. The right world is the one with the ID in the server's `config/JourneyMapServer/<world>.cfg`. If JourneyMap has no map with that ID, the tool says so and doesn't use another world's. Ground without a tile is hatched. The assistant can add marks with an item's icon, numbers, arrows, text and boxes. Those are only in the picture. Ores have their own color behind them and fluids are drops, since their icons look alike at that size. Names are placed where they cover the least.
 - **Plans** come from the same planner as `plan_build` and `plan_rate`. A rate plan is a flowchart, laid out by [dagre](https://github.com/dagrejs/dagre), with each step and each ingredient in it once. Machines with a setup get a picture of the one that was tested. One that several steps share is drawn once, with the hatches of all of them, and its other steps get a small dashed card that points to it. Without the client, it's the plan without those. An item without an icon shows its initials, and the answer says why. Icons are kept in `.local/icons`, so delete that folder after changing the resource pack.
 - **Multiblocks** are built by StructureLib, the way the game's own preview does it. Controllers and hatches show their icons in the layer views, since their faces are on the side. Copies are placed by their controllers. The tool reports spots where two copies need different blocks, and where one fills a gap another leaves.
 
@@ -549,6 +572,10 @@ On an offline test server with a copy of a real world, and a 2.9.3 client with n
 | "why does my electric blast furnace not run" and "my macerator seems to stop now and then" in the chat | Found the missing hatches, and watched the macerator stop on a full output slot |
 | "did anything crash" in the chat, with five crash reports there | Read them, and named the mod in the one that had one. It called its idea about the others a guess |
 | Two questions where the wiki or a config file is wrong: mining XP after a new pickaxe head, and Damascus steel's mining level | Both answered with the running game's numbers |
+| Waypoints added, renamed, moved, deleted and put back in the dev game, one of them a Nether portal shown in two dimensions | On JourneyMap right away, and each undo gave back what was there |
+| 1200 new chunks in four calls, next to land that was on the map and to land that wasn't | 60 to 85 chunks a second, no lag warnings from the server, and no seam on the map where new land meets old |
+| The same mining trip asked four times in the chat | A map each time, with numbered stops, the ores' icons and arrows |
+| A question about steam quests in the chat | Every quest in the answer is a link, and it opens in the quest book |
 | `bun run setup` in a new copy of the repository, on copies of a server and a client | The mod and the source of all 248 mods in under 2 minutes, and 12 s for an update. What it decompiles is the same as from the official packs, except for how a few calls in one file are written |
 | The same with a mod's source deleted, and with a download that fails | Gets back what's gone. A failed one is named, and the rest is there |
 | Code in the chat: blocks with and without a language, in a list, and inline in a table | Highlighted and wrapped, and the copy button works |
@@ -583,7 +610,8 @@ Use these as test cases. The recipes are confirmed against the 2.9.3 server.
 - **It doesn't count what's around a machine.** Whether the buses keep up, the outputs have room and the cables carry the power is up to the player.
 - **Recipe ranking is a heuristic.** It gives sensible chains for early game. Later stages haven't been tried.
 - **Pictures of multiblocks show one way to build them.** Hatches are examples, and coils and other tiered blocks are the lowest tier unless `tier` or a `setup` says otherwise. The game can still refuse a layout of shared walls that looks fine here.
-- **Maps only show what JourneyMap has drawn,** which is what the player's client has seen.
+- **Maps only show what JourneyMap has drawn,** which is what the player's client has seen, and what `explore_land` added.
+- **New land is for good.** It can't be taken back, and it stays as this version of the pack made it.
 - **Chests in unloaded chunks can't be changed.** Someone has to be near them. AE2, ender chests, Infinity Chests and GregTech's own storage can't either. Compacting drawers aren't supported at all, since the pack turns them off.
 - **How much of a vein is mined is a guess.** A quarry and a cave look the same, tunnels that take more stone than ore come out low, and it's as old as the last save.
 - **Tinkers' advice only counts what's ready to use.** Ingots and parts count, ores and dusts don't, and neither do modifier items you could craft. Bows, ammo and shields aren't covered, and tools inside backpacks or unloaded chests aren't seen.
@@ -597,7 +625,7 @@ Use these as test cases. The recipes are confirmed against the 2.9.3 server.
 
 ## Later
 
-- Open a quest page, or bookmark a quest's items.
+- Bookmark a quest's items.
 - One machine shared between several recipes in a rate plan.
 - More structures from the save, and the fluid fields on the VisualProspecting map.
 - Singleplayer worlds.

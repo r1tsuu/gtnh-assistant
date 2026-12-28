@@ -579,6 +579,24 @@ async function checkClaims(play: Half, server: Half, config: Config, [x, z]: [nu
     tell(after.homes.length === 1 && after.chunks?.length === 4 && after.chunks.every((chunk) => chunk.loaded && chunk.running), "Server on again: the home and the loaded chunks are still there", JSON.stringify(after));
   };
 }
+
+/** Land nobody has been to: it's made with all that belongs on it, only once, and let go of again. */
+async function checkExplore(play: Half, server: Half, isNew: boolean) {
+  type Land = { chunks: { at: [number, number]; made: boolean; parts: number; data: string }[] };
+  const [x, z] = [UNSEEN + 40, UNSEEN + 40];
+  const chunks = [[x, z], [x + 1, z], [x, z + 1], [x + 1, z + 1]];
+  const once = await server.call<Land>("explore", { dimension: 0, chunks }, 120);
+  const again = await server.call<Land>("explore", { dimension: 0, chunks }, 120);
+  const { biomes } = await play.call<{ biomes: string[] }>("play/biomes", { dimension: 0, spots: [[x * 16, z * 16]] });
+  // The parts are a bit for each 16 blocks of height that has something in it, and the ground is in the lowest.
+  const whole = (land: Land) => same(land.chunks.map(({ at }) => at), chunks) && land.chunks.every(({ parts, data }) => (parts & 7) === 7 && data.length > 1000);
+  const good = whole(once) && whole(again) && again.chunks.every(({ made }) => !made) && (!isNew || once.chunks.every(({ made }) => made)) && !!biomes[0];
+  say(good, "New land is generated once, and comes back the same way after", good ? "" : JSON.stringify([once, again].map((land) => land.chunks.map(({ at, made, parts, data }) => [at, made, parts, data.length]))));
+  const roof = await server.call("explore", { dimension: -1, chunks: [[0, 0]] }, 120).then(() => "no refusal", (error: Error) => error.message);
+  const many = await server.call("explore", { dimension: 0, chunks: Array.from({ length: 65 }, (_, i) => [x + i, z]) }, 120).then(() => "no refusal", (error: Error) => error.message);
+  const refused = roof.includes("has a roof") && many.includes("At most 64");
+  say(refused, "The Nether and too many chunks at once are refused", refused ? "" : `${roof}; ${many}`);
+}
 const sorted = ({ chunks = [] }: Claims) => chunks.map((chunk) => JSON.stringify(chunk)).sort();
 
 async function run() {
@@ -662,6 +680,7 @@ async function run() {
 
     if (running) await checkRuns(play).catch((error: Error) => say(false, "Machines at work", error.message));
 
+    await checkExplore(play, server, isNew).catch((error: Error) => say(false, "New land", error.message));
     const claimsAfter = await checkClaims(play, server, config, center).catch((error: Error) => void say(false, "Homes and loaded chunks", error.message));
 
     if (withClient) {

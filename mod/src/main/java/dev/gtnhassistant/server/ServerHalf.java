@@ -50,6 +50,7 @@ public final class ServerHalf {
         api.route("/v1/storage/move", request -> api.onGameThread(() -> Storage.move(request)));
         api.route("/v1/storage/kinds", request -> api.onGameThread(() -> Storage.kinds(request)));
         api.route("/v1/storage/sort", request -> api.onGameThread(() -> Storage.sort(request)));
+        api.route("/v1/explore", request -> Explore.chunks(api, request));
         api.route("/v1/chat", request -> Chat.answer(folder, request));
         if (Loader.isModLoaded("betterquesting")) {
             api.route("/v1/quests", request -> api.onGameThread(Quests::all));

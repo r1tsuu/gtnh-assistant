@@ -1,4 +1,5 @@
-// Installs the assistant into a server and a client: config.json, the built mod, and the mod's own settings.
+// Installs the assistant into a server and a client: config.json, the built mod, the mod's own settings, and the source
+// code of the pack's mods.
 //
 //   bun run setup <server folder> <client folder>   the first time
 //   bun run setup                                   again, to update the mod or find a base. Keeps what's in config.json
@@ -11,6 +12,8 @@ import { Half } from "../mcp/src/api.ts";
 import { configFile, readConfig, root } from "../mcp/src/config.ts";
 import { Save } from "../mcp/src/save.ts";
 import { type Place, suggestBases, World } from "../mcp/src/world.ts";
+import { fetchSources } from "../sources/fetch.ts";
+import { exists, sourcesDir } from "../sources/pins.ts";
 import { jdk } from "./jdk.ts";
 
 const DIMENSIONS: Record<number, string> = { [-1]: "the Nether", 0: "the Overworld", 1: "the End" };
@@ -68,6 +71,11 @@ async function main() {
   const old = (await Bun.file(configFile).exists()) ? await Bun.file(configFile).json() : undefined;
   if (positionals.length !== 2 && !(old && positionals.length === 0)) throw new Problem("Usage: bun run setup <server folder> <client folder>");
 
+  // Known before anything is changed. A Mac has a git that only says how to get it.
+  const missing: string[] = [];
+  for (const [name, ask] of [["git", "--version"], ["curl", "--version"], ["unzip", "-v"]] as const) if (!Bun.which(name) || (await $`${name} ${ask}`.quiet().nothrow()).exitCode) missing.push(name);
+  if (missing.length) throw new Problem(`Install ${missing.join(" and ")} first, then run it again`);
+
   const config = { ...old };
   if (positionals.length) {
     config.server = { ...old?.server, dir: await gameFolder(positionals[0]!) };
@@ -121,7 +129,17 @@ async function main() {
     await Bun.write(settings, withChatSetting((await settings.exists()) ? await settings.text() : "", key, value));
   }
 
+  console.log(`The mod is in. ${(await exists(sourcesDir)) ? "Checking the source code of the pack's mods" : "Getting the source code of the pack's mods. It's a download of about 400 MB, takes 1.4 GB on the disk, and needs a few minutes"}`);
+  // Forge's own jar is next to the server's folders. With its types, what's decompiled reads better.
+  const folders = (await readdir(server.dir)).filter((name) => name.endsWith(".jar")).map((name) => join(server.dir, name));
+  for (const folder of [join(server.dir, "mods"), join(server.dir, "libraries"), join(client.dir, "mods")]) if (await exists(folder)) folders.push(folder);
+  const failed = await fetchSources({ from: folders, only: [] });
+
   console.log("\nInstalled. Start the server and the game, and press H.");
+  if (failed.length) {
+    console.error(`It works, but can't look into the code of ${failed.length === 1 ? "one mod" : `${failed.length} mods`} yet. Run \`bun run setup\` again to get the rest:\n  ${failed.join("\n  ")}`);
+    process.exitCode = 1;
+  }
   if (!config.player) console.log("Nobody has joined the server yet. Once you have, stop both and run `bun run setup` again.");
   if (!config.bases?.length) console.log("No base is set, so it doesn't know which chests are yours. Run `bun run setup` again once you have machines, or add it to config.json.");
   if (!Bun.which("claude")) console.log("Claude Code isn't installed, and the chat needs it: https://claude.com/claude-code");

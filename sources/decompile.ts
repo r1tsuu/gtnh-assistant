@@ -6,7 +6,7 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { mkdir, readdir, rename, rm } from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
+import { homedir, tmpdir, totalmem } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { $ } from "bun";
 import { jdk } from "../tools/jdk.ts";
@@ -25,12 +25,12 @@ type Tools = {
 export type Made = { jar: string; sha256: string; decompiler: string; incomplete: string[] };
 
 /** What to decompile. */
-export type Closed = { folder: string; jar: string; sha256: string };
+export type Closed = { folder: string; jar: string; sha256: string; extra?: boolean };
 
 const MADE = "decompiled.json";
 const GAVE_UP = "$VF: Couldn't be decompiled";
 /** Each run takes up to 3 GB and four threads. */
-const AT_ONCE = 3;
+const AT_ONCE = Math.max(1, Math.min(3, Math.floor(totalmem() / 7e9)));
 
 const out = join(sourcesDir, "decompiled");
 const downloads = join(sourcesDir, "downloads");
@@ -116,6 +116,7 @@ async function packJars(tools: Tools): Promise<string> {
 }
 
 async function findJars(dir: string): Promise<string[]> {
+  if (dir.endsWith(".jar")) return [dir];
   const entries = await readdir(dir, { recursive: true });
   return entries.filter((name) => name.endsWith(".jar")).map((name) => join(dir, name));
 }
@@ -126,7 +127,7 @@ async function minecraftJar({ minecraft }: Tools): Promise<string> {
   return pinned(join(downloads, basename(minecraft.output)), minecraft.sha256, async (part) => {
     if (!(await exists(built)) || (await sha256(built)) !== minecraft.sha256) {
       console.log(`running the mod's ${minecraft.task}`);
-      await $`./gradlew --console=plain --quiet ${minecraft.task}`.cwd(mod).env({ ...process.env, JAVA_HOME: await jdk() }).quiet();
+      await $`./gradlew --console=plain --quiet --no-daemon ${minecraft.task}`.cwd(mod).env({ ...process.env, JAVA_HOME: await jdk() }).quiet();
     }
     await reflink(built, part);
   });
@@ -189,7 +190,7 @@ async function decompile(
 }
 
 export type Options = {
-  /** More mods folders to look in, for jars that aren't in the official packs. */
+  /** Jars and folders with jars, looked in first. The official packs are only downloaded for what's in none of them. */
   from: string[];
   /** Only these folders, made again even if they're current. */
   only: string[];
@@ -201,7 +202,7 @@ export async function decompileAll(pins: Pin[], { from, only }: Options): Promis
   const id = toolsId(tools);
   const minecraft: Closed = { folder: "Minecraft", jar: basename(tools.minecraft.output), sha256: tools.minecraft.sha256 };
   const all: Closed[] = [
-    ...pins.filter((pin) => pin.kind !== "git").map((pin) => ({ folder: folderOf(pin), jar: pin.jar, sha256: pin.sha256 })),
+    ...pins.filter((pin) => pin.kind !== "git").map((pin) => ({ folder: folderOf(pin), jar: pin.jar, sha256: pin.sha256, extra: pin.extra })),
     minecraft,
   ];
   const unknown = only.filter((folder) => !all.some((closed) => closed.folder === folder));
@@ -226,20 +227,35 @@ export async function decompileAll(pins: Pin[], { from, only }: Options): Promis
       await download(tools.names),
       await minecraftJar(tools),
     ];
-    const packed = await findJars(await packJars(tools));
-    const extra = (await Promise.all(from.map(findJars))).flat();
-    // One of each name is enough for Vineflower to know the types.
-    const libraries = [srg, ...new Map([...extra, ...packed].map((jar) => [basename(jar), jar])).values()];
-    const ready = { id, java: join(await jdk(), "bin", "java"), vineflower, libraries, names: await readNames(namesZip) };
-    const find = async (closed: Closed): Promise<string> => {
-      if (closed === minecraft) return srg;
-      for (const jar of [...packed, ...extra]) if (basename(jar) === closed.jar && (await sha256(jar)) === closed.sha256) return jar;
-      throw new Error("it isn't in the official packs. Pass --from <mods folder> with a folder that has it");
+    const near = (await Promise.all(from.map(findJars))).flat();
+    const among = async (all: string[], closed: Closed) => {
+      for (const jar of all) if (basename(jar) === closed.jar && (await sha256(jar)) === closed.sha256) return jar;
     };
+    const have = new Map<Closed, string>([[minecraft, srg]]);
+    for (const closed of todo) {
+      const jar = have.get(closed) ?? (await among(near, closed));
+      if (jar) have.set(closed, jar);
+    }
+    let packed: string[] = [];
+    if (todo.some((closed) => !have.has(closed) && !closed.extra)) {
+      packed = await findJars(await packJars(tools));
+      for (const closed of todo) {
+        const jar = have.get(closed) ?? (await among(packed, closed));
+        if (jar) have.set(closed, jar);
+      }
+    }
+    // Nobody can have a question about a mod that isn't in their game.
+    const absent = todo.filter((closed) => closed.extra && !have.has(closed) && !only.includes(closed.folder));
+    todo.splice(0, todo.length, ...todo.filter((closed) => !absent.includes(closed)));
+    if (absent.length) console.log(`Left out, since they aren't in the pack or in your folders: ${absent.map(({ folder }) => folder).join(", ")}`);
+    // One of each name is enough for Vineflower to know the types.
+    const libraries = [srg, ...new Map([...packed, ...near].map((jar) => [basename(jar), jar])).values()];
+    const ready = { id, java: join(await jdk(), "bin", "java"), vineflower, libraries, names: await readNames(namesZip) };
     const work = async () => {
       for (let closed = todo.shift(); closed; closed = todo.shift()) {
         try {
-          const jar = await find(closed);
+          const jar = have.get(closed);
+          if (!jar) throw new Error("it isn't in the official packs. Pass --from <mods folder> with a folder that has it");
           const started = performance.now();
           const made = await decompile(jar, closed, join(out, closed.folder), ready);
           const gaveUp = made.incomplete.length ? `, ${made.incomplete.length} files incomplete` : "";

@@ -60,7 +60,7 @@ export class Offline extends Error {}
 export class Half {
   constructor(readonly name: "server" | "client", private readonly dir: string, private readonly port: number) {}
 
-  async call<T>(route: string, body: unknown = {}): Promise<T> {
+  async call<T>(route: string, body: unknown = {}, seconds = 60): Promise<T> {
     const file = join(this.dir, "config", "gtnh-assistant.token");
     // Read every time: the game makes a new one when it's deleted.
     const token = (await Bun.file(file).text().catch(() => "")).trim();
@@ -71,10 +71,10 @@ export class Half {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(60_000),
+        signal: AbortSignal.timeout(seconds * 1000),
       });
     } catch (error) {
-      if (error instanceof DOMException) throw new Refused(504, `The ${this.name} took over a minute to answer ${route}`);
+      if (error instanceof DOMException) throw new Refused(504, `The ${this.name} took over ${seconds} seconds to answer ${route}`);
       throw new Offline(`The ${this.name} isn't running, or runs without the GTNH Assistant mod (nothing on 127.0.0.1:${this.port})`);
     }
     if (response.ok) return (await response.json()) as T;

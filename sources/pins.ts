@@ -9,6 +9,8 @@ export type Pin = {
   modids?: string[];
   /** `git` has a checkout at `commit`. The others only have decompiled Java, or nothing. */
   kind: "git" | "api-only" | "unpublished";
+  /** The official packs don't have it, so most people don't either. */
+  extra?: boolean;
   /** The folder under `.sources/git` or `.sources/decompiled`. */
   folder?: string;
   repo?: string;
@@ -28,7 +30,7 @@ export async function readPins(file = pinsFile): Promise<Pins> {
   return Bun.TOML.parse(await Bun.file(file).text()) as Pins;
 }
 
-const order = ["jar", "sha256", "version", "modids", "kind", "folder", "repo", "tag", "commit", "evidence"] as const;
+const order = ["jar", "sha256", "version", "modids", "kind", "extra", "folder", "repo", "tag", "commit", "evidence"] as const;
 
 export function writePins(pins: Pins): string {
   const head = `# The source of every jar in GTNH ${pins.version}'s mods folders, client and server.

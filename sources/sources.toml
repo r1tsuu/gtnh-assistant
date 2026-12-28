@@ -881,6 +881,7 @@ evidence = "GTNewHorizons/DuraDisplay release 1.4.7 ships duradisplay-1.4.7.jar 
 jar = "EJML-core-0.26.jar"
 sha256 = "ee7840eb553b850bdb32ed5be6194936f02f2cb2c9b915e4996312ec4a812588"
 kind = "unpublished"
+extra = true
 evidence = "Not in the earlier list."
 
 [[jars]]
@@ -1743,6 +1744,7 @@ evidence = "GTNewHorizons/MrTJPCore release 1.3.8 ships MrTJPCore-1.3.8.jar (exa
 jar = "myctmlib-1.6.2-292.jar"
 sha256 = "4696735ea992a5d2fb228e27fa47d9152c98379dfcb57e3f85ea370c6688dd50"
 kind = "unpublished"
+extra = true
 evidence = "Not in the earlier list."
 
 [[jars]]
@@ -2426,6 +2428,7 @@ evidence = "GTNewHorizons/TinkersConstruct release 1.14.126-GTNH ships TConstruc
 jar = "Textures_Patcher-1.0.8-release-93de93f.jar"
 sha256 = "e8e0f23cacf190167832d9c6b8f36658e7e282dd64598995f7454aacbdb832b7"
 kind = "unpublished"
+extra = true
 evidence = "Not in the earlier list."
 
 [[jars]]
@@ -2864,6 +2867,7 @@ evidence = "GTNewHorizons/worldedit-gtnh release 1.0.2 ships worldedit-1.0.2.jar
 jar = "WorldEditCuiFe-v1.0.7-mf-1.7.10-10.13.4.1566.jar"
 sha256 = "fafc2dc319b50018e63712cfd087f1f32c112443e37dbdc1c09bf84bd2bc514a"
 kind = "unpublished"
+extra = true
 evidence = "Not in the earlier list."
 
 [[jars]]

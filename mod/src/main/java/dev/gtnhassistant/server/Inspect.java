@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import dev.gtnhassistant.Api;
 import dev.gtnhassistant.GtnhAssistant;
 import dev.gtnhassistant.Stacks;
+import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechDeviceInformation;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -148,7 +149,7 @@ final class Inspect {
         return hit != null && hit.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK ? hit : null;
     }
 
-    private static boolean isLoaded(WorldServer world, int x, int z) {
+    static boolean isLoaded(WorldServer world, int x, int z) {
         return world.getChunkProvider().chunkExists(x >> 4, z >> 4);
     }
 
@@ -171,13 +172,22 @@ final class Inspect {
         return Stacks.isReal(plain) ? plain : null;
     }
 
-    private static String name(WorldServer world, int x, int y, int z) {
+    static String name(WorldServer world, int x, int y, int z) {
+        // Picking one gives the hull it's made of.
+        if (world.getTileEntity(x, y, z) instanceof IGregTechTileEntity base && base.getMetaTileEntity() != null) return Stacks.plain(base.getMetaTileEntity().getLocalName());
         ItemStack stack = stack(world, x, y, z);
         return stack == null ? Block.blockRegistry.getNameForObject(world.getBlock(x, y, z)) : Stacks.name(stack);
     }
 
-    /** {@code position} and {@code dimension}, or the block the player is looking at. */
-    private static Map<String, Object> block(JsonObject request) throws Api.Refused, IOException {
+    record Spot(WorldServer world, int x, int y, int z) {
+        /** Asking what's next to it would load their chunks. */
+        boolean hasNeighbors() {
+            return isLoaded(world, x - 1, z) && isLoaded(world, x + 1, z) && isLoaded(world, x, z - 1) && isLoaded(world, x, z + 1);
+        }
+    }
+
+    /** {@code position} and {@code dimension}, or the block the player is looking at. Its chunk is loaded. */
+    static Spot spot(JsonObject request) throws Api.Refused {
         WorldServer world;
         int x, y, z;
         if (request.has("position")) {
@@ -197,6 +207,21 @@ final class Inspect {
         }
         if (y < 0 || y > 255) throw new Api.Refused(400, "y goes from 0 to 255");
         if (!isLoaded(world, x, z)) throw new Api.Refused(409, "That chunk isn't loaded");
+        return new Spot(world, x, y, z);
+    }
+
+    /** The one with {@code id}, or the player. */
+    static Entity someone(JsonObject request) throws Api.Refused {
+        if (!request.has("id")) return World.online(ServerHalf.text(request, "name"));
+        Entity entity = dimension(request).getEntityByID(request.get("id").getAsInt());
+        if (entity == null) throw new Api.Refused(404, "Nothing loaded there has the ID " + request.get("id").getAsInt());
+        return entity;
+    }
+
+    private static Map<String, Object> block(JsonObject request) throws Api.Refused, IOException {
+        var spot = spot(request);
+        WorldServer world = spot.world;
+        int x = spot.x, y = spot.y, z = spot.z;
         Block block = world.getBlock(x, y, z);
         int meta = world.getBlockMetadata(x, y, z);
         var out = new LinkedHashMap<String, Object>();
@@ -211,8 +236,7 @@ final class Inspect {
         // A solid block is dark inside, so this is the space above it.
         out.put("lightAbove", Map.of("block", world.getSavedLightValue(net.minecraft.world.EnumSkyBlock.Block, x, y + 1, z), "sky", world.getSavedLightValue(net.minecraft.world.EnumSkyBlock.Sky, x, y + 1, z)));
         out.put("openToSky", world.canBlockSeeTheSky(x, y + 1, z));
-        // It asks the neighbors, which would load their chunks.
-        if (isLoaded(world, x - 1, z) && isLoaded(world, x + 1, z) && isLoaded(world, x, z - 1) && isLoaded(world, x, z + 1)) out.put("redstonePower", world.getStrongestIndirectPower(x, y, z));
+        if (spot.hasNeighbors()) out.put("redstonePower", world.getStrongestIndirectPower(x, y, z));
         out.put("biome", biome(world, x, y, z));
         TileEntity tile = world.getTileEntity(x, y, z);
         if (tile == null) return out;

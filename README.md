@@ -9,11 +9,11 @@ Ask Claude about GT New Horizons or your own world, and get the answer from the 
 
 *Real answers, with the waiting sped up. Click for the full video, with sound.*
 
-It looks up recipes, quests, guides, the GTNH wiki, what you own, what your machines are doing and what's left in the ore veins you've found, works out the best Tinkers' tools and modifiers for you, plans builds, and draws maps and 3D models. If you ask, it also adds NEI bookmarks, marks veins as depleted, and moves or sorts the items in your chests. It never places blocks, makes items or runs commands.
+It looks up recipes, quests, guides, the GTNH wiki, what you own, what your machines are doing and what's left in the ore veins you've found, finds out why something acts oddly, works out the best Tinkers' tools and modifiers for you, plans builds, and draws maps and 3D models. If you ask, it also adds NEI bookmarks, marks veins as depleted, and moves or sorts the items in your chests. It never places blocks, makes items or runs commands.
 
 ## Install
 
-You need GTNH 2.9.3 on Java 25, with the server and client on the same Linux machine or Mac, plus [Bun](https://bun.sh) and [Claude Code](https://claude.com/claude-code), signed in.
+You need GTNH 2.9.3 on Java 25, with the server and client on the same Linux machine or Mac, plus `git`, `curl`, `unzip`, [Bun](https://bun.sh) and [Claude Code](https://claude.com/claude-code), signed in.
 
 Stop the server and the game, then run this in the project's folder:
 
@@ -21,7 +21,7 @@ Stop the server and the game, then run this in the project's folder:
 bun run setup <server folder> <client folder>
 ```
 
-It asks where your base is, builds the mod and installs it on both sides. Start them again and press `H`.
+It asks where your base is, builds the mod, installs it on both sides, and gets the source code of the pack's mods, so the assistant can look up how they really work. The first time that takes a few minutes, a 400 MB download and 1.4 GB on the disk. Start them again and press `H`.
 
 To update, pull and run `bun run setup` again. Your settings in `config.json` stay.
 
@@ -37,14 +37,6 @@ Press `H` in the game, or ask from Claude Code in this folder.
 - Click an item for its recipes in NEI, or right-click it for its uses.
 - Ask for a page if you want to keep something. It stays in the sidebar.
 - Stay near your chests while it sorts or moves things. Moves can be undone, sorting can't.
-
-## Mod sources (optional)
-
-To let it look things up in the code of the pack's mods, fetch that once. It takes about 3 GB, and needs `git`, `curl` and `unzip`.
-
-```sh
-bun run sources:fetch
-```
 
 ## Development
 

@@ -176,8 +176,8 @@ export function minedText([least, most]: [number, number]): string {
 export const isNearlyGone = ({ y, mined }: Vein) => !!y && mined[0] >= NEARLY_GONE
 
 /** What a link in the chat goes to: the middle of the vein. */
-export const linkOf = ({ x, z, y, dimension }: Vein) =>
-  `at:${x},${y ? y[0] + 4 : 64},${z}${dimension ? `/${dimension}` : ''}`
+export const linkOf = ({ x, z, y, dimension, icon }: Vein & { icon?: string }) =>
+  `at:${x},${y ? y[0] + 4 : 64},${z}${dimension ? `/${dimension}` : ''}${icon ? `?icon=${icon}` : ''}`
 
 const oreName = (materials: Record<string, Material>, ore: string) => materials[ore]?.name ?? ore
 

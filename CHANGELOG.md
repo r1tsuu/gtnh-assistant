@@ -4,6 +4,8 @@
 
 - Change your HUD by asking, such as "only show FPS and my warp". It can add, move and remove lines, give them icons, and change the size.
 - The card shows the new lines as they'll look, and Preview shows the whole HUD over your game. Nothing changes until you click Apply, and Undo puts the old one back.
+- Places you click in an answer can have an icon, and can be a whole area of any shape.
+- A biome or another place to go stays on your screen while you're on your way, and goes once you're there.
 
 ## 0.1.0-alpha.3
 

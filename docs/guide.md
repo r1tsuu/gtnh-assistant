@@ -46,7 +46,8 @@ It also reads the pack's guides, the GTNH wiki and the mods' source code.
 - The bars next to it show what the chat used, in tokens and in what those cost on the API, and how much of your plan is left.
 - Pick the model and how long it thinks next to Send. The - and + at the top change the text size.
 - Drag a 3D model to turn it, or click Expand to see it on the whole screen.
-- Click a chest, machine or ore vein in an answer to see it outlined through walls.
+- Click a chest, a machine, an area or an ore vein in an answer to see it outlined through walls. That goes when you right-click it, or after five minutes.
+- Click a biome or another place to go, and its name shows you the way until you're there.
 - Click an item for its recipes in NEI, or right-click it for its uses.
 - Click a quest to open it in the quest book.
 - Changes to your waypoints can be undone until you close the game. New land can't: the world keeps it and gets larger. A square of 500 by 500 blocks is about 1000 chunks.

@@ -15,8 +15,12 @@ const TAGS = /^<(\/?)(ItemLink|ItemImage|RecipesFor|details|summary|br)\b[^<>]*?
 const CODE = /(`+)(?:(?!\1)[\s\S])*?\1(?!`)/y
 const ITEM = /^\[\[([^\s\][@"]+:[^\][@"]+)@(\d+)\]\]/
 const LINK = /^\[([^[\]\n]+)\]\(([^()\n]+)\)/
-/** A place in the world: blocks, and a dimension when it isn't the overworld. */
-const PLACE = /^at:(-?\d+,-?\d+,-?\d+(?:;-?\d+,-?\d+,-?\d+)*)(?:\/(-?\d+))?$/
+/** A block, or a box between two corners. */
+const SPOT = String.raw`-?\d+,-?\d+,-?\d+(?:\.\.-?\d+,-?\d+,-?\d+)?`
+/** A place in the world: blocks to use, or somewhere to go, and a dimension when it isn't the overworld. */
+const PLACE = new RegExp(String.raw`^(at|near):(${SPOT}(?:;${SPOT})*)(?:/(-?\d+))?$`)
+/** An item's key. The tags have a colon before the damage, so that's fine here too. */
+const ICON = /^icon=([^:]+:.+)[@:](\d{1,5})$/
 /** A quest, by the ID the quests tool gives. */
 const QUEST = /^quest:([\w-]{20,24}={0,2})$/
 /** A formula, however it's written. */
@@ -30,7 +34,8 @@ function target(text: string, to: string, pages: ReadonlySet<string>): string | 
   if (pages.has(to.replace(/#.*$/, ''))) return to
   const quest = QUEST.exec(to.trim())?.[1]
   if (quest) return `https://at.invalid/quest/${quest}`
-  const [, blocks, dimension = '0'] = PLACE.exec(to.replace(/\s/g, '')) ?? []
+  const [place = '', more = ''] = to.split('?')
+  const [, kind, blocks, dimension = '0'] = PLACE.exec(place.replace(/\s/g, '')) ?? []
   // The client asks before it opens one in the browser.
   if (!blocks) return wikiLink(to)
   // The mod's Pins reads this, and shows the text over the place. GuideNH only takes real URLs.
@@ -38,7 +43,12 @@ function target(text: string, to: string, pages: ReadonlySet<string>): string | 
     /[()']/g,
     (char) => `%${char.charCodeAt(0).toString(16)}`,
   )
-  return `https://at.invalid/${dimension}/${blocks}#${name}`
+  const [, item, damage] = ICON.exec(more.trim()) ?? []
+  const extra = [
+    ...(kind === 'near' ? ['near'] : []),
+    ...(item ? [`icon=${encodeURIComponent(`${item}@${damage}`)}`] : []),
+  ].join('&')
+  return `https://at.invalid/${dimension}/${blocks}${extra && `?${extra}`}#${name}`
 }
 
 /** GuideNH draws nothing at all when it can't read a formula, and lets a long one run out of the chat. */

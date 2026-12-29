@@ -167,6 +167,18 @@ test('a place in the world becomes a link the mod knows', () => {
   expect(shown('[**Ores**](at:1, 2, 3; -4,5,-6/-1)')).toEqual([
     '[**Ores**](https://at.invalid/-1/1,2,3;-4,5,-6#Ores)',
   ])
+  expect(shown('[Mesa](near:100,64,-200) and [Fort](near:1,2,3/-1)')).toEqual([
+    '[Mesa](https://at.invalid/0/100,64,-200?near#Mesa) and [Fort](https://at.invalid/-1/1,2,3?near#Fort)',
+  ])
+  expect(
+    shown(
+      '[EBF](at:4,64,-2 .. 1,67,-5;1,2,3?icon=gregtech:gt.blockmachines@1000) [Ore](near:1,2,3/-1?icon=a:b c:7)',
+    ),
+  ).toEqual([
+    '[EBF](https://at.invalid/0/4,64,-2..1,67,-5;1,2,3?icon=gregtech%3Agt.blockmachines%401000#EBF) [Ore](https://at.invalid/-1/1,2,3?near&icon=a%3Ab%20c%407#Ore)',
+  ])
+  // Without an icon that makes sense, it's still a place.
+  expect(shown('[Food](at:1,2,3?icon=bread)')).toEqual(['[Food](https://at.invalid/0/1,2,3#Food)'])
   expect(shown('[Ores](at:1,2)')).toEqual(['Ores'])
 })
 

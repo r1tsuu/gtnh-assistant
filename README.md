@@ -3,7 +3,7 @@
 Ask Claude about GT New Horizons or your own world, and get the answer from the running game.
 
 > [!WARNING]
-> This is very experimental. Expect bugs and breaking changes, and back up your world before you let it move items.
+> This is very experimental. Expect bugs and breaking changes.
 
 ![A new chat in the game, with questions to start from](assets/start.webp)
 
@@ -112,3 +112,7 @@ bun run typecheck
 Save a change to the mod's Java while it runs, and it's in the game a second or two later. Changes to the tools and the skill work from the next question on.
 
 [docs/spec.md](docs/spec.md) has the design, and [how to add your own base](docs/spec.md#what-was-tested).
+
+## License
+
+[MIT](LICENSE)

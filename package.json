@@ -1,6 +1,7 @@
 {
   "name": "gtnh-assistant",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "workspaces": ["mcp"],
   "scripts": {

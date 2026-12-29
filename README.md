@@ -55,6 +55,7 @@ It only changes something when you ask: NEI bookmarks, marks on ore veins, the i
 
 ## Good to know
 
+- AE2 isn't supported yet. What's in your ME system isn't counted, so it can tell you that something's missing when you have it there. It also can't follow machine lines through AE2, or move items in and out of it.
 - New land you have it generate is there for good.
 - Moving items can be undone, sorting can't.
 - Homes and loaded chunks are off in the pack. Turn on `home` and `chunk_claiming` in `serverutilities/serverutilities.cfg` to use them.

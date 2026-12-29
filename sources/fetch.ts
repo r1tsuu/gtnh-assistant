@@ -9,7 +9,7 @@ import { mkdir, open, readdir, readFile, rename, rm, writeFile } from 'node:fs/p
 import { setPriority } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { decompileAll, type Options } from './decompile.js'
+import { decompileAll, notDecompiled, type Options } from './decompile.js'
 import { exists, type Pin, readPins, root, sourcesDir } from './pins.js'
 
 /** The commit a folder has. A checkout of a commit has it in HEAD, and an archive gets it in a file of ours. */
@@ -74,16 +74,31 @@ async function patiently<T>(work: () => Promise<T>, tries = 3): Promise<T> {
   }
 }
 
+/** One for each checkout. Two jars can come from the same. */
+const checkouts = (pins: Pin[]) => [
+  ...new Map(pins.filter((pin) => pin.kind === 'git').map((pin) => [pin.folder!, pin])).values(),
+]
+
+/** How many sources there should be, and how many of them a fetch still has to get. */
+export async function toFetch(dir = sourcesDir): Promise<{ all: number; missing: number }> {
+  const { jars } = await readPins()
+  const git = checkouts(jars)
+  const heads = await Promise.all(git.map((pin) => head(join(dir, 'git', pin.folder!))))
+  const closed = jars.filter((pin) => pin.kind !== 'git' && !pin.extra)
+  return {
+    // And Minecraft.
+    all: git.length + closed.length + 1,
+    missing:
+      git.filter((pin, i) => heads[i] !== pin.commit).length +
+      (await notDecompiled(jars, join(dir, 'decompiled'))).length,
+  }
+}
+
 /** Brings `.sources/` up to date. Gives what failed, and the rest is there. */
 export async function fetchSources(options: Options): Promise<string[]> {
   const pins = await readPins()
   await mkdir(join(sourcesDir, 'git'), { recursive: true })
-  // Two jars can come from one checkout.
-  const queue = [
-    ...new Map(
-      pins.jars.filter((pin) => pin.kind === 'git').map((pin) => [pin.folder!, pin]),
-    ).values(),
-  ]
+  const queue = checkouts(pins.jars)
   const counts = { kept: 0, downloaded: 0 }
   const failed: string[] = []
   const work = async () => {

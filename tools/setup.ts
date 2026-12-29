@@ -10,7 +10,7 @@ import { basename, join } from 'node:path'
 import { account } from '../mcp/src/claude.js'
 import { changeConfig, configFile, root } from '../mcp/src/config.js'
 import { sha256 } from '../sources/decompile.js'
-import { fetchLog, startFetching } from '../sources/fetch.js'
+import { fetchLog, startFetching, toFetch } from '../sources/fetch.js'
 import { exists } from '../sources/pins.js'
 import { findGames, type Game, gameFolder, isRunning, isSandboxed, Problem } from './games.js'
 import { modJar, OUR_JAR } from './mod.js'
@@ -163,10 +163,14 @@ async function main() {
   )
   if (!todo.length) console.log(`The mod is up to date: ${basename(jar)}`)
 
+  const sources = await toFetch()
+  const isFirst = sources.missing === sources.all
+  // Even with nothing missing: the game can have a mod now that isn't in the pack.
   await startFetching(server, client)
-  console.log(
-    `The source code of the pack's mods downloads in the background, for questions about how they work. The first time it's about 400 MB, and 1.4 GB on the disk. ${fetchLog} says how it's going.`,
-  )
+  if (sources.missing)
+    console.log(
+      `The source code of ${isFirst ? "the pack's mods" : `${sources.missing} of the pack's ${sources.all} mods`} downloads in the background, for questions about how they work.${isFirst ? " It's about 400 MB, and 1.4 GB on the disk." : ''} ${fetchLog} says how it's going.`,
+    )
 
   const { signedIn } = await account()
   if (!signedIn)

@@ -240,11 +240,8 @@ async function room() {
   while (freemem() < ROOM) await Bun.sleep(30_000)
 }
 
-/** Bring `.sources/decompiled` up to date. Gives what failed. */
-export async function decompileAll(
-  pins: Pin[],
-  { from, only, gently }: Options,
-): Promise<string[]> {
+/** Everything to decompile, and with what. */
+async function wanted(pins: Pin[]) {
   const tools = Bun.TOML.parse(
     await Bun.file(join(import.meta.dir, 'decompiler.toml')).text(),
   ) as Tools
@@ -265,6 +262,25 @@ export async function decompileAll(
       })),
     minecraft,
   ]
+  return { tools, id, minecraft, all }
+}
+
+/** The folders that aren't there or are out of date. Without the ones that most people's games don't have. */
+export async function notDecompiled(pins: Pin[], dir = out): Promise<string[]> {
+  const { id, all } = await wanted(pins)
+  const needed = all.filter(({ extra }) => !extra)
+  const there = await Promise.all(
+    needed.map((closed) => isCurrent(join(dir, closed.folder), closed, id)),
+  )
+  return needed.filter((_, i) => !there[i]).map(({ folder }) => folder)
+}
+
+/** Bring `.sources/decompiled` up to date. Gives what failed. */
+export async function decompileAll(
+  pins: Pin[],
+  { from, only, gently }: Options,
+): Promise<string[]> {
+  const { tools, id, minecraft, all } = await wanted(pins)
   const unknown = only.filter((folder) => !all.some((closed) => closed.folder === folder))
   if (unknown.length)
     throw new Error(

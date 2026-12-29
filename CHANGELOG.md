@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Ask for a room of several machines, such as steam multiblocks for ore processing. You get a 3D model of all of it, with the real blocks of each machine, and it checks that nothing is in the way and that each machine forms.
+- It knows which machines can share walls, and how many blocks that saves.
+- Pipes and cables in models connect the way they do in the game, and fluid pipes have arrows for where the fluid goes.
+- Fixed models of machines that face east, and controllers that showed their front on the wrong side.
+
 ## 0.1.0-alpha.4
 
 - Change your HUD by asking, such as "only show FPS and my warp". It can add, move and remove lines, give them icons, and change the size.

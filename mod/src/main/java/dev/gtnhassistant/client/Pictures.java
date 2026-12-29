@@ -37,9 +37,11 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.ToIntFunction;
 import javax.imageio.ImageIO;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderHelper;
@@ -49,6 +51,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.common.util.Constants;
+import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.oredict.OreDictionary;
 import org.apache.logging.log4j.Level;
 import org.lwjgl.opengl.GL11;
@@ -139,9 +142,25 @@ final class Pictures {
         }
     }
 
-    private record Spot(int x, int y, int z) {}
+    record Spot(int x, int y, int z) {
+        Spot next(ForgeDirection side) {
+            return new Spot(x + side.offsetX, y + side.offsetY, z + side.offsetZ);
+        }
 
-    private record Built(StructureLibImportResult.PlacedBlock block, String key) {}
+        List<Integer> list() {
+            return List.of(x, y, z);
+        }
+
+        @Override
+        public String toString() {
+            return x + "," + y + "," + z;
+        }
+    }
+
+    record Built(StructureLibImportResult.PlacedBlock block, String key) {}
+
+    /** All of the blocks, and the machines they're from. */
+    private record Room(Map<Spot, Built> blocks, List<Place> places) {}
 
     private record Shot(String name, Path file) {}
 
@@ -149,10 +168,13 @@ final class Pictures {
 
     /**
      * {@code {"item": "gregtech:gt.blockmachines@140", "tier": 1, "view": "ne", "layers": false, "hatches": true,
-     * "pixels": 48, "copies": [{"x": 0, "y": 0, "z": 0, "facing": "north"}]}}. A copy's place is its controller's.
+     * "pixels": 48, "copies": [{"x": 0, "y": 0, "z": 0, "facing": "north"}]}}. A copy's place is its controller's. It
+     * can have its own {@code item} and {@code tier}, for a room of several machines. What else is in the room goes in
+     * {@code "around": {"structure": "...", "x": 0, "y": 0, "z": 0}}, in the same coordinates.
      * With {@code layers}, each layer from above comes after the whole. Set {@code pictures} to false for only the facts,
      * and {@code model} to true for the blocks as a structure GuideNH reads. With {@code structure}, which is one of
-     * those, it's what gets drawn, and none of what says how to build it counts.
+     * those, it's what gets drawn, and none of what says how to build it counts. Pipes that don't say what they
+     * connect to are connected.
      */
     static Object multiblock(Api api, JsonObject request) throws Exception {
         Path folder = Files.createTempDirectory("gtnh-assistant");
@@ -211,7 +233,10 @@ final class Pictures {
     private static Scene drawMultiblock(JsonObject request, Path folder) throws Exception {
         Nei.inWorld();
         var facts = new LinkedHashMap<String, Object>();
-        var blocks = request.has("structure") ? read(request.get("structure").getAsString()) : build(request, facts);
+        Room room = request.has("structure")
+                ? new Room(read(request.get("structure").getAsString()), List.of())
+                : build(request, facts);
+        var blocks = room.blocks;
         if (blocks.isEmpty()) throw new Api.Refused(422, "The structure is empty");
 
         // GuideNH's own levels start at y 0, and copies may go below it.
@@ -222,20 +247,17 @@ final class Pictures {
             var rows = new TreeMap<Integer, Map<String, Integer>>();
             for (var entry : blocks.entrySet()) {
                 Spot spot = entry.getKey();
-                var block = entry.getValue().block;
-                GuidebookPreviewBlockPlacer.place(
-                        level,
-                        spot.x,
-                        spot.y - lowest,
-                        spot.z,
-                        block.getBlock(),
-                        block.getMeta(),
-                        block.getTileTag(),
-                        block.getBlockId());
+                place(level, spot, entry.getValue(), lowest);
                 counts.merge(entry.getValue().key, 1, Integer::sum);
                 rows.computeIfAbsent(spot.y - lowest, none -> new TreeMap<>())
                         .merge(entry.getValue().key, 1, Integer::sum);
             }
+            facts.put("unmarked", new Pipes(level, blocks, lowest).join());
+            facts.put(
+                    "places",
+                    room.places.stream()
+                            .map(each -> each.facts(blocks, Walls.forms(level, each, lowest)))
+                            .toList());
             boolean pictures =
                     !request.has("pictures") || request.get("pictures").getAsBoolean();
             if (pictures) level.prepareForStaticExport();
@@ -280,35 +302,49 @@ final class Pictures {
     }
 
     /** What StructureLib builds, with each copy in its place. */
-    private static Map<Spot, Built> build(JsonObject request, Map<String, Object> facts) throws Exception {
-        if (!request.has("item")) throw new Api.Refused(400, "Needs item");
-        String key = request.get("item").getAsString();
-        ItemStack controller = Stacks.stack(key);
-        if (controller == null || controller.getItemDamage() == OreDictionary.WILDCARD_VALUE)
-            throw new Api.Refused(404, "No item " + key);
-        String argument = key.replace('@', ':');
-        // It puts lava inside itself while it runs, and the structure has it too. Nobody builds with it.
-        boolean fillsItself = key.startsWith("gregtech:gt.blockmachines@")
-                && GregTechAPI.METATILEENTITIES[controller.getItemDamage()] instanceof MTEBrickedBlastFurnace;
+    private static Room build(JsonObject request, Map<String, Object> facts) throws Exception {
         var copies = request.has("copies") ? request.getAsJsonArray("copies") : new JsonArray();
         if (copies.size() == 0) copies.add(new JsonObject());
         if (copies.size() > MOST_COPIES) throw new Api.Refused(400, "At most " + MOST_COPIES + " copies");
         boolean hatches = !request.has("hatches") || request.get("hatches").getAsBoolean();
-        int tier = Math.max(1, number(request, "tier", 1));
+        boolean anyFillsItself = false;
 
         var importer = new StructureLibSceneImportService();
         var blocks = new LinkedHashMap<Spot, Built>();
         var clashes = new ArrayList<String>();
         var warnings = new ArrayList<String>();
         var footprints = new ArrayList<Set<Spot>>();
+        var places = new ArrayList<Place>();
         for (JsonElement element : copies) {
             var copy = element.getAsJsonObject();
-            String facing = copy.has("facing") ? copy.get("facing").getAsString() : null;
+            var named = copy.has("item") ? copy : request;
+            if (!named.has("item")) throw new Api.Refused(400, "Needs item");
+            String key = named.get("item").getAsString();
+            ItemStack controller = Stacks.stack(key);
+            if (controller == null || controller.getItemDamage() == OreDictionary.WILDCARD_VALUE)
+                throw new Api.Refused(404, "No item " + key);
+            var machine = key.startsWith("gregtech:gt.blockmachines@")
+                    ? GregTechAPI.METATILEENTITIES[controller.getItemDamage()]
+                    : null;
+            // It puts lava inside itself while it runs, and the structure has it too. Nobody builds with it.
+            boolean fillsItself = machine instanceof MTEBrickedBlastFurnace;
+            anyFillsItself |= fillsItself;
+            int tier = Math.max(1, number(copy, "tier", number(request, "tier", 1)));
+            var facing = copy.has("facing")
+                    ? ForgeDirection.valueOf(copy.get("facing").getAsString().toUpperCase(Locale.ROOT))
+                    : ForgeDirection.NORTH;
+            boolean canFace = machine != null && machine.isFacingValid(facing);
+            if (!canFace && facing != ForgeDirection.NORTH)
+                warnings.add(key + " may not be able to face " + facing.name().toLowerCase(Locale.ROOT)
+                        + ". Look at the model");
+            // GuideNH takes east for north, so that one is built to the west and turned around.
+            boolean turn = canFace && facing == ForgeDirection.EAST;
+            String asked = (turn ? ForgeDirection.WEST : facing).name().toLowerCase(Locale.ROOT);
             var selection = new StructureLibPreviewSelection(tier, Map.of())
                     .withIntegrationOption(StructureLibSceneBuilder.GREGTECH_PLACE_HATCHES_OPTION, hatches)
                     .withIntegrationOption(StructureLibPreviewSelection.SURVIVAL_FILL_EMPTY_HATCHES_OPTION, !hatches);
             var result = importer.importScene(
-                    new StructureLibImportRequest(argument, null, facing, null, null, tier, selection));
+                    new StructureLibImportRequest(key.replace('@', ':'), null, asked, null, null, tier, selection));
             if (!result.isSuccess())
                 throw new Api.Refused(422, "No structure for " + key + ": " + String.join("; ", result.getErrors()));
             for (String warning : result.getWarnings()) if (!warnings.contains(warning)) warnings.add(warning);
@@ -317,7 +353,12 @@ final class Pictures {
                 if (block.getBlock() == null
                         || block.getBlock() == Blocks.air
                         || (fillsItself && block.getBlock() == Blocks.lava)) continue;
-                placed.add(new Built(block, item(block)));
+                var one = turn ? turned(block) : block;
+                String name = item(one);
+                // GuideNH turns the structure, but leaves most controllers' fronts to the north.
+                if (canFace && name.equals(key) && one.getTileTag() != null)
+                    one.getTileTag().setShort("mFacing", (short) facing.ordinal());
+                placed.add(new Built(one, name));
             }
             var origin = placed.stream()
                     .filter(each -> each.key.equals(key))
@@ -327,21 +368,118 @@ final class Pictures {
             int x = number(copy, "x", 0) - origin.getX();
             int y = number(copy, "y", 0) - origin.getY();
             int z = number(copy, "z", 0) - origin.getZ();
-            var own = new HashSet<Spot>();
-            footprints.add(own);
-            for (Built each : placed) {
-                var spot = new Spot(each.block.getX() + x, each.block.getY() + y, each.block.getZ() + z);
-                own.add(spot);
-                Built there = blocks.putIfAbsent(spot, each);
-                if (there != null && !there.key.equals(each.key))
-                    clashes.add(spot.x + "," + spot.y + "," + spot.z + ": " + there.key + " and " + each.key);
-            }
+            var own = new LinkedHashMap<Spot, Built>();
+            for (Built each : placed)
+                own.put(new Spot(each.block.getX() + x, each.block.getY() + y, each.block.getZ() + z), each);
+            places.add(new Place(
+                    key,
+                    new Spot(number(copy, "x", 0), number(copy, "y", 0), number(copy, "z", 0)),
+                    canFace ? facing : ForgeDirection.NORTH,
+                    own));
+        }
+        facts.put("sharing", copies.size() > 1 ? Walls.options(places) : List.of());
+        Walls.free(places);
+        for (Place place : places) {
+            footprints.add(place.own.keySet());
+            put(place.own, blocks, clashes);
+        }
+        if (request.has("around")) {
+            var around = request.getAsJsonObject("around");
+            int x = number(around, "x", 0), y = number(around, "y", 0), z = number(around, "z", 0);
+            var own = new LinkedHashMap<Spot, Built>();
+            read(around.get("structure").getAsString())
+                    .forEach((spot, each) -> own.put(new Spot(spot.x + x, spot.y + y, spot.z + z), each));
+            put(own, blocks, clashes);
         }
         facts.put("clashes", clashes);
         facts.put("filled", filled(footprints, blocks.keySet()));
         facts.put("warnings", warnings);
-        facts.put("fillsItself", fillsItself);
-        return blocks;
+        facts.put("fillsItself", anyFillsItself);
+        return new Room(blocks, places);
+    }
+
+    /** Half a turn around the first block, with what its hatches face. */
+    private static StructureLibImportResult.PlacedBlock turned(StructureLibImportResult.PlacedBlock block) {
+        var tag = block.getTileTag();
+        if (tag != null && tag.hasKey("mFacing")) {
+            var side = ForgeDirection.getOrientation(tag.getShort("mFacing"));
+            tag = (NBTTagCompound) tag.copy();
+            if (side.offsetY == 0)
+                tag.setShort("mFacing", (short) side.getOpposite().ordinal());
+        }
+        return new StructureLibImportResult.PlacedBlock(
+                -block.getX(), block.getY(), -block.getZ(), block.getBlock(), block.getMeta(), tag, block.getBlockId());
+    }
+
+    static void place(GuidebookLevel level, Spot spot, Built built, int lowest) {
+        var block = built.block;
+        GuidebookPreviewBlockPlacer.place(
+                level,
+                spot.x,
+                spot.y - lowest,
+                spot.z,
+                block.getBlock(),
+                block.getMeta(),
+                block.getTileTag(),
+                block.getBlockId());
+    }
+
+    /** What's there already stays. */
+    private static void put(Map<Spot, Built> own, Map<Spot, Built> blocks, List<String> clashes) {
+        own.forEach((spot, each) -> {
+            Built there = blocks.putIfAbsent(spot, each);
+            if (there != null && !there.key.equals(each.key)) clashes.add(spot + ": " + there.key + " and " + each.key);
+        });
+    }
+
+    /** One machine of a room: the box it takes, and what its controller and hatches face. */
+    record Place(String item, Spot controller, ForgeDirection facing, Map<Spot, Built> own, Map<Spot, Built> example) {
+        /** The example is as it came, and the machine's own blocks can have hatches moved. */
+        Place(String item, Spot controller, ForgeDirection facing, Map<Spot, Built> own) {
+            this(item, controller, facing, own, Map.copyOf(own));
+        }
+
+        Spot from() {
+            return new Spot(least(Spot::x), least(Spot::y), least(Spot::z));
+        }
+
+        Spot to() {
+            return new Spot(-least(spot -> -spot.x), -least(spot -> -spot.y), -least(spot -> -spot.z));
+        }
+
+        private int least(ToIntFunction<Spot> of) {
+            return own.keySet().stream().mapToInt(of).min().orElseThrow();
+        }
+
+        Map<String, Object> facts(Map<Spot, Built> all, Boolean forms) {
+            var parts = new ArrayList<Map<String, Object>>();
+            own.forEach((spot, built) -> {
+                var tag = built.block.getTileTag();
+                if (tag == null || !tag.hasKey("mID")) return;
+                var part = new LinkedHashMap<String, Object>();
+                part.put("item", built.key);
+                part.put("at", spot.list());
+                if (tag.hasKey("mFacing")) {
+                    var side = ForgeDirection.getOrientation(tag.getShort("mFacing"));
+                    Built front = all.get(spot.next(side));
+                    part.put("facing", side.name().toLowerCase(Locale.ROOT));
+                    if (front != null) {
+                        part.put("front", front.key);
+                        var pipe = front.block.getTileTag();
+                        if (pipe != null && pipe.hasKey("mConnections"))
+                            part.put("joined", (pipe.getByte("mConnections") & side.getOpposite().flag) != 0);
+                    }
+                }
+                parts.add(part);
+            });
+            var out = new LinkedHashMap<String, Object>();
+            out.put("item", item);
+            out.put("from", from().list());
+            out.put("to", to().list());
+            out.put("parts", parts);
+            if (forms != null) out.put("forms", forms);
+            return out;
+        }
     }
 
     /** The other way around from {@link #model}. */

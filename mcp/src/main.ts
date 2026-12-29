@@ -90,6 +90,7 @@ import { type Group, type Line, loops, planBuild, planRate, ranked, shortMap } f
 import { COMFORT, isNearlyGone, type Prospect, Prospector, veinLine, veinText } from './prospect.js'
 import { describePart, type Quest, Quests } from './quests.js'
 import { remembered } from './remembered.js'
+import { placed, roomText, type Sharing, sharingText, type Spot, type Stand } from './rooms.js'
 import { type Rules, rulesText } from './rules.js'
 import { Save } from './save.js'
 import {
@@ -1022,9 +1023,38 @@ tool(
   },
 )
 
+const layersShape = z.array(z.array(z.string())).max(64)
+const paletteShape = z
+  .record(
+    z.object({
+      block: item,
+      facing: z
+        .enum(['north', 'south', 'east', 'west'])
+        .optional()
+        .describe('Only for GregTech machines'),
+      nbt: z
+        .string()
+        .optional()
+        .describe(
+          "The block's tile entity as SNBT, when it looks different with it. {mColor:5b} paints a GregTech pipe, from 1 to 16, and two colors next to each other don't connect",
+        ),
+      source: z
+        .boolean()
+        .optional()
+        .describe(
+          'For a fluid pipe: its fluid comes in here, such as next to the boilers. Give that one pipe a character of its own. All pipes after it get arrows away from it. One at an output hatch is a source already',
+        ),
+    }),
+  )
+  .describe("The block for each character in layers. A block's damage here is its metadata")
+
 const copiesShape = z
   .array(
     z.object({
+      machine: item
+        .optional()
+        .describe('Its controller, for a room of different machines. Each has its real blocks'),
+      tier: z.number().int().min(1).max(50).optional().describe('When it has its own'),
       x: z.number().int(),
       y: z.number().int().default(0),
       z: z.number().int(),
@@ -1034,6 +1064,53 @@ const copiesShape = z
   .max(16)
   .optional()
   .describe("Controllers' places. x grows to the east, z to the south")
+const aroundShape = z
+  .object({
+    x: z.number().int().default(0),
+    y: z.number().int().default(0),
+    z: z.number().int().default(0),
+    layers: layersShape.describe(
+      'From the bottom up, each with its rows from north to south, one character for a block from west to east. A space is nothing',
+    ),
+    palette: paletteShape,
+  })
+  .optional()
+  .describe(
+    "With copies: the rest of the room, such as its floor, walls, pipes, chests and single block machines. x, y and z are where the first character goes, in the copies' coordinates. Leave a space wherever a machine has a block. Pipes and cables connect by themselves",
+  )
+
+/** What the client needs to build one machine, or a room of them. */
+function room(
+  machine: string | undefined,
+  tier: number,
+  copies: z.output<typeof copiesShape>,
+  around: z.output<typeof aroundShape>,
+  all: Items,
+) {
+  if (around && !copies) throw new Error('around goes with copies')
+  if (!machine && !copies?.every((copy) => copy.machine))
+    throw new Error('Each of the copies needs a machine')
+  // Only named above them when it's the same for all: a mod from before rooms then says no, and doesn't draw a wrong one.
+  const same = !copies?.some((copy) => copy.machine)
+  return {
+    ...(same && { item: all.resolve(machine!) }),
+    tier,
+    ...(copies && {
+      copies: copies.map(({ machine: own, ...copy }) =>
+        same ? copy : { ...copy, item: all.resolve(own ?? machine!) },
+      ),
+    }),
+    ...(around && {
+      around: {
+        x: around.x,
+        y: around.y,
+        z: around.z,
+        structure: placed(around.layers, around.palette, all),
+      },
+    }),
+  }
+}
+
 type Built = Structure & {
   blocks: Record<string, number>
   layers: Record<string, Record<string, number>>
@@ -1042,6 +1119,9 @@ type Built = Structure & {
   warnings: string[]
   fillsItself: boolean
   model?: string
+  places?: Stand[]
+  sharing?: Sharing[]
+  /** A pipe of each fluid line that has no arrows. */ unmarked?: Spot[]
 }
 /** A structure that's given has none of what comes with building one. */
 type Drawable = Structure & Pick<Built, 'blocks' | 'layers'> & Partial<Built>
@@ -1060,8 +1140,18 @@ const testedShape = {
 
 /** A multiblock's size and blocks, and what to watch out for. */
 const builtText = (
-  { size: [x, y, z], blocks, clashes = [], filled, warnings = [] }: Drawable,
+  {
+    size: [x, y, z],
+    blocks,
+    clashes = [],
+    filled,
+    warnings = [],
+    places = [],
+    unmarked = [],
+    sharing = [],
+  }: Drawable,
   all: Items,
+  copied = false,
 ) => [
   `${x} x ${z} blocks, ${y} high`,
   `Blocks: ${Object.entries(blocks)
@@ -1070,22 +1160,42 @@ const builtText = (
     .join(', ')}`,
   ...(clashes.length
     ? [
-        `These copies don't fit together. ${clashes.length} spots need two different blocks, such as ${clashes.slice(0, 5).join('; ')}`,
+        `This doesn't fit together. ${clashes.length} spots need two different blocks, such as ${clashes
+          .slice(0, 5)
+          .map((clash) => clash.replace(/[\w.:]+@\d+/g, all.name))
+          .join('; ')}`,
       ]
     : []),
-  ...(filled
+  ...(filled && !places.every(({ forms }) => forms)
     ? [
-        `${filled} spots that one copy leaves empty are taken by another. Where the structure needs air there, such as a furnace's hollow, it won't form.`,
+        `${filled} spots that one machine leaves empty are taken by something else. Where the structure needs air there, such as a furnace's hollow, it won't form.`,
       ]
     : []),
   ...warnings,
+  ...(unmarked.length
+    ? [
+        `The fluid pipes at ${unmarked.map((at) => at.join(',')).join(' and ')} have no arrows, since nothing says where their fluid comes in. Set source in the palette for the pipe where it does`,
+      ]
+    : []),
+  ...(copied && places.length
+    ? [
+        'Each machine from its lowest corner to its highest, as x,y,z in the coordinates you gave. Hatches and buses are examples, and most can go elsewhere:',
+        ...roomText(places, all),
+      ]
+    : []),
+  ...(copied && sharing.length
+    ? [
+        "Walls they can share, as where the second controller goes from the first, and how many blocks that saves. Example hatches move out of a shared wall by themselves. Check it there, since a few still don't form:",
+        ...sharingText(sharing, all),
+      ]
+    : []),
 ]
 
 // The chat has show_here for this.
 if (!views) {
   tool(
     'draw_multiblock',
-    "Draw a multiblock as the game shows it, with a count of its blocks, as a picture for the user. Set layers to add each layer from above, bottom first, with north up. Several copies can share walls: give each controller's place. For a machine with the hatches and coils of a plan, give recipe and setup instead of item. Needs the client in a world.",
+    "Draw a multiblock as the game shows it, with a count of its blocks, as a picture for the user. Set layers to add each layer from above, bottom first, with north up. Several copies can share walls: give each controller's place. For a room of different machines, give each of the copies its machine, and the floor, walls and pipes as around. For a machine with the hatches and coils of a plan, give recipe and setup instead of item. Needs the client in a world.",
     {
       item: item.optional(),
       ...testedShape,
@@ -1108,6 +1218,7 @@ if (!views) {
         .default(true)
         .describe('Show example hatches and buses where they can go'),
       copies: copiesShape,
+      around: aroundShape,
       title: z.string().optional(),
     },
     async ({
@@ -1119,24 +1230,27 @@ if (!views) {
       tier,
       hatches,
       copies,
+      around,
       title,
     }) => {
-      if (!asked === !described || !recipe !== (!described || !!described.burns))
+      if (!(asked || copies) === !described || !recipe !== (!described || !!described.burns))
         throw new Error(
-          'Give either item, or recipe and setup. A setup that burns something goes without a recipe',
+          'Give either item or copies, or recipe and setup. A setup that burns something goes without a recipe',
         )
       const at = await context()
       const client = needClient(at)
       const all = await items()
       const asking = described && known(described, all)
       const test = asking && (await tested(recipe, asking))
-      const key = test ? test.tried.machine : all.resolve(asked!)
+      const keys = test
+        ? [test.tried.machine]
+        : (copies ?? [{ machine: asked }]).map((copy) => all.resolve(copy.machine ?? asked ?? ''))
       const built = await client.call<Drawable>('multiblock', {
         layers,
         ...VIEWS[view ?? test?.front.view ?? 'ne'],
         ...(test
           ? { structure: test.model }
-          : { item: key, tier, hatches, ...(copies && { copies }) }),
+          : { hatches, ...room(asked, tier, copies, around, all) }),
       })
       const blocks = Object.entries(built.blocks).sort((a, b) => b[1] - a[1])
       const { images, note } = await icons(
@@ -1146,10 +1260,15 @@ if (!views) {
       )
       const heading =
         title ??
-        `${copies && !test && copies.length > 1 ? `${copies.length} x ` : ''}${all.name(key)}`
+        [...new Set(keys)]
+          .map((key) => {
+            const count = keys.filter((each) => each === key).length
+            return `${count > 1 ? `${count} x ` : ''}${all.name(key)}`
+          })
+          .join(', ')
       const [x, y, z] = built.size
       const size = `${x} x ${z} blocks, ${y} high`
-      const examples = hatches && built.machines.some((machine) => machine.item !== key)
+      const examples = hatches && built.machines.some((machine) => !keys.includes(machine.item))
       const from = test
         ? (problem(test.tried) ?? `As it was tested: ${speedText(speedOf(test.tried))}`)
         : `As StructureLib builds it${examples ? ', with example hatches' : ''}`
@@ -1162,7 +1281,7 @@ if (!views) {
         picture: await save(canvas, `${heading}${layers ? ' layers' : ''}`),
         text: [
           ...(test ? testedText(test.tried, asking!, all) : []),
-          ...builtText(built, all),
+          ...builtText(built, all, !!copies),
           ...(layers
             ? Object.entries(built.layers).map(
                 ([layer, counts]) =>
@@ -1178,13 +1297,10 @@ if (!views) {
   )
 }
 
-/** GregTech's numbers for the side a machine faces. */
-const FACING = { north: 2, south: 3, west: 4, east: 5 }
-
 if (views) {
   tool(
     'show_here',
-    'Show the user something in the chat, right where you are in your answer: a 3D model they can turn, or a flowchart, recipes and other GuideNH markdown. They can expand it to the whole screen. Give one of machine, setup, layers or markdown. This is how to show what something looks like. For a machine with the hatches and coils of a plan, give recipe and setup. Needs the client in a world.',
+    'Show the user something in the chat, right where you are in your answer: a 3D model they can turn, or a flowchart, recipes and other GuideNH markdown. They can expand it to the whole screen. Give one of machine, setup, layers or markdown. For a room of different machines, give copies, each with its machine, and the floor, walls and pipes as around. This is how to show what something looks like. For a machine with the hatches and coils of a plan, give recipe and setup. Needs the client in a world.',
     {
       title: z.string().min(1).max(60).describe('What it is, such as Electric Blast Furnace'),
       machine: item
@@ -1207,29 +1323,19 @@ if (views) {
         .default(1)
         .describe('For machines that come in tiers or lengths'),
       copies: copiesShape,
-      layers: z
-        .array(z.array(z.string()))
-        .max(64)
+      around: aroundShape,
+      check: z
+        .boolean()
+        .default(false)
+        .describe(
+          'With copies: shows nothing, and says how large each machine is, where its hatches are and what is in the way. To get a room right before the user sees it',
+        ),
+      layers: layersShape
         .optional()
         .describe(
           "Blocks you place yourself, for what isn't a GregTech multiblock: layers from the bottom up, each with its rows from north to south, one character for a block from west to east. A space is nothing",
         ),
-      palette: z
-        .record(
-          z.object({
-            block: item,
-            facing: z
-              .enum(['north', 'south', 'east', 'west'])
-              .optional()
-              .describe('Only for GregTech machines'),
-            nbt: z
-              .string()
-              .optional()
-              .describe("The block's tile entity as SNBT, when it looks different with it"),
-          }),
-        )
-        .optional()
-        .describe("The block for each character in layers. A block's damage here is its metadata"),
+      palette: paletteShape.optional(),
       markdown: z.string().optional().describe('GuideNH markdown, as in show_page'),
       assets: z
         .record(z.string())
@@ -1244,17 +1350,20 @@ if (views) {
       open,
       tier,
       copies,
+      around,
+      check,
       layers,
       palette,
       markdown,
       assets,
     }) => {
-      if ([machine, described, layers, markdown].filter(Boolean).length !== 1)
-        throw new Error('Give one of machine, setup, layers or markdown')
+      if ([machine ?? copies, described, layers, markdown].filter(Boolean).length !== 1)
+        throw new Error('Give one of machine or copies, setup, layers or markdown')
       if (!recipe !== (!described || !!described.burns))
         throw new Error(
           "A setup needs the recipe it's for, unless it burns something. Nothing else takes one",
         )
+      if ((around || check) && !copies) throw new Error('around and check go with copies')
       const client = needClient(await context())
       const closed = !open && !markdown
       const view: View = { title, ...(closed && { closed }) }
@@ -1274,26 +1383,32 @@ if (views) {
               all,
             ),
           ]
-        } else if (machine) {
-          const key = all.resolve(machine)
+        } else if (machine || copies) {
           const built = await client.call<Built>('multiblock', {
-            item: key,
-            tier,
             pictures: false,
             model: true,
-            ...(copies && { copies }),
+            ...room(machine, tier, copies, around, all),
           })
-          text = builtText(built, all)
+          text = builtText(built, all, !!copies)
+          if (check) return text.join('\n')
+          if (built.clashes.length || built.places?.some(({ forms }) => forms === false))
+            throw new Error(
+              ["The user hasn't seen it, since it can't be built:", ...text].join('\n'),
+            )
           // GuideNH's own import has the sliders, but it builds one machine, and with what a furnace fills itself with.
           if (copies || built.fillsItself) view.assets = { 'model.snbt': built.model! }
           else
-            view.scene = `<ImportStructureLib controller="${key.replace('@', ':')}" tier="${tier}" gtPlaceHatches={true} />`
+            view.scene = `<ImportStructureLib controller="${all.resolve(machine!).replace('@', ':')}" tier="${tier}" gtPlaceHatches={true} />`
         } else {
-          const { model, counts } = placed(layers!, palette ?? {}, all)
-          view.assets = { 'model.snbt': model }
-          text = [
-            `${counts.map(([block, count]) => `${count} ${all.name(block)} (${block})`).join(', ')}`,
-          ]
+          const structure = placed(layers!, palette ?? {}, all)
+          // The client connects the pipes.
+          const built = await client.call<Built>('multiblock', {
+            structure,
+            pictures: false,
+            model: true,
+          })
+          view.assets = { 'model.snbt': built.model! }
+          text = builtText(built, all)
         }
         view.scene ??= '<ImportStructure src="./model.snbt" />'
       }
@@ -1360,54 +1475,6 @@ if (views) {
       return 'The question and its buttons are at the very end of your answer, below anything you still write. If you already explained the choice, stop here. Otherwise explain it now, without mentioning the buttons.'
     },
   )
-}
-
-/** Blocks given as text, as a structure GuideNH reads. */
-function placed(
-  layers: string[][],
-  palette: Record<string, { block: string; facing?: keyof typeof FACING; nbt?: string }>,
-  all: Items,
-) {
-  const states = new Map(
-    Object.entries(palette).map(([mark, { block, facing, nbt }], state) => {
-      if (Array.from(mark).length !== 1 || mark === ' ')
-        throw new Error(`"${mark}" in palette has to be one character, and not a space`)
-      const key = all.resolve(block)
-      const [name, damage] = key.split('@') as [string, string]
-      const machine = name === 'gregtech:gt.blockmachines'
-      const tile =
-        nbt ??
-        (machine
-          ? `{id:"BaseMetaTileEntity",mID:${damage},mFacing:${FACING[facing ?? 'north']}s}`
-          : undefined)
-      return [mark, { key, name, state, meta: machine ? 0 : Number(damage), tile }] as const
-    }),
-  )
-  const counts = new Map<string, number>()
-  const blocks: string[] = []
-  const size = [0, layers.length, 0]
-  layers.forEach((rows, y) =>
-    rows.forEach((row, z) =>
-      Array.from(row).forEach((mark, x) => {
-        size[0] = Math.max(size[0]!, x + 1)
-        size[2] = Math.max(size[2]!, z + 1)
-        if (mark === ' ') return
-        const found = states.get(mark)
-        if (!found) throw new Error(`"${mark}" is in layers but not in palette`)
-        counts.set(found.key, (counts.get(found.key) ?? 0) + 1)
-        blocks.push(
-          `{pos:[${x},${y},${z}],state:${found.state},meta:${found.meta}${found.tile ? `,nbt:${found.tile}` : ''}}`,
-        )
-      }),
-    ),
-  )
-  if (!blocks.length) throw new Error('There are no blocks in layers')
-  if (blocks.length > 20_000) throw new Error(`That's ${blocks.length} blocks. 20,000 is the most`)
-  const names = [...states.values()].map(({ name }) => `{Name:"${name}"}`)
-  return {
-    model: `{size:[${size.join(',')}],palette:[${names.join(',')}],blocks:[${blocks.join(',')}]}`,
-    counts: [...counts].sort((a, b) => b[1] - a[1]),
-  }
 }
 
 tool(

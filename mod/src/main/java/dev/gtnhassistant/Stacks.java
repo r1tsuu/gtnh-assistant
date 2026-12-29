@@ -21,7 +21,8 @@ public final class Stacks {
     public static String key(ItemStack stack) {
         // The field, not getItemDamage(): tools and some mods answer from NBT.
         int damage = stack.getItemDamage();
-        return Item.itemRegistry.getNameForObject(stack.getItem()) + (damage == OreDictionary.WILDCARD_VALUE ? "@*" : "@" + damage);
+        return Item.itemRegistry.getNameForObject(stack.getItem())
+                + (damage == OreDictionary.WILDCARD_VALUE ? "@*" : "@" + damage);
     }
 
     /** The item a key names, with a count of one, or null. */

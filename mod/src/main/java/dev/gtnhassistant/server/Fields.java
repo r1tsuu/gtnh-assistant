@@ -17,6 +17,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -36,14 +37,34 @@ import net.minecraftforge.fluids.FluidStack;
  * methods, since even a getter can change something. It runs on the server thread.
  */
 final class Fields {
-    private static final int LONGEST = 300, MOST_IN_LIST = 40, MOST_SHOWN = 1200, MOST_FOUND = 60, MOST_SEARCHED = 20_000, MOST_WATCHED = 500;
+    private static final int LONGEST = 300,
+            MOST_IN_LIST = 40,
+            MOST_SHOWN = 1200,
+            MOST_FOUND = 60,
+            MOST_SEARCHED = 20_000,
+            MOST_WATCHED = 500;
     /** A search gives up after this, so that nobody notices it in the game. */
     private static final long SEARCH_NANOS = 25_000_000;
     /** Nothing in these says how the game plays, and some hold keys, addresses and logins. */
-    private static final List<String> CLOSED = List.of("java.", "javax.", "sun.", "jdk.", "com.sun.", "io.netty.", "com.mojang.", "org.apache.", "net.minecraft.server.", "net.minecraft.network.", "cpw.mods.fml.common.network.", "dev.gtnhassistant.");
-    private static final Pattern SECRET = Pattern.compile("token|passw|secret|session|credential|api_?key|private_?key|webhook|oauth", Pattern.CASE_INSENSITIVE);
+    private static final List<String> CLOSED = List.of(
+            "java.",
+            "javax.",
+            "sun.",
+            "jdk.",
+            "com.sun.",
+            "io.netty.",
+            "com.mojang.",
+            "org.apache.",
+            "net.minecraft.server.",
+            "net.minecraft.network.",
+            "cpw.mods.fml.common.network.",
+            "dev.gtnhassistant.");
 
-    private static final Map<Class<?>, Map<String, Field>> OWN = new ConcurrentHashMap<>(), SHARED = new ConcurrentHashMap<>();
+    private static final Pattern SECRET = Pattern.compile(
+            "token|passw|secret|session|credential|api_?key|private_?key|webhook|oauth", Pattern.CASE_INSENSITIVE);
+
+    private static final Map<Class<?>, Map<String, Field>> OWN = new ConcurrentHashMap<>(),
+            SHARED = new ConcurrentHashMap<>();
 
     private Fields() {}
 
@@ -52,16 +73,22 @@ final class Fields {
         Object at = root(request);
         String path = ServerHalf.text(request, "path"), find = ServerHalf.text(request, "find");
         String walked = "";
-        if (path != null) for (String step : path.split("/")) {
-            if (step.isEmpty()) continue;
-            at = step(at, step, walked);
-            walked += (walked.isEmpty() ? "" : "/") + step;
-        }
+        if (path != null)
+            for (String step : path.split("/")) {
+                if (step.isEmpty()) continue;
+                at = step(at, step, walked);
+                walked += (walked.isEmpty() ? "" : "/") + step;
+            }
         var out = new LinkedHashMap<String, Object>();
-        if (at != null && !(at instanceof Roots)) out.put("class", at instanceof Class<?> type ? type.getName() : at.getClass().getName());
-        if (find != null) search(at, find.toLowerCase().split("\\s+"), out);
+        if (at != null && !(at instanceof Roots))
+            out.put(
+                    "class",
+                    at instanceof Class<?> type ? type.getName() : at.getClass().getName());
+        if (find != null) search(at, find.toLowerCase(Locale.ROOT).split("\\s+"), out);
         else {
-            int depth = request.has("depth") ? Math.clamp(request.get("depth").getAsInt(), 1, 4) : at instanceof Roots ? 2 : 1;
+            int depth = request.has("depth")
+                    ? Math.clamp(request.get("depth").getAsInt(), 1, 4)
+                    : at instanceof Roots ? 2 : 1;
             var left = new int[] {MOST_SHOWN};
             out.put("value", view(at, depth, left));
             if (left[0] <= 0) out.put("cut", true);
@@ -75,7 +102,8 @@ final class Fields {
     /** What a block has. For a GregTech machine, that's the machine itself next to the block it sits in. */
     static Roots of(TileEntity tile) {
         var out = new Roots();
-        if (tile instanceof IGregTechTileEntity base && base.getMetaTileEntity() != null) out.put("machine", base.getMetaTileEntity());
+        if (tile instanceof IGregTechTileEntity base && base.getMetaTileEntity() != null)
+            out.put("machine", base.getMetaTileEntity());
         out.put("block", tile);
         return out;
     }
@@ -116,7 +144,11 @@ final class Fields {
         } catch (ReflectiveOperationException | RuntimeException locked) {
             throw new Api.Refused(501, "This Java doesn't let the mod look for classes: " + locked);
         }
-        if (found == null) throw new Api.Refused(404, "The server has no " + name + " loaded. Either the name is wrong (one class inside another goes as Outer$Inner), or nothing has used it, or only the client has it");
+        if (found == null)
+            throw new Api.Refused(
+                    404,
+                    "The server has no " + name
+                            + " loaded. Either the name is wrong (one class inside another goes as Outer$Inner), or nothing has used it, or only the client has it");
         return found;
     }
 
@@ -133,7 +165,9 @@ final class Fields {
         return (shared ? SHARED : OWN).computeIfAbsent(type, key -> {
             var out = new LinkedHashMap<String, Field>();
             boolean vanilla = key.getName().startsWith("net.minecraft.");
-            for (Class<?> each = key; each != null && each != Object.class && !isClosed(each.getName()); each = each.getSuperclass()) {
+            for (Class<?> each = key;
+                    each != null && each != Object.class && !isClosed(each.getName());
+                    each = each.getSuperclass()) {
                 if (!vanilla && each.getName().startsWith("net.minecraft.")) break;
                 try {
                     for (Field field : each.getDeclaredFields()) {
@@ -162,7 +196,9 @@ final class Fields {
     private static boolean isPlain(Object holder, String method) {
         try {
             String by = holder.getClass().getMethod(method).getDeclaringClass().getName();
-            return by.startsWith("java.") || by.startsWith("it.unimi.dsi.") || by.startsWith("com.google.common.collect.") && !by.contains("Transform");
+            return by.startsWith("java.")
+                    || by.startsWith("it.unimi.dsi.")
+                    || by.startsWith("com.google.common.collect.") && !by.contains("Transform");
         } catch (ReflectiveOperationException | LinkageError odd) {
             return false;
         }
@@ -190,7 +226,17 @@ final class Fields {
     }
 
     private static boolean isSimple(Object value) {
-        return value == null || value instanceof Boolean || value instanceof Number || value instanceof Character || value instanceof String || value instanceof Enum<?> || value instanceof Class<?> || value instanceof UUID || value instanceof ItemStack || value instanceof FluidStack || value instanceof NBTBase;
+        return value == null
+                || value instanceof Boolean
+                || value instanceof Number
+                || value instanceof Character
+                || value instanceof String
+                || value instanceof Enum<?>
+                || value instanceof Class<?>
+                || value instanceof UUID
+                || value instanceof ItemStack
+                || value instanceof FluidStack
+                || value instanceof NBTBase;
     }
 
     private static Object simple(Object value) {
@@ -205,7 +251,10 @@ final class Fields {
             case Enum<?> constant -> constant.name();
             case Class<?> type -> type.getName();
             case ItemStack stack -> Stacks.isReal(stack) ? stack.stackSize + " x " + Stacks.key(stack) : "no item";
-            case FluidStack fluid -> fluid.getFluid() == null ? "no fluid" : fluid.amount + " L fluid:" + fluid.getFluid().getName();
+            case FluidStack fluid ->
+                fluid.getFluid() == null
+                        ? "no fluid"
+                        : fluid.amount + " L fluid:" + fluid.getFluid().getName();
             case String text -> cut(text);
             case Character letter -> letter.toString();
             case UUID id -> id.toString();
@@ -235,10 +284,17 @@ final class Fields {
         var list = value instanceof Class<?> ? null : entries(value);
         if (list != null) {
             if (list.isEmpty()) return List.of();
-            if (depth <= 0 && !list.stream().allMatch(Fields::isSimple)) return list.size() + " of " + list.stream().filter(each -> each != null).findFirst().map(Fields::name).orElse("nothing");
+            if (depth <= 0 && !list.stream().allMatch(Fields::isSimple))
+                return list.size() + " of "
+                        + list.stream()
+                                .filter(each -> each != null)
+                                .findFirst()
+                                .map(Fields::name)
+                                .orElse("nothing");
             var out = new LinkedHashMap<String, Object>();
             boolean gaps = list.contains(null);
-            for (int i = 0; i < list.size() && out.size() < MOST_IN_LIST; i++) if (list.get(i) != null) out.put("" + i, view(list.get(i), depth - 1, left));
+            for (int i = 0; i < list.size() && out.size() < MOST_IN_LIST; i++)
+                if (list.get(i) != null) out.put("" + i, view(list.get(i), depth - 1, left));
             int real = (int) list.stream().filter(each -> each != null).count();
             if (!gaps && out.size() == real) return new ArrayList<>(out.values());
             if (real > out.size()) out.put("more", real - out.size());
@@ -259,10 +315,13 @@ final class Fields {
             }
             return out;
         }
-        if (depth <= 0 || !(value instanceof Class<?>) && isClosed(value.getClass().getName())) return name(value);
+        if (depth <= 0
+                || !(value instanceof Class<?>) && isClosed(value.getClass().getName())) return name(value);
         var out = new LinkedHashMap<String, Object>();
         boolean shared = value instanceof Class<?>;
-        for (var each : fields(shared ? (Class<?>) value : value.getClass(), shared).entrySet()) out.put(each.getKey(), view(get(each.getValue(), shared ? null : value), depth - 1, left));
+        for (var each :
+                fields(shared ? (Class<?>) value : value.getClass(), shared).entrySet())
+            out.put(each.getKey(), view(get(each.getValue(), shared ? null : value), depth - 1, left));
         return out;
     }
 
@@ -271,7 +330,8 @@ final class Fields {
         String where = walked.isEmpty() ? "this" : walked;
         if (value == null) throw new Api.Refused(404, where + " is empty right now");
         boolean shared = value instanceof Class<?>;
-        if (isSimple(value) && !shared) throw new Api.Refused(400, where + " is " + simple(value) + ", with nothing inside");
+        if (isSimple(value) && !shared)
+            throw new Api.Refused(400, where + " is " + simple(value) + ", with nothing inside");
         var map = shared ? null : map(value);
         if (map != null) {
             int at = 0;
@@ -280,13 +340,26 @@ final class Fields {
         }
         var list = shared ? null : entries(value);
         if (list != null) {
-            if (step.matches("\\d{1,6}") && Integer.parseInt(step) < list.size()) return list.get(Integer.parseInt(step));
+            if (step.matches("\\d{1,6}") && Integer.parseInt(step) < list.size())
+                return list.get(Integer.parseInt(step));
             throw new Api.Refused(404, where + " has " + list.size() + " entries, counted from 0");
         }
-        if (!shared && isClosed(value.getClass().getName())) throw new Api.Refused(403, "Nothing in " + where + " can be read, it's a " + value.getClass().getName());
+        if (!shared && isClosed(value.getClass().getName()))
+            throw new Api.Refused(
+                    403,
+                    "Nothing in " + where + " can be read, it's a "
+                            + value.getClass().getName());
         var fields = fields(shared ? (Class<?>) value : value.getClass(), shared);
         var field = fields.get(step);
-        if (field == null) throw new Api.Refused(404, where + " has no " + step + ". It has " + (fields.isEmpty() ? "nothing" : String.join(", ", fields.keySet().stream().limit(120).toList())));
+        if (field == null)
+            throw new Api.Refused(
+                    404,
+                    where + " has no " + step + ". It has "
+                            + (fields.isEmpty()
+                                    ? "nothing"
+                                    : String.join(
+                                            ", ",
+                                            fields.keySet().stream().limit(120).toList())));
         return get(field, shared ? null : value);
     }
 
@@ -311,7 +384,10 @@ final class Fields {
                 out.put(key(each.getKey(), at++), each.getValue());
             }
         } else if (list != null) for (int i = 0; i < list.size(); i++) out.put("" + i, list.get(i));
-        else if (shared || !isClosed(value.getClass().getName())) for (var each : fields(shared ? (Class<?>) value : value.getClass(), shared).entrySet()) out.put(each.getKey(), get(each.getValue(), shared ? null : value));
+        else if (shared || !isClosed(value.getClass().getName()))
+            for (var each :
+                    fields(shared ? (Class<?>) value : value.getClass(), shared).entrySet())
+                out.put(each.getKey(), get(each.getValue(), shared ? null : value));
         return out;
     }
 
@@ -333,11 +409,13 @@ final class Fields {
                 }
                 Object value = unwrap(each.getValue());
                 String path = at.path.isEmpty() ? each.getKey() : at.path + "/" + each.getKey();
-                String text = (each.getKey() + " " + (isSimple(value) ? simple(value) : name(value))).toLowerCase();
+                String text = (each.getKey() + " " + (isSimple(value) ? simple(value) : name(value)))
+                        .toLowerCase(Locale.ROOT);
                 boolean fits = true;
                 for (String word : words) fits &= text.contains(word);
                 if (fits) found.put(path, view(value, 0, new int[] {100}));
-                if (at.depth < 4 && !isSimple(value) && !isElsewhere(value, at.depth) && seen.add(value)) open.add(new Visit(value, path, at.depth + 1));
+                if (at.depth < 4 && !isSimple(value) && !isElsewhere(value, at.depth) && seen.add(value))
+                    open.add(new Visit(value, path, at.depth + 1));
             }
         }
         out.put("found", found);
@@ -345,7 +423,16 @@ final class Fields {
     }
 
     private static boolean isElsewhere(Object value, int depth) {
-        return value instanceof World || depth > 0 && (value instanceof TileEntity || value instanceof IMetaTileEntity || value instanceof Entity);
+        return value instanceof World
+                || depth > 0
+                        && (value instanceof TileEntity || value instanceof IMetaTileEntity || value instanceof Entity);
+    }
+
+    /** Whether it's a list of more than anyone would watch. */
+    private static boolean isLong(Object value) {
+        return value.getClass().isArray() && Array.getLength(value) > 64
+                || value instanceof Collection<?> all && all.size() > 64
+                || value instanceof Map<?, ?> map && map.size() > 64;
     }
 
     /** Every single value in something and in what belongs to it, for watching it change. */
@@ -355,8 +442,12 @@ final class Fields {
             Object value = unwrap(each.getValue());
             String deeper = path + "/" + each.getKey();
             if (isSimple(value)) out.put(deeper, simple(value));
-            else if (value.getClass().isArray() && Array.getLength(value) > 64 || value instanceof Collection<?> all && all.size() > 64 || value instanceof Map<?, ?> all && all.size() > 64) continue;
-            else if (depth > 0 && !isElsewhere(value, 1) && !(value instanceof net.minecraft.item.Item) && !(value instanceof net.minecraft.block.Block) && seen.add(value)) scalars(value, deeper, depth - 1, seen, out);
+            else if (depth > 0
+                    && !isLong(value)
+                    && !isElsewhere(value, 1)
+                    && !(value instanceof net.minecraft.item.Item)
+                    && !(value instanceof net.minecraft.block.Block)
+                    && seen.add(value)) scalars(value, deeper, depth - 1, seen, out);
         }
     }
 }

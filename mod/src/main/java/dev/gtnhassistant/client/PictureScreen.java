@@ -23,7 +23,8 @@ final class PictureScreen extends GuiScreen {
     /** A picture on the graphics card. */
     record Texture(DynamicTexture on, int width, int height) {
         static Texture of(String png) throws IOException {
-            BufferedImage image = ImageIO.read(new ByteArrayInputStream(Base64.getDecoder().decode(png)));
+            BufferedImage image =
+                    ImageIO.read(new ByteArrayInputStream(Base64.getDecoder().decode(png)));
             if (image == null) throw new IOException("Not a picture");
             var on = new DynamicTexture(image);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, on.getGlTextureId());
@@ -62,6 +63,7 @@ final class PictureScreen extends GuiScreen {
     private float zoom = 1;
     /** The middle of the picture, from the middle of the screen. */
     private float x, y;
+
     private int grabbedX, grabbedY;
 
     PictureScreen(GuiScreen from, String title, Texture picture) {
@@ -72,7 +74,9 @@ final class PictureScreen extends GuiScreen {
 
     /** GUI pixels for one of the picture's, when it fits the screen. Never larger than the picture itself. */
     private float fit() {
-        return Math.min(1f / DisplayScale.scaleFactor(), Math.min((width - 2f * MARGIN) / picture.width, (height - HEADER - MARGIN) / (float) picture.height));
+        return Math.min(
+                1f / DisplayScale.scaleFactor(),
+                Math.min((width - 2f * MARGIN) / picture.width, (height - HEADER - MARGIN) / (float) picture.height));
     }
 
     private float middleY() {
@@ -96,7 +100,8 @@ final class PictureScreen extends GuiScreen {
         int wheel = Mouse.getEventDWheel();
         if (wheel == 0) return;
         float before = zoom;
-        zoom = Math.clamp(zoom * (wheel > 0 ? 1.25f : 0.8f), 1, Math.max(1, CLOSEST / (fit() * DisplayScale.scaleFactor())));
+        zoom = Math.clamp(
+                zoom * (wheel > 0 ? 1.25f : 0.8f), 1, Math.max(1, CLOSEST / (fit() * DisplayScale.scaleFactor())));
         // What's under the mouse stays there.
         float mouseX = Mouse.getEventX() * width / (float) mc.displayWidth - width / 2f;
         float mouseY = height - Mouse.getEventY() * height / (float) mc.displayHeight - middleY();

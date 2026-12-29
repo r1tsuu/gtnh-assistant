@@ -84,7 +84,8 @@ public final class Api {
         new SecureRandom().nextBytes(bytes);
         try {
             if (Files.getFileStore(file.toAbsolutePath().getParent()).supportsFileAttributeView("posix")) {
-                Files.createFile(file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+                Files.createFile(
+                        file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
             } else {
                 Files.createFile(file);
             }
@@ -141,7 +142,10 @@ public final class Api {
             try {
                 return result.get(30, TimeUnit.SECONDS);
             } catch (TimeoutException late) {
-                if (taken.compareAndSet(false, true)) throw new Refused(504, "The game didn't answer in 30 seconds, so nothing was done. It may be paused or loading.");
+                if (taken.compareAndSet(false, true))
+                    throw new Refused(
+                            504,
+                            "The game didn't answer in 30 seconds, so nothing was done. It may be paused or loading.");
                 return result.get();
             }
         } catch (ExecutionException failure) {
@@ -152,17 +156,19 @@ public final class Api {
 
     /** A long answer mustn't take a worker: what's writing it may need them to ask the game something. */
     private static void start(Stream stream, HttpExchange exchange) {
-        var thread = new Thread(() -> {
-            try (exchange) {
-                exchange.getResponseHeaders().set("Content-Type", "application/x-ndjson; charset=utf-8");
-                exchange.sendResponseHeaders(200, 0);
-                try (var out = exchange.getResponseBody()) {
-                    stream.to(out);
-                }
-            } catch (IOException gone) {
-                GtnhAssistant.log(Level.DEBUG, "The caller left before the answer was done", gone);
-            }
-        }, "GTNH Assistant stream");
+        var thread = new Thread(
+                () -> {
+                    try (exchange) {
+                        exchange.getResponseHeaders().set("Content-Type", "application/x-ndjson; charset=utf-8");
+                        exchange.sendResponseHeaders(200, 0);
+                        try (var out = exchange.getResponseBody()) {
+                            stream.to(out);
+                        }
+                    } catch (IOException gone) {
+                        GtnhAssistant.log(Level.DEBUG, "The caller left before the answer was done", gone);
+                    }
+                },
+                "GTNH Assistant stream");
         thread.setDaemon(true);
         thread.start();
     }
@@ -186,7 +192,10 @@ public final class Api {
         Object answer;
         try {
             String text = new String(body, StandardCharsets.UTF_8);
-            answer = route.answer(text.isBlank() ? new JsonObject() : new JsonParser().parse(text).getAsJsonObject());
+            answer = route.answer(
+                    text.isBlank()
+                            ? new JsonObject()
+                            : new JsonParser().parse(text).getAsJsonObject());
         } catch (Refused refused) {
             send(exchange, refused.status, error(refused.getMessage()));
             return null;

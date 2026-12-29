@@ -44,7 +44,8 @@ final class Nei {
                 if (item.isEmpty()) continue;
                 if (enough(options.get(item + "@*"), count)) return true;
                 if (!key.endsWith("@*")) continue;
-                for (var each : options.entrySet()) if (each.getKey().startsWith(item + "@") && enough(each.getValue(), count)) return true;
+                for (var each : options.entrySet())
+                    if (each.getKey().startsWith(item + "@") && enough(each.getValue(), count)) return true;
             }
             return false;
         }
@@ -55,7 +56,8 @@ final class Nei {
     }
 
     static void inWorld() throws Api.Refused {
-        if (Minecraft.getMinecraft().theWorld == null) throw new Api.Refused(409, "Join a world first: NEI loads with it");
+        if (Minecraft.getMinecraft().theWorld == null)
+            throw new Api.Refused(409, "Join a world first: NEI loads with it");
     }
 
     /** The stack to ask NEI about. NEI takes a fluid as the item it's shown as. */
@@ -86,14 +88,17 @@ final class Nei {
         var out = new ArrayList<Part>();
         for (RecipeIngredient ingredient : ingredients) {
             var options = new HashMap<String, Integer>();
-            for (ItemStack stack : ingredient.getPermutations()) if (Stacks.isReal(stack)) options.putIfAbsent(key(stack), StackInfo.getAmount(stack));
+            for (ItemStack stack : ingredient.getPermutations())
+                if (Stacks.isReal(stack)) options.putIfAbsent(key(stack), StackInfo.getAmount(stack));
             if (!options.isEmpty()) out.add(new Part(options));
         }
         return out;
     }
 
     private static List<? extends IRecipeHandler> handlers(ItemStack stack, boolean uses) {
-        return uses ? GuiUsageRecipe.getUsageHandlers("item", stack) : GuiCraftingRecipe.getCraftingHandlers("item", stack);
+        return uses
+                ? GuiUsageRecipe.getUsageHandlers("item", stack)
+                : GuiCraftingRecipe.getCraftingHandlers("item", stack);
     }
 
     /** {@code {"item": key, "direction": "make" | "use", "tab": optional, "limit": optional}}. */
@@ -104,16 +109,22 @@ final class Nei {
         int limit = request.has("limit") ? request.get("limit").getAsInt() : 30;
         var tabs = new LinkedHashMap<String, Integer>();
         var recipes = new ArrayList<Object>();
-        var handlers = handlers(asked(item), request.has("direction") && "use".equals(request.get("direction").getAsString()));
+        var handlers = handlers(
+                asked(item),
+                request.has("direction")
+                        && "use".equals(request.get("direction").getAsString()));
         for (IRecipeHandler handler : handlers) {
             String name = Stacks.plain(handler.getRecipeName()).strip();
             tabs.merge(name, handler.numRecipes(), Integer::sum);
             if (tab != null && !tab.equalsIgnoreCase(name)) continue;
             // Without a tab, a few from each, so that a long one doesn't hide the rest.
-            int most = tab == null ? Math.min(Math.max(1, limit / handlers.size()), handler.numRecipes()) : handler.numRecipes();
+            int most = tab == null
+                    ? Math.min(Math.max(1, limit / handlers.size()), handler.numRecipes())
+                    : handler.numRecipes();
             for (int at = 0; at < most && recipes.size() < limit; at++) {
                 Recipe recipe = Recipe.of(handler, at);
-                recipes.add(Map.of("tab", name, "inputs", shown(recipe.getIngredients()), "outputs", shown(recipe.getResults())));
+                recipes.add(Map.of(
+                        "tab", name, "inputs", shown(recipe.getIngredients()), "outputs", shown(recipe.getResults())));
             }
         }
         return Map.of("tabs", tabs, "recipes", recipes);
@@ -124,8 +135,15 @@ final class Nei {
         for (RecipeIngredient ingredient : ingredients) {
             ItemStack stack = ingredient.getItemStack();
             if (!Stacks.isReal(stack)) continue;
-            out.add(Map.of("item", key(stack), "name", Stacks.name(stack), "count", ingredient.getAmount(),
-                "options", ingredient.getPermutations().size()));
+            out.add(Map.of(
+                    "item",
+                    key(stack),
+                    "name",
+                    Stacks.name(stack),
+                    "count",
+                    ingredient.getAmount(),
+                    "options",
+                    ingredient.getPermutations().size()));
         }
         return out;
     }
@@ -154,7 +172,8 @@ final class Nei {
         // Bookmarks load last, after the item list. Until then a save would go nowhere.
         if (!ItemList.loadFinished) throw new Api.Refused(503, "NEI is still loading its items. Try again in a moment");
         BookmarkPanel panel = ItemPanels.bookmarkPanel;
-        // The panel only takes up the stored bookmarks when it's drawn. Before that, its grid is a blank one nobody saves.
+        // The panel only takes up the stored bookmarks when it's drawn. Before that, its grid is a blank one nobody
+        // saves.
         panel.load();
         panel.update();
         var grid = panel.getGrid();
@@ -170,7 +189,8 @@ final class Nei {
             tried.add(Stacks.plain(handler.getRecipeName()) + " x" + handler.numRecipes());
             for (int at = 0; at < handler.numRecipes(); at++) {
                 Recipe recipe = Recipe.of(handler, at);
-                if (same(inputs, parts(recipe.getIngredients())) && within(outputs, parts(recipe.getResults()))) return recipe;
+                if (same(inputs, parts(recipe.getIngredients())) && within(outputs, parts(recipe.getResults())))
+                    return recipe;
             }
         }
         return null;
@@ -180,9 +200,11 @@ final class Nei {
         var out = new ArrayList<Part>();
         for (JsonElement element : parts) {
             var options = new HashMap<String, Integer>();
-            boolean kept = element.getAsJsonObject().has("kept") && element.getAsJsonObject().get("kept").getAsBoolean();
+            boolean kept = element.getAsJsonObject().has("kept")
+                    && element.getAsJsonObject().get("kept").getAsBoolean();
             int count = kept ? Part.ANY : element.getAsJsonObject().get("count").getAsInt();
-            for (JsonElement option : element.getAsJsonObject().getAsJsonArray("options")) options.put(option.getAsString(), count);
+            for (JsonElement option : element.getAsJsonObject().getAsJsonArray("options"))
+                options.put(option.getAsString(), count);
             out.add(new Part(options));
         }
         return out;

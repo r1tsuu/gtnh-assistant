@@ -6,6 +6,7 @@ import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
 import gregtech.common.config.Gregtech;
 import gregtech.common.pollution.PollutionConfig;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -21,12 +22,18 @@ final class Rules {
         WorldServer world = MinecraftServer.getServer().worldServerForDimension(0);
         var out = new LinkedHashMap<String, Object>();
         out.put("pack", ServerHalf.packVersion());
-        out.put("difficulty", world.difficultySetting.toString().toLowerCase());
+        out.put("difficulty", world.difficultySetting.toString().toLowerCase(Locale.ROOT));
         out.put("hardcore", world.getWorldInfo().isHardcoreModeEnabled());
-        EntityPlayerMP player = request.has("name") ? MinecraftServer.getServer().getConfigurationManager().func_152612_a(request.get("name").getAsString()) : null;
-        if (player != null) out.put("mode", player.theItemInWorldManager.getGameType().getName());
+        EntityPlayerMP player = request.has("name")
+                ? MinecraftServer.getServer()
+                        .getConfigurationManager()
+                        .func_152612_a(request.get("name").getAsString())
+                : null;
+        if (player != null)
+            out.put("mode", player.theItemInWorldManager.getGameType().getName());
         var rules = new TreeMap<String, String>();
-        for (String rule : world.getGameRules().getRules()) rules.put(rule, world.getGameRules().getGameRuleStringValue(rule));
+        for (String rule : world.getGameRules().getRules())
+            rules.put(rule, world.getGameRules().getGameRuleStringValue(rule));
         out.put("rules", rules);
 
         var settings = new LinkedHashMap<String, Boolean>();

@@ -41,8 +41,14 @@ public final class Threads {
     /** How long questions about what the player is up to stay, in milliseconds. */
     private static final long IDEAS_LAST = 10 * 60_000;
     /** When there's nothing better, such as with the server gone. */
-    private static final List<String> USUAL_IDEAS = List.of("What should I do next?", "How is my power made?", "Where's my nearest copper vein?", "What do I still need for an EBF?");
-    private static final HttpClient HTTP = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
+    private static final List<String> USUAL_IDEAS = List.of(
+            "What should I do next?",
+            "How is my power made?",
+            "Where's my nearest copper vein?",
+            "What do I still need for an EBF?");
+
+    private static final HttpClient HTTP =
+            HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
 
     /** A question with a button for each option. */
     static final class Ask {
@@ -64,9 +70,11 @@ public final class Threads {
         Integer turn;
         /** Starts as a button, for what the player didn't ask to see. */
         boolean closed;
+
         String markdown;
         /** A PNG, in Base64. */
         String picture;
+
         List<Ask> ask;
         /** The files {@code scene} or {@code markdown} points to, by name. */
         Map<String, String> assets;
@@ -74,7 +82,8 @@ public final class Threads {
         /** @return the markdown, with a scene of this size */
         String markdown(int width, int height) {
             if (scene == null) return markdown;
-            return "<GameScene interactive={true} width=\"" + width + "\" height=\"" + height + "\"" + (turn == null ? "" : " rotateY={" + turn + "}") + ">\n  " + scene + "\n</GameScene>";
+            return "<GameScene interactive={true} width=\"" + width + "\" height=\"" + height + "\""
+                    + (turn == null ? "" : " rotateY={" + turn + "}") + ">\n  " + scene + "\n</GameScene>";
         }
 
         Map<String, String> assets() {
@@ -102,6 +111,7 @@ public final class Threads {
         String text;
         /** In milliseconds. {@code took} is null until it's done. */
         long since;
+
         Long took;
     }
 
@@ -110,6 +120,7 @@ public final class Threads {
         String question, error;
         /** The one that answers, once it's known. */
         String model;
+
         List<Part> parts = new ArrayList<>();
         /** In milliseconds. {@code ended} is 0 while the reply is being written. */
         long started, ended;
@@ -130,6 +141,7 @@ public final class Threads {
         String id, title;
         /** Claude Code's ID for the conversation, once there is one. */
         String session;
+
         long updated;
         List<Turn> turns = new ArrayList<>();
         /** Reads the reply. Interrupting it hangs up, and then the server stops the assistant. */
@@ -209,7 +221,10 @@ public final class Threads {
         var lines = new ArrayList<String>();
         for (int i = 0; i < asked.size(); i++) {
             var ask = asked.get(i);
-            String labels = picked.get(i).stream().sorted().map(at -> ask.options.get(at).label).collect(Collectors.joining(", "));
+            String labels = picked.get(i).stream()
+                    .sorted()
+                    .map(at -> ask.options.get(at).label)
+                    .collect(Collectors.joining(", "));
             lines.add(asked.size() == 1 ? labels : ask.question + " " + labels);
         }
         talk.turns.getLast().picked = picked;
@@ -241,12 +256,14 @@ public final class Threads {
         if (!settings.model().isEmpty()) question.addProperty("model", settings.model());
         if (!settings.reasoning().isEmpty()) question.addProperty("effort", settings.reasoning());
         if (settings.suggestions()) question.addProperty("guess", true);
-        talk.work = new Thread(() -> {
-            String failure = read(question, change -> arrived.add(() -> apply(talk, turn, change)));
-            arrived.add(() -> {
-                if (turn.ended == 0) finish(talk, turn, failure);
-            });
-        }, "GTNH Assistant chat");
+        talk.work = new Thread(
+                () -> {
+                    String failure = read(question, change -> arrived.add(() -> apply(talk, turn, change)));
+                    arrived.add(() -> {
+                        if (turn.ended == 0) finish(talk, turn, failure);
+                    });
+                },
+                "GTNH Assistant chat");
         talk.work.setDaemon(true);
         talk.work.start();
     }
@@ -261,19 +278,24 @@ public final class Threads {
         var wish = new JsonObject();
         wish.addProperty("ideas", true);
         var asked = new JsonArray();
-        all().stream().filter(talk -> !talk.turns.isEmpty()).limit(5).forEach(talk -> asked.add(new JsonPrimitive(talk.turns.getLast().question)));
+        all().stream()
+                .filter(talk -> !talk.turns.isEmpty())
+                .limit(5)
+                .forEach(talk -> asked.add(new JsonPrimitive(talk.turns.getLast().question)));
         wish.add("asked", asked);
-        var work = new Thread(() -> {
-            read(wish, change -> {
-                if (!change.has("ideas")) return;
-                var made = new ArrayList<String>();
-                for (JsonElement each : change.getAsJsonArray("ideas")) made.add(each.getAsString());
-                arrived.add(() -> ideas = made);
-            });
-            arrived.add(() -> {
-                if (ideas.isEmpty()) ideas = USUAL_IDEAS;
-            });
-        }, "GTNH Assistant ideas");
+        var work = new Thread(
+                () -> {
+                    read(wish, change -> {
+                        if (!change.has("ideas")) return;
+                        var made = new ArrayList<String>();
+                        for (JsonElement each : change.getAsJsonArray("ideas")) made.add(each.getAsString());
+                        arrived.add(() -> ideas = made);
+                    });
+                    arrived.add(() -> {
+                        if (ideas.isEmpty()) ideas = USUAL_IDEAS;
+                    });
+                },
+                "GTNH Assistant ideas");
         work.setDaemon(true);
         work.start();
         return ideas;
@@ -281,7 +303,8 @@ public final class Threads {
 
     /** @return what went wrong, for when the reply never got to its end */
     private String read(JsonObject question, Consumer<JsonObject> changes) {
-        if (server.isBlank()) return "Set server in config/gtnhassistant.cfg to the server's folder, then restart the game.";
+        if (server.isBlank())
+            return "Set server in config/gtnhassistant.cfg to the server's folder, then restart the game.";
         Path token = Path.of(server, "config", "gtnh-assistant.token");
         String bearer;
         try {
@@ -290,7 +313,10 @@ public final class Threads {
             GtnhAssistant.log(Level.ERROR, "The server's token can't be read", broken);
             return "The game can't read " + token + ". Is server right in config/gtnhassistant.cfg?";
         }
-        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/v1/chat")).header("Authorization", bearer).POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(question))).build();
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/v1/chat"))
+                .header("Authorization", bearer)
+                .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(question)))
+                .build();
         try {
             var response = HTTP.send(request, HttpResponse.BodyHandlers.ofInputStream());
             try (var lines = new BufferedReader(new InputStreamReader(response.body(), StandardCharsets.UTF_8))) {
@@ -318,7 +344,8 @@ public final class Threads {
     }
 
     private static String refusal(int status, String answer) {
-        if (answer != null && answer.startsWith("{\"error\"")) return GSON.fromJson(answer, JsonObject.class).get("error").getAsString();
+        if (answer != null && answer.startsWith("{\"error\""))
+            return GSON.fromJson(answer, JsonObject.class).get("error").getAsString();
         return "The server can't answer the chat (" + status + "). Is its GTNH Assistant mod up to date?";
     }
 

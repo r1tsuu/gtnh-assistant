@@ -12,6 +12,7 @@ public final class Settings {
     private static final int LARGEST = 10;
     /** How long Claude thinks: what Claude Code calls it, and what the chat does. */
     static final Map<String, String> REASONING = new LinkedHashMap<>();
+
     static {
         REASONING.put("low", "Low");
         REASONING.put("medium", "Medium");
@@ -19,11 +20,20 @@ public final class Settings {
         REASONING.put("xhigh", "Extra High");
         REASONING.put("max", "Max");
     }
-    private static final String[] MODELS = {"claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-haiku-5-5"};
+
+    private static final String[] MODELS = {
+        "claude-opus-5-6",
+        "claude-sonnet-5-6",
+        "claude-opus-5-5",
+        "claude-sonnet-5-5",
+        "claude-fable-5-2",
+        "claude-haiku-5-5"
+    };
 
     private final Configuration config;
     /** Like the game's GUI scale, but only for the chat. 0 fits it to the screen. */
     private int textSize;
+
     private final boolean sounds, suggestions;
     private final List<String> models;
     /** Empty for Claude Code's own default. */
@@ -31,12 +41,35 @@ public final class Settings {
 
     public Settings(Configuration config) {
         this.config = config;
-        textSize = config.getInt("textSize", "chat", 0, 0, LARGEST, "How large the chat is, like the game's GUI Scale. 0 picks one for the screen. The chat's - and + buttons change it too");
-        sounds = config.getBoolean("sounds", "chat", true, "Whether the chat plays sounds, such as a ding when an answer is ready. Buttons always click");
-        suggestions = config.getBoolean("suggestions", "chat", true, "Whether a new chat has questions about what you're up to, and an answer comes with a guess at what you type next, which Tab puts in. Claude's small model writes both, which uses a little of your Claude plan");
-        models = List.of(config.getStringList("models", "chat", MODELS, "The models to choose from in the chat, by the names Claude Code knows them by"));
+        textSize = config.getInt(
+                "textSize",
+                "chat",
+                0,
+                0,
+                LARGEST,
+                "How large the chat is, like the game's GUI Scale. 0 picks one for the screen. The chat's - and + buttons change it too");
+        sounds = config.getBoolean(
+                "sounds",
+                "chat",
+                true,
+                "Whether the chat plays sounds, such as a ding when an answer is ready. Buttons always click");
+        suggestions = config.getBoolean(
+                "suggestions",
+                "chat",
+                true,
+                "Whether a new chat has questions about what you're up to, and an answer comes with a guess at what you type next, which Tab puts in. Claude's small model writes both, which uses a little of your Claude plan");
+        models = List.of(config.getStringList(
+                "models",
+                "chat",
+                MODELS,
+                "The models to choose from in the chat, by the names Claude Code knows them by"));
         model = config.getString("model", "chat", "", "The model picked in the chat. Empty for the default");
-        reasoning = config.getString("reasoning", "chat", "", "How long Claude thinks, as picked in the chat: " + String.join(", ", REASONING.keySet()) + ". Empty for the default");
+        reasoning = config.getString(
+                "reasoning",
+                "chat",
+                "",
+                "How long Claude thinks, as picked in the chat: " + String.join(", ", REASONING.keySet())
+                        + ". Empty for the default");
         if (!REASONING.containsKey(reasoning)) reasoning = "";
     }
 

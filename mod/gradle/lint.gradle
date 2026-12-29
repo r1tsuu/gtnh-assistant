@@ -1,0 +1,73 @@
+// Formatting and linting. Neither is part of a plain build, so installing the mod doesn't download or wait for them.
+//
+//   bun run format:java    Spotless, with palantir-java-format
+//   bun run lint:java      Error Prone, with javac's own warnings, and Checkstyle. A warning fails it
+
+apply plugin: 'com.diffplug.spotless'
+spotless {
+    java {
+        target 'src/**/*.java', '../tools/playground/java/**/*.java'
+        palantirJavaFormat('2.102.0').formatJavadoc(false)
+        removeUnusedImports()
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+}
+// Only when it's asked for, as `bun run format:check` does.
+spotless.enforceCheck = false
+
+if (project.hasProperty('lint')) {
+    configurations {
+        errorprone
+    }
+    dependencies {
+        errorprone 'com.google.errorprone:error_prone_core:2.53.0'
+    }
+
+    // Error Prone runs inside javac, which keeps its internals closed to it.
+    def opened = ['api', 'code', 'comp', 'file', 'main', 'model', 'parser', 'processing', 'tree', 'util']
+        .collect { "--add-exports=jdk.compiler/com.sun.tools.javac.${it}=ALL-UNNAMED".toString() } +
+        ['code', 'comp'].collect { "--add-opens=jdk.compiler/com.sun.tools.javac.${it}=ALL-UNNAMED".toString() }
+    def errorProneFiles = configurations.errorprone
+    tasks.named('compileJava', JavaCompile).configure {
+        options.annotationProcessorPath = (options.annotationProcessorPath ?: files()) + errorProneFiles
+        options.fork = true
+        options.forkOptions.jvmArgs = (options.forkOptions.jvmArgs ?: []) + opened
+        options.compilerArgs += [
+            '-Werror',
+            '-Xmaxwarns', '10000',
+            '-XDcompilePolicy=simple',
+            '--should-stop=ifError=FLOW',
+            '-Xplugin:ErrorProne' +
+                // Minecraft compares its blocks, items and worlds by identity, and so does this code.
+                ' -Xep:ReferenceEquality:OFF' +
+                // Matters of style, where the code reads fine as it is.
+                ' -Xep:IfChainToSwitch:OFF -Xep:RefactorSwitch:OFF -Xep:OperatorPrecedence:OFF' +
+                ' -Xep:AssignmentExpression:OFF -Xep:LogicalAssignment:OFF -Xep:MissingSummary:OFF' +
+                ' -Xep:StringSplitter:OFF -Xep:NonApiType:OFF -Xep:ArrayRecordComponent:OFF' +
+                // A map by identity is a map to whoever reads from it.
+                ' -Xep:IdentityHashMapUsage:OFF' +
+                // Minecraft numbers sides by ForgeDirection's ordinals.
+                ' -Xep:EnumOrdinal:OFF',
+        ]
+    }
+
+    apply plugin: 'checkstyle'
+    checkstyle {
+        toolVersion = '14.4.0'
+        maxWarnings = 0
+        config = resources.text.fromString('''<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN" "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<module name="Checker">
+  <module name="TreeWalker">
+    <module name="AvoidStarImport"/>
+    <module name="UnusedImports"/>
+    <module name="UnusedLocalVariable"/>
+    <module name="MissingOverride"/>
+    <module name="EqualsHashCode"/>
+    <module name="StringLiteralEquality"/>
+  </module>
+</module>
+''')
+    }
+}

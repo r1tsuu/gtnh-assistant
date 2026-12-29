@@ -63,8 +63,17 @@ final class Recipes {
      * {@code ticks} and {@code eut} are only on machine recipes. {@code special} is, for one, a coil's heat, and
      * {@code start} what a fusion reactor needs stored before it starts.
      */
-    record Recipe(String id, String map, List<Input> inputs, List<Output> outputs, Integer ticks, Integer eut,
-                  Integer special, Long start, Fuel fuel, List<String> flags) {}
+    record Recipe(
+            String id,
+            String map,
+            List<Input> inputs,
+            List<Output> outputs,
+            Integer ticks,
+            Integer eut,
+            Integer special,
+            Long start,
+            Fuel fuel,
+            List<String> flags) {}
 
     record Source(RecipeMap<?> map, GTRecipe recipe) {}
 
@@ -78,6 +87,7 @@ final class Recipes {
     private final Map<List<String>, List<String>> shared = new HashMap<>();
     /** GregTech's own, by the ID each has here. */
     final Map<String, Source> sources = new HashMap<>();
+
     private final Map<String, Integer> perMap = new TreeMap<>();
     private final Map<String, Integer> unreadable = new TreeMap<>();
     private final long millis;
@@ -87,7 +97,9 @@ final class Recipes {
             var stacks = OreDictionary.getOres(ore);
             oreLists.put(stacks, ore);
             for (ItemStack stack : new ArrayList<>(stacks)) {
-                if (Stacks.isReal(stack)) ores.computeIfAbsent(see(stack), key -> new LinkedHashSet<>()).add(ore);
+                if (Stacks.isReal(stack))
+                    ores.computeIfAbsent(see(stack), key -> new LinkedHashSet<>())
+                            .add(ore);
             }
         }
         for (Object key : Item.itemRegistry.getKeys()) {
@@ -99,12 +111,14 @@ final class Recipes {
         smelting();
         new TreeMap<>(RecipeMap.ALL_RECIPE_MAPS).forEach((name, map) -> {
             boolean fuels = map.getFrontend() instanceof FuelFrontend;
-            for (GTRecipe recipe : new ArrayList<>(map.getAllRecipes())) gregtech(map, "gregtech:" + name, recipe, fuels);
+            for (GTRecipe recipe : new ArrayList<>(map.getAllRecipes()))
+                gregtech(map, "gregtech:" + name, recipe, fuels);
         });
         index();
         shared.clear();
         millis = (System.nanoTime() - started) / 1_000_000;
-        GtnhAssistant.LOG.info("Read " + all.size() + " recipes and " + names.size() + " items in " + millis + " ms. Unreadable: " + unreadable);
+        GtnhAssistant.LOG.info("Read " + all.size() + " recipes and " + names.size() + " items in " + millis
+                + " ms. Unreadable: " + unreadable);
     }
 
     // Reading
@@ -127,8 +141,27 @@ final class Recipes {
         return key;
     }
 
-    private void add(String map, List<Input> inputs, List<Output> outputs, Integer ticks, Integer eut, Integer special, Long start, Fuel fuel, List<String> flags) {
-        all.add(new Recipe(id(map, inputs, outputs, ticks, eut), map, inputs, outputs, ticks, eut, special, start, fuel, flags.isEmpty() ? null : flags));
+    private void add(
+            String map,
+            List<Input> inputs,
+            List<Output> outputs,
+            Integer ticks,
+            Integer eut,
+            Integer special,
+            Long start,
+            Fuel fuel,
+            List<String> flags) {
+        all.add(new Recipe(
+                id(map, inputs, outputs, ticks, eut),
+                map,
+                inputs,
+                outputs,
+                ticks,
+                eut,
+                special,
+                start,
+                fuel,
+                flags.isEmpty() ? null : flags));
         perMap.merge(map, 1, Integer::sum);
     }
 
@@ -137,9 +170,18 @@ final class Recipes {
         long hash = 0xcbf29ce484222325L;
         var text = new StringBuilder(map);
         for (Input input : inputs) {
-            text.append('|').append(input.ore != null ? input.ore : input.options.isEmpty() ? "" : input.options.get(0)).append('*').append(input.count);
+            text.append('|')
+                    .append(input.ore != null ? input.ore : input.options.isEmpty() ? "" : input.options.get(0))
+                    .append('*')
+                    .append(input.count);
         }
-        for (Output output : outputs) text.append('>').append(output.item).append('*').append(output.count).append('%').append(output.chance);
+        for (Output output : outputs)
+            text.append('>')
+                    .append(output.item)
+                    .append('*')
+                    .append(output.count)
+                    .append('%')
+                    .append(output.chance);
         text.append('t').append(ticks).append('e').append(eut);
         for (int i = 0; i < text.length(); i++) hash = (hash ^ text.charAt(i)) * 0x100000001b3L;
         return Long.toHexString(hash);
@@ -162,11 +204,14 @@ final class Recipes {
     /** A crafting grid cell, or null when its class is one we don't know. */
     private Input cell(Object cell) throws Exception {
         if (cell instanceof ItemStack stack) return Stacks.isReal(stack) ? crafted(List.of(stack), null, 1) : null;
-        if (cell instanceof Item item) return crafted(List.of(new ItemStack(item, 1, OreDictionary.WILDCARD_VALUE)), null, 1);
-        if (cell instanceof Block block) return crafted(List.of(new ItemStack(block, 1, OreDictionary.WILDCARD_VALUE)), null, 1);
+        if (cell instanceof Item item)
+            return crafted(List.of(new ItemStack(item, 1, OreDictionary.WILDCARD_VALUE)), null, 1);
+        if (cell instanceof Block block)
+            return crafted(List.of(new ItemStack(block, 1, OreDictionary.WILDCARD_VALUE)), null, 1);
         if (cell instanceof Collection<?> list) return crafted(list, oreLists.get(cell), 1);
         if (cell instanceof String ore) return crafted(OreDictionary.getOres(ore), ore, 1);
-        if (cell instanceof IIngredient input) return crafted(Arrays.asList(input.getItemStackSet()), null, input.getQty());
+        if (cell instanceof IIngredient input)
+            return crafted(Arrays.asList(input.getItemStackSet()), null, input.getQty());
         if (cell instanceof IRecipeInput input) return crafted(input.getInputs(), null, input.getAmount());
         return null;
     }
@@ -226,7 +271,16 @@ final class Recipes {
                 if (!known) flags.add("unreadable-input");
                 if (inputs.stream().anyMatch(input -> input.options.isEmpty())) flags.add("impossible");
                 if (recipe instanceof AdvRecipe shaped && shaped.hidden) flags.add("hidden");
-                add("crafting", merge(inputs), List.of(new Output(see(output), output.stackSize, null)), null, null, null, null, null, flags);
+                add(
+                        "crafting",
+                        merge(inputs),
+                        List.of(new Output(see(output), output.stackSize, null)),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        flags);
             } catch (Throwable broken) {
                 unreadable.merge(recipe.getClass().getName(), 1, Integer::sum);
             }
@@ -236,26 +290,38 @@ final class Recipes {
     /** Adds up cells that take the same thing. */
     private static List<Input> merge(List<Input> cells) {
         var merged = new LinkedHashMap<Input, Integer>();
-        for (Input cell : cells) merged.merge(new Input(cell.options, cell.ore, 0, null, cell.kept, cell.leaves), cell.count, Integer::sum);
+        for (Input cell : cells)
+            merged.merge(new Input(cell.options, cell.ore, 0, null, cell.kept, cell.leaves), cell.count, Integer::sum);
         var out = new ArrayList<Input>();
-        merged.forEach((cell, count) -> out.add(new Input(cell.options, cell.ore, count, null, cell.kept, cell.leaves)));
+        merged.forEach(
+                (cell, count) -> out.add(new Input(cell.options, cell.ore, count, null, cell.kept, cell.leaves)));
         return out;
     }
 
     private void smelting() {
-        for (Object raw : new ArrayList<>(FurnaceRecipes.smelting().getSmeltingList().entrySet())) {
+        for (Object raw :
+                new ArrayList<>(FurnaceRecipes.smelting().getSmeltingList().entrySet())) {
             var entry = (Map.Entry<?, ?>) raw;
             if (!(entry.getKey() instanceof ItemStack from) || !(entry.getValue() instanceof ItemStack to)) continue;
             if (!Stacks.isReal(from) || !Stacks.isReal(to)) continue;
-            add("smelting", List.of(new Input(options(List.of(from)), null, 1, null, null, null)),
-                List.of(new Output(see(to), to.stackSize, null)), 200, null, null, null, null, List.of());
+            add(
+                    "smelting",
+                    List.of(new Input(options(List.of(from)), null, 1, null, null, null)),
+                    List.of(new Output(see(to), to.stackSize, null)),
+                    200,
+                    null,
+                    null,
+                    null,
+                    null,
+                    List.of());
         }
     }
 
     private void gregtech(RecipeMap<?> from, String map, GTRecipe recipe, boolean isFuel) {
         var inputs = new ArrayList<Input>();
         var outputs = new ArrayList<Output>();
-        ItemStack[][] others = recipe instanceof GTRecipe.GTRecipe_WithAlt alternatives ? alternatives.mOreDictAlt : null;
+        ItemStack[][] others =
+                recipe instanceof GTRecipe.GTRecipe_WithAlt alternatives ? alternatives.mOreDictAlt : null;
         for (int i = 0; recipe.mInputs != null && i < recipe.mInputs.length; i++) {
             ItemStack stack = recipe.mInputs[i];
             if (!Stacks.isReal(stack)) continue;
@@ -264,14 +330,23 @@ final class Recipes {
             int chance = recipe.getInputChance(i);
             // Molds and circuits have a size of zero: they must be there, and stay.
             boolean kept = stack.stackSize == 0 || chance == 0;
-            inputs.add(new Input(options(takes), null, Math.max(1, stack.stackSize), kept || chance == 10000 ? null : chance, kept ? true : null, null));
+            inputs.add(new Input(
+                    options(takes),
+                    null,
+                    Math.max(1, stack.stackSize),
+                    kept || chance == 10000 ? null : chance,
+                    kept ? true : null,
+                    null));
         }
         for (int i = 0; recipe.mFluidInputs != null && i < recipe.mFluidInputs.length; i++) {
             FluidStack fluid = recipe.mFluidInputs[i];
             if (fluid == null || fluid.getFluid() == null) continue;
             var keys = new LinkedHashSet<String>(List.of(see(fluid.getFluid())));
-            if (recipe.mAltFluidInputs != null && i < recipe.mAltFluidInputs.length && recipe.mAltFluidInputs[i] != null) {
-                for (FluidStack other : recipe.mAltFluidInputs[i]) if (other != null && other.getFluid() != null) keys.add(see(other.getFluid()));
+            if (recipe.mAltFluidInputs != null
+                    && i < recipe.mAltFluidInputs.length
+                    && recipe.mAltFluidInputs[i] != null) {
+                for (FluidStack other : recipe.mAltFluidInputs[i])
+                    if (other != null && other.getFluid() != null) keys.add(see(other.getFluid()));
             }
             int chance = recipe.getFluidInputChance(i);
             inputs.add(new Input(List.copyOf(keys), null, fluid.amount, chance == 10000 ? null : chance, null, null));
@@ -307,8 +382,10 @@ final class Recipes {
     /** As NEI shows it: a cell counts as the fluid in it, and an item gives a thousand times the number it has. */
     private Fuel fuel(GTRecipe recipe) {
         FluidStack fluid = null;
-        for (int i = 0; recipe.mFluidInputs != null && fluid == null && i < recipe.mFluidInputs.length; i++) fluid = recipe.mFluidInputs[i];
-        for (int i = 0; recipe.mInputs != null && fluid == null && i < recipe.mInputs.length; i++) fluid = GTUtility.getFluidForFilledItem(recipe.mInputs[i], true);
+        for (int i = 0; recipe.mFluidInputs != null && fluid == null && i < recipe.mFluidInputs.length; i++)
+            fluid = recipe.mFluidInputs[i];
+        for (int i = 0; recipe.mInputs != null && fluid == null && i < recipe.mInputs.length; i++)
+            fluid = GTUtility.getFluidForFilledItem(recipe.mInputs[i], true);
         if (fluid == null || fluid.getFluid() == null) return new Fuel(recipe.mSpecialValue * 1000L, null);
         return new Fuel(recipe.mSpecialValue, see(fluid.getFluid()));
     }
@@ -322,15 +399,19 @@ final class Recipes {
             int at = i;
             var out = new HashSet<String>();
             for (Output output : all.get(i).outputs) out.add(output.item);
-            out.forEach(key -> making.computeIfAbsent(key, missing -> new ArrayList<>()).add(at));
+            out.forEach(key ->
+                    making.computeIfAbsent(key, missing -> new ArrayList<>()).add(at));
             var in = new HashSet<String>();
             for (Input input : all.get(i).inputs) in.addAll(input.options);
             // Most fuels only have a recipe with a cell, and the question is about the fluid.
             if (all.get(i).fuel != null && all.get(i).fuel.fluid != null) in.add(all.get(i).fuel.fluid);
-            in.forEach(key -> using.computeIfAbsent(key, missing -> new ArrayList<>()).add(at));
+            in.forEach(key ->
+                    using.computeIfAbsent(key, missing -> new ArrayList<>()).add(at));
         }
-        making.forEach((key, list) -> makes.put(key, list.stream().mapToInt(Integer::intValue).toArray()));
-        using.forEach((key, list) -> uses.put(key, list.stream().mapToInt(Integer::intValue).toArray()));
+        making.forEach((key, list) ->
+                makes.put(key, list.stream().mapToInt(Integer::intValue).toArray()));
+        using.forEach((key, list) ->
+                uses.put(key, list.stream().mapToInt(Integer::intValue).toArray()));
     }
 
     /** The recipes for a key, and for its item at any damage. */
@@ -374,7 +455,8 @@ final class Recipes {
                 if (recipe.fuel != null && recipe.fuel.fluid != null) name(named, recipe.fuel.fluid);
                 for (Input input : recipe.inputs) {
                     // The first few say what an ore is. All of a wide one would swamp the answer.
-                    for (String option : input.options.subList(0, Math.min(8, input.options.size()))) name(named, option);
+                    for (String option : input.options.subList(0, Math.min(8, input.options.size())))
+                        name(named, option);
                     if (input.leaves != null) name(named, input.leaves);
                 }
             }
@@ -401,7 +483,9 @@ final class Recipes {
             out.add(row);
         });
         var old = new ArrayList<String>();
-        for (IMetaTileEntity machine : GregTechAPI.METATILEENTITIES) if (machine != null && machine.getClass().getSimpleName().endsWith("Legacy")) old.add(Stacks.key(machine.getStackForm(1)));
+        for (IMetaTileEntity machine : GregTechAPI.METATILEENTITIES)
+            if (machine != null && machine.getClass().getSimpleName().endsWith("Legacy"))
+                old.add(Stacks.key(machine.getStackForm(1)));
         return Map.of("items", out, "old", old);
     }
 

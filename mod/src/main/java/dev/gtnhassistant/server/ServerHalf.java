@@ -60,9 +60,11 @@ public final class ServerHalf {
             api.route("/v1/claims", request -> api.onGameThread(() -> Claims.read(request)));
             api.route("/v1/claims/home", request -> api.onGameThread(() -> Claims.home(request)));
             api.route("/v1/claims/load", request -> api.onGameThread(() -> Claims.load(request)));
-        } else api.route("/v1/claims", request -> {
-            throw new Api.Refused(501, "This server doesn't have ServerUtilities, which homes and claimed chunks come from");
-        });
+        } else
+            api.route("/v1/claims", request -> {
+                throw new Api.Refused(
+                        501, "This server doesn't have ServerUtilities, which homes and claimed chunks come from");
+            });
         if (Loader.isModLoaded("TConstruct") && Loader.isModLoaded("IguanaTweaksTConstruct")) {
             api.route("/v1/tinkers/kinds", request -> api.onGameThread(Tinkers::kinds));
             api.route("/v1/tinkers/parts", request -> api.onGameThread(() -> Tinkers.parts(request)));
@@ -70,14 +72,16 @@ public final class ServerHalf {
             api.route("/v1/tinkers/try", request -> api.onGameThread(() -> Tinkers.attempt(request)));
         }
         FMLCommonHandler.instance().bus().register(this);
-        var indexer = new Thread(() -> {
-            try {
-                recipes = new Recipes();
-            } catch (Throwable error) {
-                indexFailure = error.toString();
-                GtnhAssistant.log(Level.ERROR, "Reading the recipes failed", error);
-            }
-        }, "GTNH Assistant recipes");
+        var indexer = new Thread(
+                () -> {
+                    try {
+                        recipes = new Recipes();
+                    } catch (Throwable error) {
+                        indexFailure = error.toString();
+                        GtnhAssistant.log(Level.ERROR, "Reading the recipes failed", error);
+                    }
+                },
+                "GTNH Assistant recipes");
         indexer.setDaemon(true);
         indexer.start();
         api.start();
@@ -108,16 +112,27 @@ public final class ServerHalf {
         var out = new LinkedHashMap<String, Object>();
         out.put("half", "server");
         out.put("pack", packVersion());
-        out.put("world", DimensionManager.getCurrentSaveRootDirectory().getAbsoluteFile().toPath().normalize().toString());
-        out.put("players", new ArrayList<>(java.util.List.of(MinecraftServer.getServer().getAllUsernames())));
+        out.put(
+                "world",
+                DimensionManager.getCurrentSaveRootDirectory()
+                        .getAbsoluteFile()
+                        .toPath()
+                        .normalize()
+                        .toString());
+        out.put(
+                "players",
+                new ArrayList<>(java.util.List.of(MinecraftServer.getServer().getAllUsernames())));
         var ready = recipes;
-        out.put("recipes", ready != null ? ready.summary() : indexFailure != null ? "failed: " + indexFailure : "loading");
+        out.put(
+                "recipes",
+                ready != null ? ready.summary() : indexFailure != null ? "failed: " + indexFailure : "loading");
         return out;
     }
 
     static String packVersion() {
         var properties = new Properties();
-        try (Reader in = Files.newBufferedReader(Loader.instance().getConfigDir().toPath().resolve("DreamCoreMod.properties"))) {
+        try (Reader in = Files.newBufferedReader(
+                Loader.instance().getConfigDir().toPath().resolve("DreamCoreMod.properties"))) {
             properties.load(in);
         } catch (IOException missing) {
             return null;
@@ -126,6 +141,8 @@ public final class ServerHalf {
     }
 
     static String text(JsonObject request, String key) {
-        return request.has(key) && !request.get(key).isJsonNull() ? request.get(key).getAsString() : null;
+        return request.has(key) && !request.get(key).isJsonNull()
+                ? request.get(key).getAsString()
+                : null;
     }
 }

@@ -26,6 +26,7 @@ public final class Looks {
     }
 
     public static ItemStack read(String text) throws IOException {
-        return ItemStack.loadItemStackFromNBT(CompressedStreamTools.read(new java.io.DataInputStream(new ByteArrayInputStream(Base64.getDecoder().decode(text)))));
+        return ItemStack.loadItemStackFromNBT(CompressedStreamTools.read(new java.io.DataInputStream(
+                new ByteArrayInputStream(Base64.getDecoder().decode(text)))));
     }
 }

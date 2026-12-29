@@ -11,6 +11,7 @@ final class PageScreen extends GuideScreen {
     final Pages.Page page;
     /** The chat, when the page was opened from there. Closing the page goes back to it. */
     final GuiScreen from;
+
     private final ResourceLocation guide;
     private final Consumer<String> open;
 
@@ -27,7 +28,8 @@ final class PageScreen extends GuideScreen {
 
     @Override
     public void navigateTo(PageAnchor anchor) {
-        if (anchor != null && anchor.pageId().getResourceDomain().equals(AssistantGuide.OTHERS)) open.accept(anchor.pageId().getResourcePath());
+        if (anchor != null && anchor.pageId().getResourceDomain().equals(AssistantGuide.OTHERS))
+            open.accept(anchor.pageId().getResourcePath());
         else super.navigateTo(anchor);
     }
 

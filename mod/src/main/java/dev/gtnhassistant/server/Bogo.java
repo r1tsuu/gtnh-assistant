@@ -25,7 +25,9 @@ import net.minecraft.item.ItemStack;
  */
 final class Bogo implements Order {
     private static final String[] ITEM_RULES = {"mod", "material", "ore_prefix", "id", "meta", "nbt_has", "nbt_rules"};
-    private static final String[] NBT_RULES = {"enchantment", "enchantment_book", "potion", "gt_circ_config", "gt_item_damage"};
+    private static final String[] NBT_RULES = {
+        "enchantment", "enchantment_book", "potion", "gt_circ_config", "gt_item_damage"
+    };
 
     private record Rule<T>(T rule, boolean inverted) {}
 
@@ -65,7 +67,8 @@ final class Bogo implements Order {
     }
 
     private static boolean inverted(JsonElement rule) {
-        return rule.getAsJsonObject().has("inverted") && rule.getAsJsonObject().get("inverted").getAsBoolean();
+        return rule.getAsJsonObject().has("inverted")
+                && rule.getAsJsonObject().get("inverted").getAsBoolean();
     }
 
     @Override
@@ -86,8 +89,13 @@ final class Bogo implements Order {
             ClientSortData look = null;
             if (byLooks) {
                 var known = looks.getAsJsonObject(Looks.write(kind));
-                if (known == null) throw new Api.Refused(409, "The player's sorting goes by color or name, and the client hasn't said how " + kind.getDisplayName() + " looks. Nothing was changed.");
-                look = new ClientSortData(known.get("color").getAsInt(), known.get("name").getAsString());
+                if (known == null)
+                    throw new Api.Refused(
+                            409,
+                            "The player's sorting goes by color or name, and the client hasn't said how "
+                                    + kind.getDisplayName() + " looks. Nothing was changed.");
+                look = new ClientSortData(
+                        known.get("color").getAsInt(), known.get("name").getAsString());
             }
             sorted.add(new ItemSortContainer(kind, look));
         }
@@ -107,7 +115,9 @@ final class Bogo implements Order {
     private Comparator<ItemSortContainer> comparator() {
         return (a, b) -> {
             for (var each : items) {
-                int result = each.rule instanceof ClientItemSortRule byLook ? byLook.compareServer(a, b) : each.rule.compare(a.getItemStack(), b.getItemStack());
+                int result = each.rule instanceof ClientItemSortRule byLook
+                        ? byLook.compareServer(a, b)
+                        : each.rule.compare(a.getItemStack(), b.getItemStack());
                 if (result != 0) return result;
             }
             int result = ItemCompareHelper.compareRegistryOrder(a.getItemStack(), b.getItemStack());

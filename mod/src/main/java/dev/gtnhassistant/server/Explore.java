@@ -44,16 +44,22 @@ final class Explore {
         }
         if (wanted.size() > MOST_CHUNKS) throw new Api.Refused(400, "At most " + MOST_CHUNKS + " chunks at once");
         var lands = new ArrayList<Land>();
-        while (lands.size() < wanted.size()) lands.addAll(api.onGameThread(() -> some(dimension, wanted.subList(lands.size(), wanted.size()))));
+        while (lands.size() < wanted.size())
+            lands.addAll(api.onGameThread(() -> some(dimension, wanted.subList(lands.size(), wanted.size()))));
         var out = new ArrayList<Object>();
         for (Land land : lands) out.add(written(land));
         return java.util.Map.of("chunks", out);
     }
 
     private static List<Land> some(int dimension, List<ChunkCoordIntPair> wanted) throws Api.Refused {
-        if (!DimensionManager.isDimensionRegistered(dimension)) throw new Api.Refused(404, "There's no dimension " + dimension);
+        if (!DimensionManager.isDimensionRegistered(dimension))
+            throw new Api.Refused(404, "There's no dimension " + dimension);
         WorldServer world = MinecraftServer.getServer().worldServerForDimension(dimension);
-        if (world.provider.hasNoSky) throw new Api.Refused(409, "Dimension " + dimension + " has a roof, so there's no map of it from above. Nothing was generated");
+        if (world.provider.hasNoSky)
+            throw new Api.Refused(
+                    409,
+                    "Dimension " + dimension
+                            + " has a roof, so there's no map of it from above. Nothing was generated");
         var chunks = world.theChunkProviderServer;
         long end = System.nanoTime() + MOST_NANOS;
         var out = new ArrayList<Land>();
@@ -68,17 +74,19 @@ final class Explore {
             boolean made = !there || !chunk.isTerrainPopulated;
             // Trees, ores and snow only come once the chunks to the east and south are there too, and the ones to the
             // north and west put theirs in half of this one.
-            for (int x = at.chunkXPos - 1; x <= at.chunkXPos + 1; x++) for (int z = at.chunkZPos - 1; z <= at.chunkZPos + 1; z++) {
-                if (chunks.chunkExists(x, z)) continue;
-                chunks.loadChunk(x, z);
-                brought.add(new ChunkCoordIntPair(x, z));
-            }
+            for (int x = at.chunkXPos - 1; x <= at.chunkXPos + 1; x++)
+                for (int z = at.chunkZPos - 1; z <= at.chunkZPos + 1; z++) {
+                    if (chunks.chunkExists(x, z)) continue;
+                    chunks.loadChunk(x, z);
+                    brought.add(new ChunkCoordIntPair(x, z));
+                }
             if (!chunk.isTerrainPopulated) chunk.populateChunk(chunks, chunks, at.chunkXPos, at.chunkZPos);
             out.add(new Land(at, made, S21PacketChunkData.func_149269_a(chunk, true, 65535)));
         }
         // Only the ones that weren't loaded before. The game saves them when it lets go of them.
         for (ChunkCoordIntPair at : brought) {
-            if (!world.getPlayerManager().func_152621_a(at.chunkXPos, at.chunkZPos)) chunks.unloadChunksIfNotNearSpawn(at.chunkXPos, at.chunkZPos);
+            if (!world.getPlayerManager().func_152621_a(at.chunkXPos, at.chunkZPos))
+                chunks.unloadChunksIfNotNearSpawn(at.chunkXPos, at.chunkZPos);
         }
         return out;
     }
@@ -100,6 +108,7 @@ final class Explore {
     /** Whether it's there already. Asking the game for it would make it. */
     static boolean isGenerated(WorldServer world, ChunkCoordIntPair at) {
         return world.theChunkProviderServer.chunkExists(at.chunkXPos, at.chunkZPos)
-            || world.theChunkProviderServer.currentChunkLoader instanceof AnvilChunkLoader saved && saved.chunkExists(world, at.chunkXPos, at.chunkZPos);
+                || world.theChunkProviderServer.currentChunkLoader instanceof AnvilChunkLoader saved
+                        && saved.chunkExists(world, at.chunkXPos, at.chunkZPos);
     }
 }

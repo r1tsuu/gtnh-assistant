@@ -22,7 +22,9 @@ final class Table extends LytVBox {
     /** As good as endless, so nothing wraps. */
     private static final int ENDLESS = 1 << 16;
     /** They let what's behind through, so they do on any page. */
-    private static final ConstantColor FRAME = new ConstantColor(0x60909090), HEAD = new ConstantColor(0x48909090), STRIPE = new ConstantColor(0x1C909090);
+    private static final ConstantColor FRAME = new ConstantColor(0x60909090),
+            HEAD = new ConstantColor(0x48909090),
+            STRIPE = new ConstantColor(0x1C909090);
 
     private final LytTable table;
 
@@ -45,7 +47,8 @@ final class Table extends LytVBox {
     /** Puts one around every plain table in there. */
     static void dress(LytNode node) {
         for (var child : List.copyOf(node.getChildren())) {
-            if (!(child instanceof LytFloatAwareBlock around && around.getInner() instanceof LytTable table)) dress(child);
+            if (!(child instanceof LytFloatAwareBlock around && around.getInner() instanceof LytTable table))
+                dress(child);
             else if (plain(table)) node.replaceChild(around, PageCompiler.wrapFloatAwareIfNeeded(new Table(table)));
         }
     }
@@ -53,8 +56,11 @@ final class Table extends LytVBox {
     /** Whether nobody chose its widths, and no cell goes over several columns or rows. */
     private static boolean plain(LytTable table) {
         var columns = table.getColumns();
-        return !columns.isEmpty() && columns.stream().allMatch(column -> column.getPreferredWidth() == 0 && column.getPreferredWidthPercent() == 0)
-            && table.getChildren().stream().allMatch(row -> row.getChildren().size() == columns.size());
+        return !columns.isEmpty()
+                && columns.stream()
+                        .allMatch(column -> column.getPreferredWidth() == 0 && column.getPreferredWidthPercent() == 0)
+                && table.getChildren().stream()
+                        .allMatch(row -> row.getChildren().size() == columns.size());
     }
 
     @Override
@@ -67,7 +73,8 @@ final class Table extends LytVBox {
                 var style = cell.getStyle();
                 cell.modifyStyle(change -> change.alignment(TextAlignment.LEFT));
                 int at = cell.getColumnIndex();
-                widths[at] = Math.max(widths[at], cell.layout(context, 0, 0, ENDLESS).width());
+                widths[at] =
+                        Math.max(widths[at], cell.layout(context, 0, 0, ENDLESS).width());
                 cell.setStyle(style);
             }
         }

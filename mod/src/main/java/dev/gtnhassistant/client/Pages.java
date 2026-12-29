@@ -46,6 +46,7 @@ public final class Pages {
     private static final Gson GSON = new Gson();
     /** Not an ID a page can have. */
     private static final String EXPANDED = "from-the-chat";
+
     private static final int LONGEST_TITLE = 80;
     private static final int CHECK_SECONDS = 20;
 
@@ -62,15 +63,18 @@ public final class Pages {
     private AssistantGuide guide;
     /** The ID of the page to open next tick. */
     private String opening;
+
     private final Threads threads;
     private final Settings settings;
     private final Sounds sounds;
     final Toasts toasts;
     /** Places in the world that links in the chat point at. */
     final Pins pins;
+
     private AssistantScreen chat;
     /** Opens the chat. Players change it in the game's controls. */
-    private final KeyBinding key = new KeyBinding("key.gtnhassistant.chat", Keyboard.KEY_H, "key.categories.gtnhassistant");
+    private final KeyBinding key =
+            new KeyBinding("key.gtnhassistant.chat", Keyboard.KEY_H, "key.categories.gtnhassistant");
 
     Pages(Path folder, Threads threads, Settings settings, Sounds sounds, Toasts toasts) {
         this.folder = folder;
@@ -91,7 +95,8 @@ public final class Pages {
         AssistantGuide made = api.onGameThread(() -> new AssistantGuide(page));
         boolean checked = check(api, made);
         var errors = api.onGameThread(() -> errors(made.compiled().document()));
-        if (!errors.isEmpty()) throw new Api.Refused(422, "The page wasn't sent, because it has errors:\n" + String.join("\n", errors));
+        if (!errors.isEmpty())
+            throw new Api.Refused(422, "The page wasn't sent, because it has errors:\n" + String.join("\n", errors));
         return api.onGameThread(() -> {
             save(page);
             guide = made;
@@ -111,17 +116,20 @@ public final class Pages {
     Object view(Api api, JsonObject request) throws Exception {
         var view = GSON.fromJson(request, Threads.View.class);
         if (view.scene == null && view.markdown == null) throw new Api.Refused(400, "Needs scene or markdown");
-        AssistantGuide made = api.onGameThread(() -> new AssistantGuide(view.markdown(AssistantScreen.SCENE_WIDTH, AssistantScreen.SCENE_HEIGHT), view.assets()));
+        AssistantGuide made = api.onGameThread(() -> new AssistantGuide(
+                view.markdown(AssistantScreen.SCENE_WIDTH, AssistantScreen.SCENE_HEIGHT), view.assets()));
         boolean checked = check(api, made);
         var errors = api.onGameThread(() -> errors(made.compiled().document()));
-        if (!errors.isEmpty()) throw new Api.Refused(422, "It isn't in the chat, because it has errors:\n" + String.join("\n", errors));
+        if (!errors.isEmpty())
+            throw new Api.Refused(422, "It isn't in the chat, because it has errors:\n" + String.join("\n", errors));
         return Map.of("checked", checked);
     }
 
     /** Opens something from the chat on a page of its own, which isn't kept. */
     void expand(String title, Threads.View view, GuiScreen from, int height) {
         try {
-            // Leaves room for the page's edges and a model's sliders. GuideNH cuts models off in a wider shape than this.
+            // Leaves room for the page's edges and a model's sliders. GuideNH cuts models off in a wider shape than
+            // this.
             int tall = height - 120;
             var page = new AssistantGuide(new Page(EXPANDED, title, view.markdown(tall * 2, tall), view.assets()));
             page.list(titles());
@@ -132,16 +140,20 @@ public final class Pages {
     }
 
     private static Page read(JsonObject request) throws Api.Refused {
-        if (!request.has("id") || !request.has("title") || !request.has("markdown")) throw new Api.Refused(400, "Needs id, title and markdown");
+        if (!request.has("id") || !request.has("title") || !request.has("markdown"))
+            throw new Api.Refused(400, "Needs id, title and markdown");
         String id = request.get("id").getAsString();
         // It's a file's name too.
-        if (!id.matches("[a-zA-Z][a-zA-Z0-9]{0,39}")) throw new Api.Refused(400, "An ID is up to 40 letters and digits, like fourBlastFurnaces");
+        if (!id.matches("[a-zA-Z][a-zA-Z0-9]{0,39}"))
+            throw new Api.Refused(400, "An ID is up to 40 letters and digits, like fourBlastFurnaces");
         String title = request.get("title").getAsString().strip();
-        if (title.isEmpty() || title.length() > LONGEST_TITLE || title.contains("\n")) throw new Api.Refused(400, "The title is one line of up to " + LONGEST_TITLE + " characters");
+        if (title.isEmpty() || title.length() > LONGEST_TITLE || title.contains("\n"))
+            throw new Api.Refused(400, "The title is one line of up to " + LONGEST_TITLE + " characters");
         var assets = new LinkedHashMap<String, String>();
         if (request.has("assets")) {
             for (var asset : request.getAsJsonObject("assets").entrySet()) {
-                if (!asset.getKey().matches("[a-z0-9_-]+\\.[a-z0-9]+")) throw new Api.Refused(400, "An asset's name looks like model.snbt, not " + asset.getKey());
+                if (!asset.getKey().matches("[a-z0-9_-]+\\.[a-z0-9]+"))
+                    throw new Api.Refused(400, "An asset's name looks like model.snbt, not " + asset.getKey());
                 assets.put(asset.getKey(), asset.getValue().getAsString());
             }
         }
@@ -211,7 +223,8 @@ public final class Pages {
             found.add(node.getTextContent().strip());
             return;
         }
-        if (node instanceof LytGuidebookScene scene && scene.getLoadFailure() != null) found.add(scene.getLoadFailure());
+        if (node instanceof LytGuidebookScene scene && scene.getLoadFailure() != null)
+            found.add(scene.getLoadFailure());
         if (node instanceof LytParagraph) {
             node.visit(new LytVisitor() {
                 private LytFlowContent error;
@@ -317,9 +330,12 @@ public final class Pages {
         if (!Files.isDirectory(folder)) return List.of();
         var changed = new HashMap<String, FileTime>();
         try (var files = Files.newDirectoryStream(folder, "*.json")) {
-            for (Path file : files) changed.put(file.getFileName().toString().replaceAll("\\.json$", ""), Files.getLastModifiedTime(file));
+            for (Path file : files)
+                changed.put(file.getFileName().toString().replaceAll("\\.json$", ""), Files.getLastModifiedTime(file));
         }
-        return changed.keySet().stream().sorted(Comparator.comparing(changed::get).reversed()).toList();
+        return changed.keySet().stream()
+                .sorted(Comparator.comparing(changed::get).reversed())
+                .toList();
     }
 
     private String titleOf(String id) {

@@ -27,7 +27,8 @@ public final class Machines {
             String key = element.getAsString();
             if (!key.startsWith("gregtech:gt.blockmachines@")) continue;
             int id = Integer.parseInt(key.substring(key.indexOf('@') + 1));
-            IMetaTileEntity machine = id >= 0 && id < GregTechAPI.METATILEENTITIES.length ? GregTechAPI.METATILEENTITIES[id] : null;
+            IMetaTileEntity machine =
+                    id >= 0 && id < GregTechAPI.METATILEENTITIES.length ? GregTechAPI.METATILEENTITIES[id] : null;
             if (machine == null) continue;
             var row = new LinkedHashMap<String, Object>();
             row.put("name", Stacks.plain(machine.getLocalName()));
@@ -51,7 +52,10 @@ public final class Machines {
         try {
             String[] lines = text.lines();
             if (lines == null) return List.of();
-            return new ArrayList<>(Arrays.stream(lines).filter(line -> line != null).map(Stacks::plain).toList());
+            return new ArrayList<>(Arrays.stream(lines)
+                    .filter(line -> line != null)
+                    .map(Stacks::plain)
+                    .toList());
         } catch (Throwable clientOnly) {
             GtnhAssistant.log(Level.INFO, "Can't read a machine's text here", clientOnly);
             return List.of("(not readable here: " + clientOnly + ")");

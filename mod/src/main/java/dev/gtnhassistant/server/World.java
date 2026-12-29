@@ -40,7 +40,8 @@ final class World {
                 // An Infinity Chest says it has one more slot than it does.
                 break;
             }
-            if (Stacks.isReal(stack) && stack.stackSize > 0) out.add(new Held(slot, Stacks.key(stack), Stacks.name(stack), stack.stackSize));
+            if (Stacks.isReal(stack) && stack.stackSize > 0)
+                out.add(new Held(slot, Stacks.key(stack), Stacks.name(stack), stack.stackSize));
         }
         return out;
     }
@@ -57,7 +58,8 @@ final class World {
             var held = new ArrayList<Held>();
             for (Slot slot : Storage.bulk(tile, kind)) {
                 ItemStack stack = slot.now;
-                if (!endless && stack != null) held.add(new Held(held.size(), Stacks.key(stack), Stacks.name(stack), stack.stackSize));
+                if (!endless && stack != null)
+                    held.add(new Held(held.size(), Stacks.key(stack), Stacks.name(stack), stack.stackSize));
             }
             out.put("items", held);
             Integer link = kind == Storage.Kind.JABBA ? Jabba.link(tile) : null;
@@ -69,13 +71,16 @@ final class World {
         if (type.startsWith("com.jaquadro.minecraft.storagedrawers.")) return;
         if (tile instanceof IInventory inventory) {
             var held = contents(inventory);
-            if (tile instanceof IGregTechTileEntity gregtech && gregtech.getMetaTileEntity() instanceof MTEDigitalChestBase chest) {
+            if (tile instanceof IGregTechTileEntity gregtech
+                    && gregtech.getMetaTileEntity() instanceof MTEDigitalChestBase chest) {
                 ItemStack stored = chest.getItemStack();
                 // On top of its slots, which are for what goes in and out.
-                if (Stacks.isReal(stored) && chest.getItemCount() > 0) held.add(new Held(held.size(), Stacks.key(stored), Stacks.name(stored), chest.getItemCount()));
+                if (Stacks.isReal(stored) && chest.getItemCount() > 0)
+                    held.add(new Held(held.size(), Stacks.key(stored), Stacks.name(stored), chest.getItemCount()));
             }
             out.put("items", held);
-            if (type.equals("codechicken.enderstorage.storage.item.TileEnderChest")) out.put("shared", Ender.link(tile));
+            if (type.equals("codechicken.enderstorage.storage.item.TileEnderChest"))
+                out.put("shared", Ender.link(tile));
         }
     }
 
@@ -85,9 +90,13 @@ final class World {
         EntityPlayerMP player = null;
         for (Object each : online) {
             var candidate = (EntityPlayerMP) each;
-            if (name == null ? online.size() == 1 : candidate.getCommandSenderName().equalsIgnoreCase(name)) player = candidate;
+            if (name == null
+                    ? online.size() == 1
+                    : candidate.getCommandSenderName().equalsIgnoreCase(name)) player = candidate;
         }
-        if (player == null) throw new Api.Refused(404, name == null ? online.size() + " players are online, so say which" : name + " isn't online");
+        if (player == null)
+            throw new Api.Refused(
+                    404, name == null ? online.size() + " players are online, so say which" : name + " isn't online");
         return player;
     }
 
@@ -109,7 +118,9 @@ final class World {
      */
     static Object containers(JsonObject request) throws Api.Refused {
         int dimension = request.get("dimension").getAsInt();
-        int x = request.get("x").getAsInt(), z = request.get("z").getAsInt(), radius = request.get("radius").getAsInt();
+        int x = request.get("x").getAsInt(),
+                z = request.get("z").getAsInt(),
+                radius = request.get("radius").getAsInt();
         if (radius < 0 || radius > 256) throw new Api.Refused(400, "The radius goes up to 256");
         WorldServer world = DimensionManager.getWorld(dimension);
         var chunks = new ArrayList<List<Integer>>();
@@ -120,9 +131,13 @@ final class World {
                     // chunkExists never loads one.
                     if (!world.getChunkProvider().chunkExists(cx, cz)) continue;
                     chunks.add(List.of(cx, cz));
-                    for (Object each : new ArrayList<>(world.getChunkFromChunkCoords(cx, cz).chunkTileEntityMap.values())) {
+                    for (Object each : new ArrayList<>(world.getChunkFromChunkCoords(cx, cz)
+                            .chunkTileEntityMap
+                            .values())) {
                         var tile = (TileEntity) each;
-                        if (tile.isInvalid() || Math.abs(tile.xCoord - x) > radius || Math.abs(tile.zCoord - z) > radius) continue;
+                        if (tile.isInvalid()
+                                || Math.abs(tile.xCoord - x) > radius
+                                || Math.abs(tile.zCoord - z) > radius) continue;
                         Object row = tile(tile);
                         if (row != null) out.add(row);
                     }
@@ -152,16 +167,26 @@ final class World {
             if (tile instanceof IFluidHandler handler) {
                 var fluids = new ArrayList<Object>();
                 FluidTankInfo[] tanks = handler.getTankInfo(ForgeDirection.UNKNOWN);
-                if (tanks != null) for (FluidTankInfo tank : tanks) {
-                    if (tank != null && tank.fluid != null && tank.fluid.getFluid() != null && tank.fluid.amount > 0) {
-                        fluids.add(Map.of("item", "fluid:" + tank.fluid.getFluid().getName(), "count", tank.fluid.amount));
+                if (tanks != null)
+                    for (FluidTankInfo tank : tanks) {
+                        if (tank != null
+                                && tank.fluid != null
+                                && tank.fluid.getFluid() != null
+                                && tank.fluid.amount > 0) {
+                            fluids.add(Map.of(
+                                    "item", "fluid:" + tank.fluid.getFluid().getName(), "count", tank.fluid.amount));
+                        }
                     }
-                }
                 if (!fluids.isEmpty()) out.put("fluids", fluids);
             }
         } catch (Throwable broken) {
             out.put("unreadable", broken.toString());
         }
-        return out.containsKey("items") || out.containsKey("fluids") || out.containsKey("running") || out.containsKey("unreadable") ? out : null;
+        return out.containsKey("items")
+                        || out.containsKey("fluids")
+                        || out.containsKey("running")
+                        || out.containsKey("unreadable")
+                ? out
+                : null;
     }
 }

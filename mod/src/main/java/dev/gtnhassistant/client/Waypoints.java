@@ -55,12 +55,18 @@ final class Waypoints {
     static Object undo(JsonObject request) throws Api.Refused {
         ready();
         var done = DONE.get(FileHandler.getWaypointDir());
-        if (done == null || done.isEmpty()) throw new Api.Refused(404, "There's nothing to undo in this world. Changes can be undone until the game closes");
+        if (done == null || done.isEmpty())
+            throw new Api.Refused(
+                    404, "There's nothing to undo in this world. Changes can be undone until the game closes");
         Change last = done.peek();
         var remove = new ArrayList<Waypoint>();
         for (String json : last.saved) {
             Waypoint now = find(Waypoint.fromString(json).getId());
-            if (now == null || !now.toString().equals(json)) throw new Api.Refused(409, "The waypoint " + Waypoint.fromString(json).getName() + " was changed or deleted since. Nothing was undone");
+            if (now == null || !now.toString().equals(json))
+                throw new Api.Refused(
+                        409,
+                        "The waypoint " + Waypoint.fromString(json).getName()
+                                + " was changed or deleted since. Nothing was undone");
             remove.add(now);
         }
         var save = new ArrayList<Waypoint>();
@@ -84,7 +90,8 @@ final class Waypoints {
             point = Waypoint.fromString(byId(from.get("from").getAsString()).toString());
             if (from.has("name")) point.setName(from.get("name").getAsString());
         } else {
-            point = new Waypoint(from.get("name").getAsString(), 0, 0, 0, java.awt.Color.white, Waypoint.Type.Normal, dimension);
+            point = new Waypoint(
+                    from.get("name").getAsString(), 0, 0, 0, java.awt.Color.white, Waypoint.Type.Normal, dimension);
             point.setRandomColor();
         }
         if (from.has("dimensions")) {
@@ -99,7 +106,11 @@ final class Waypoints {
             int x = at.get(0).getAsInt();
             int z = at.get(2).getAsInt();
             // Takes care of the Nether, where JourneyMap keeps eight times the place.
-            point.setLocation(x, at.get(1).isJsonNull() ? ground(x, z, dimension) : at.get(1).getAsInt(), z, dimension);
+            point.setLocation(
+                    x,
+                    at.get(1).isJsonNull() ? ground(x, z, dimension) : at.get(1).getAsInt(),
+                    z,
+                    dimension);
         }
         // Its ID has the name and the place in it, and is the name of its file.
         point.updateId();
@@ -121,7 +132,10 @@ final class Waypoints {
         for (Waypoint each : WaypointStore.instance().getAll()) taken.put(each.getFileName(), each);
         for (Waypoint each : remove) taken.remove(each.getFileName());
         for (Waypoint each : save) {
-            if (taken.put(each.getFileName(), each) != null) throw new Api.Refused(409, "There's a waypoint called " + each.getName() + " at that place already. Nothing was changed");
+            if (taken.put(each.getFileName(), each) != null)
+                throw new Api.Refused(
+                        409,
+                        "There's a waypoint called " + each.getName() + " at that place already. Nothing was changed");
         }
     }
 
@@ -132,7 +146,8 @@ final class Waypoints {
 
     private static Waypoint byId(String id) throws Api.Refused {
         Waypoint found = find(id);
-        if (found == null) throw new Api.Refused(404, "JourneyMap has no waypoint " + id + " in this world. Nothing was changed");
+        if (found == null)
+            throw new Api.Refused(404, "JourneyMap has no waypoint " + id + " in this world. Nothing was changed");
         return found;
     }
 
@@ -150,7 +165,11 @@ final class Waypoints {
 
     private static void ready() throws Api.Refused {
         var game = Minecraft.getMinecraft();
-        if (game.theWorld == null || game.thePlayer == null) throw new Api.Refused(409, "The player isn't in a world, and their waypoints can only be changed while they play");
-        if (!WaypointApi.isLoaded()) throw new Api.Refused(409, "JourneyMap's waypoints are turned off in its options, or it hasn't read them yet");
+        if (game.theWorld == null || game.thePlayer == null)
+            throw new Api.Refused(
+                    409, "The player isn't in a world, and their waypoints can only be changed while they play");
+        if (!WaypointApi.isLoaded())
+            throw new Api.Refused(
+                    409, "JourneyMap's waypoints are turned off in its options, or it hasn't read them yet");
     }
 }

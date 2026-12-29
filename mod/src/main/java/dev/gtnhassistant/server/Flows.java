@@ -39,6 +39,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -59,7 +60,9 @@ import net.minecraftforge.fluids.IFluidHandler;
  */
 final class Flows {
     private enum Kind {
-        ITEM, FLUID, POWER
+        ITEM,
+        FLUID,
+        POWER
     }
 
     /** A pipe stops here, so that one across a whole world doesn't stop the game. */
@@ -68,6 +71,7 @@ final class Flows {
     private final WorldServer world;
     /** Blocks that things go into or come out of, in the order they were found. A multiblock's hatches are its controller. */
     private final Map<TileEntity, Integer> ids = new LinkedHashMap<>();
+
     private final Map<TileEntity, TileEntity> controllers = new HashMap<>();
     private final Set<TileEntity> piped = new HashSet<>();
     private final List<Object> links = new ArrayList<>();
@@ -79,7 +83,9 @@ final class Flows {
 
     /** {@code {"dimension", "x", "z", "radius"}}: the machines in the square, and the links that touch it, however far they go. */
     static Object read(JsonObject request) throws Api.Refused {
-        int x = request.get("x").getAsInt(), z = request.get("z").getAsInt(), radius = request.get("radius").getAsInt();
+        int x = request.get("x").getAsInt(),
+                z = request.get("z").getAsInt(),
+                radius = request.get("radius").getAsInt();
         if (radius < 0 || radius > 256) throw new Api.Refused(400, "The radius goes up to 256");
         WorldServer world = DimensionManager.getWorld(request.get("dimension").getAsInt());
         if (world == null) throw new Api.Refused(409, "Nothing in that dimension is loaded");
@@ -92,9 +98,11 @@ final class Flows {
                     unloaded++;
                     continue;
                 }
-                for (Object each : world.getChunkFromChunkCoords(cx, cz).chunkTileEntityMap.values()) {
+                for (Object each :
+                        world.getChunkFromChunkCoords(cx, cz).chunkTileEntityMap.values()) {
                     var tile = (TileEntity) each;
-                    if (!tile.isInvalid() && Math.abs(tile.xCoord - x) <= radius && Math.abs(tile.zCoord - z) <= radius) tiles.add(tile);
+                    if (!tile.isInvalid() && Math.abs(tile.xCoord - x) <= radius && Math.abs(tile.zCoord - z) <= radius)
+                        tiles.add(tile);
                 }
             }
         }
@@ -129,15 +137,28 @@ final class Flows {
     }
 
     private void follow(List<TileEntity> tiles) {
-        for (TileEntity tile : tiles) if (meta(tile) instanceof MTEMultiBlockBase multi) {
-            for (Collection<? extends MTEHatch> hatches : List.of(multi.mInputHatches, multi.mOutputHatches, multi.mInputBusses, multi.mOutputBusses, multi.mEnergyHatches, multi.mDynamoHatches, multi.mMufflerHatches, multi.mMaintenanceHatches)) {
-                own(tile, hatches);
+        for (TileEntity tile : tiles)
+            if (meta(tile) instanceof MTEMultiBlockBase multi) {
+                for (Collection<? extends MTEHatch> hatches : List.of(
+                        multi.mInputHatches,
+                        multi.mOutputHatches,
+                        multi.mInputBusses,
+                        multi.mOutputBusses,
+                        multi.mEnergyHatches,
+                        multi.mDynamoHatches,
+                        multi.mMufflerHatches,
+                        multi.mMaintenanceHatches)) {
+                    own(tile, hatches);
+                }
+                if (multi instanceof MTESteamMultiBlockBase<?> steam)
+                    for (Collection<? extends MTEHatch> hatches :
+                            List.of(steam.mSteamInputs, steam.mSteamOutputs, steam.mSteamInputFluids))
+                        own(tile, hatches);
             }
-            if (multi instanceof MTESteamMultiBlockBase<?> steam) for (Collection<? extends MTEHatch> hatches : List.of(steam.mSteamInputs, steam.mSteamOutputs, steam.mSteamInputFluids)) own(tile, hatches);
-        }
         for (TileEntity tile : tiles) {
             // Frames and lasers are pipes to GregTech too.
-            if (meta(tile) != null && !(meta(tile) instanceof MetaPipeEntity) && !controllers.containsKey(tile)) id(tile);
+            if (meta(tile) != null && !(meta(tile) instanceof MetaPipeEntity) && !controllers.containsKey(tile))
+                id(tile);
         }
         for (TileEntity tile : tiles) {
             Kind kind = pipe(tile);
@@ -152,7 +173,9 @@ final class Flows {
     }
 
     private void own(TileEntity controller, Collection<? extends MTEHatch> hatches) {
-        for (MTEHatch hatch : hatches) if (hatch != null && hatch.getBaseMetaTileEntity() instanceof TileEntity part) controllers.put(part, controller);
+        for (MTEHatch hatch : hatches)
+            if (hatch != null && hatch.getBaseMetaTileEntity() instanceof TileEntity part)
+                controllers.put(part, controller);
     }
 
     /** Everything that a pipe or cable is joined to, and what those are joined to in turn. */
@@ -172,7 +195,8 @@ final class Flows {
                 TileEntity other = next(here, side);
                 if (other == null) continue;
                 if (pipe(other) == kind) {
-                    if (((MetaPipeEntity) meta(other)).isConnectedAtSide(side.getOpposite()) && piped.add(other)) queue.add(other);
+                    if (((MetaPipeEntity) meta(other)).isConnectedAtSide(side.getOpposite()) && piped.add(other))
+                        queue.add(other);
                 } else if (!(meta(other) instanceof MetaPipeEntity)) {
                     ends.computeIfAbsent(other, each -> new LinkedHashSet<>()).add(side.getOpposite());
                 }
@@ -195,12 +219,15 @@ final class Flows {
     private void touching(TileEntity tile, ForgeDirection side) {
         TileEntity other = next(tile, side);
         if (other == null) return;
-        if (isUnfollowed(other) && meta(tile) != null) unfollowed.computeIfAbsent(id(tile), each -> new LinkedHashSet<>()).add(modOf(other));
-        if (meta(other) instanceof MetaPipeEntity || controllers.getOrDefault(other, other) == controllers.getOrDefault(tile, tile)) return;
+        if (isUnfollowed(other) && meta(tile) != null)
+            unfollowed.computeIfAbsent(id(tile), each -> new LinkedHashSet<>()).add(modOf(other));
+        if (meta(other) instanceof MetaPipeEntity
+                || controllers.getOrDefault(other, other) == controllers.getOrDefault(tile, tile)) return;
         for (Kind kind : Kind.values()) {
             if (!pushes(tile, side, kind, other)) continue;
             var carries = new LinkedHashSet<>(makes(tile, kind));
-            if (Boolean.FALSE.equals(gives(other, side.getOpposite(), kind, carries, tile))) link(kind, Map.of(), carries, Set.of(id(tile)), Set.of(id(other)));
+            if (Boolean.FALSE.equals(gives(other, side.getOpposite(), kind, carries, tile)))
+                link(kind, Map.of(), carries, Set.of(id(tile)), Set.of(id(other)));
         }
     }
 
@@ -208,14 +235,19 @@ final class Flows {
     private void hopper(TileEntity tile) {
         TileEntity above = next(tile, ForgeDirection.UP);
         TileEntity target = next(tile, ForgeDirection.getOrientation(tile.getBlockMetadata() & 7));
-        if (above instanceof IInventory && !(above instanceof TileEntityHopper) && !(meta(above) instanceof MetaPipeEntity)) link(Kind.ITEM, Map.of(), Set.copyOf(items(above)), Set.of(id(above)), Set.of(id(tile)));
-        if (target instanceof IInventory && !(meta(target) instanceof MetaPipeEntity)) link(Kind.ITEM, Map.of(), Set.copyOf(items(tile)), Set.of(id(tile)), Set.of(id(target)));
+        if (above instanceof IInventory
+                && !(above instanceof TileEntityHopper)
+                && !(meta(above) instanceof MetaPipeEntity))
+            link(Kind.ITEM, Map.of(), Set.copyOf(items(above)), Set.of(id(above)), Set.of(id(tile)));
+        if (target instanceof IInventory && !(meta(target) instanceof MetaPipeEntity))
+            link(Kind.ITEM, Map.of(), Set.copyOf(items(tile)), Set.of(id(tile)), Set.of(id(target)));
     }
 
-    private void link(Kind kind, Map<String, Integer> pipes, Collection<String> carries, Set<Integer> from, Set<Integer> to) {
+    private void link(
+            Kind kind, Map<String, Integer> pipes, Collection<String> carries, Set<Integer> from, Set<Integer> to) {
         if (from.isEmpty() && to.isEmpty()) return;
         var out = new LinkedHashMap<String, Object>();
-        out.put("kind", kind.name().toLowerCase());
+        out.put("kind", kind.name().toLowerCase(Locale.ROOT));
         if (!pipes.isEmpty()) out.put("pipes", pipes);
         if (!carries.isEmpty()) out.put("carries", carries);
         out.put("from", from);
@@ -224,24 +256,37 @@ final class Flows {
     }
 
     /** True when a block puts things in what's at this side, false when it takes them, and null for neither. {@code pipe} is what's there. */
-    private static Boolean gives(TileEntity tile, ForgeDirection side, Kind kind, Collection<String> carries, TileEntity pipe) {
+    private static Boolean gives(
+            TileEntity tile, ForgeDirection side, Kind kind, Collection<String> carries, TileEntity pipe) {
         Boolean moved = covers(tile, side, kind, pipe);
         if (moved != null) return moved;
         if (kind == Kind.POWER) {
-            if (!(tile instanceof IEnergyConnected energy)) return tile instanceof ic2.api.energy.tile.IEnergySource ? Boolean.TRUE : tile instanceof ic2.api.energy.tile.IEnergySink ? Boolean.FALSE : null;
+            if (!(tile instanceof IEnergyConnected energy))
+                return tile instanceof ic2.api.energy.tile.IEnergySource
+                        ? Boolean.TRUE
+                        : tile instanceof ic2.api.energy.tile.IEnergySink ? Boolean.FALSE : null;
             return energy.outputsEnergyTo(side) ? Boolean.TRUE : energy.inputEnergyFrom(side) ? Boolean.FALSE : null;
         }
         // A boiler has steam going out and water coming in, on the same sides.
-        boolean isWater = kind == Kind.FLUID && meta(tile) instanceof MTEBoiler && carries.stream().anyMatch(each -> each.endsWith("water"));
+        boolean isWater = kind == Kind.FLUID
+                && meta(tile) instanceof MTEBoiler
+                && carries.stream().anyMatch(each -> each.endsWith("water"));
         if (!isWater && pushes(tile, side, kind, pipe)) return true;
         // And steam only passes by the other sides.
         if (kind == Kind.FLUID && meta(tile) instanceof MTEBoiler && !isWater && !carries.isEmpty()) return null;
         if (kind == Kind.ITEM) return tile instanceof IInventory ? Boolean.FALSE : null;
         if (!(tile instanceof IFluidHandler fluids)) return null;
-        if (tile instanceof IGregTechTileEntity) return ((IGregTechTileEntity) tile).getMetaTileEntity().isLiquidInput(side) ? Boolean.FALSE : null;
+        if (tile instanceof IGregTechTileEntity machine)
+            return machine.getMetaTileEntity().isLiquidInput(side) ? Boolean.FALSE : null;
         // Any other mod's block says itself what it takes, such as nothing for a source of water.
         FluidTankInfo[] tanks = fluids.getTankInfo(side);
-        var fluid = tanks == null ? null : java.util.Arrays.stream(tanks).filter(tank -> tank != null && tank.fluid != null).map(tank -> tank.fluid.getFluid()).findFirst().orElse(null);
+        var fluid = tanks == null
+                ? null
+                : java.util.Arrays.stream(tanks)
+                        .filter(tank -> tank != null && tank.fluid != null)
+                        .map(tank -> tank.fluid.getFluid())
+                        .findFirst()
+                        .orElse(null);
         return fluid != null && fluids.canDrain(side, fluid) && !fluids.canFill(side, fluid);
     }
 
@@ -249,20 +294,29 @@ final class Flows {
     private static boolean pushes(TileEntity tile, ForgeDirection side, Kind kind, TileEntity other) {
         Boolean moved = covers(tile, side, kind, other);
         if (moved != null) return moved;
-        if (kind == Kind.FLUID && tile.getClass().getName().equals("remoteio.common.tile.TileMachineReservoir")) return other instanceof IFluidHandler;
+        if (kind == Kind.FLUID && tile.getClass().getName().equals("remoteio.common.tile.TileMachineReservoir"))
+            return other instanceof IFluidHandler;
         IMetaTileEntity meta = meta(tile);
         if (meta == null) return false;
         boolean isFront = ((IGregTechTileEntity) tile).getFrontFacing() == side;
         return switch (kind) {
             case POWER -> ((IGregTechTileEntity) tile).outputsEnergyTo(side);
-            case ITEM -> meta instanceof MTEBasicMachine basic ? isFront && basic.doesAutoOutput() && side != basic.mMainFacing
-                : meta instanceof MTEHatchOutputBus bus ? isFront && bus.pushOutputInventory()
-                : meta instanceof MTEBuffer && ((IGregTechTileEntity) tile).getBackFacing() == side;
-            case FLUID -> meta instanceof MTEBasicMachine basic ? isFront && basic.doesAutoOutputFluids() && side != basic.mMainFacing
-                : meta instanceof MTEHatchOutput ? isFront
-                : meta instanceof MTEDigitalTankBase tank ? isFront && tank.isOutputFluid()
-                : meta instanceof MTEBoilerSolar ? isFront
-                : meta instanceof MTEBoiler && !isFront && side != ForgeDirection.DOWN;
+            case ITEM ->
+                meta instanceof MTEBasicMachine basic
+                        ? isFront && basic.doesAutoOutput() && side != basic.mMainFacing
+                        : meta instanceof MTEHatchOutputBus bus
+                                ? isFront && bus.pushOutputInventory()
+                                : meta instanceof MTEBuffer && ((IGregTechTileEntity) tile).getBackFacing() == side;
+            case FLUID ->
+                meta instanceof MTEBasicMachine basic
+                        ? isFront && basic.doesAutoOutputFluids() && side != basic.mMainFacing
+                        : meta instanceof MTEHatchOutput
+                                ? isFront
+                                : meta instanceof MTEDigitalTankBase tank
+                                        ? isFront && tank.isOutputFluid()
+                                        : meta instanceof MTEBoilerSolar
+                                                ? isFront
+                                                : meta instanceof MTEBoiler && !isFront && side != ForgeDirection.DOWN;
         };
     }
 
@@ -278,7 +332,8 @@ final class Flows {
         if (kind == Kind.POWER || !(tile instanceof ICoverable coverable)) return null;
         Cover cover = coverable.getCoverAtSide(side);
         if (cover instanceof CoverArm arm) return kind == Kind.ITEM ? arm.isExport() : null;
-        if (kind == Kind.ITEM ? cover instanceof CoverConveyor : cover instanceof CoverPump) return ((CoverIOBase) cover).getIOMode() == TransferMode.EXPORT;
+        if (kind == Kind.ITEM ? cover instanceof CoverConveyor : cover instanceof CoverPump)
+            return ((CoverIOBase) cover).getIOMode() == TransferMode.EXPORT;
         return null;
     }
 
@@ -289,11 +344,19 @@ final class Flows {
     /** Networks of other mods, which keep their connections in their own ways. */
     private static String modOf(TileEntity tile) {
         String type = tile.getClass().getName();
-        return type.startsWith("crazypants.enderio.conduit") ? "EnderIO conduits" : type.startsWith("appeng.") || type.startsWith("com.glodblock.github.") ? "AE2" : type.startsWith("buildcraft.transport") ? "BuildCraft pipes" : "";
+        return type.startsWith("crazypants.enderio.conduit")
+                ? "EnderIO conduits"
+                : type.startsWith("appeng.") || type.startsWith("com.glodblock.github.")
+                        ? "AE2"
+                        : type.startsWith("buildcraft.transport") ? "BuildCraft pipes" : "";
     }
 
     private static List<String> items(TileEntity tile) {
-        return tile instanceof IInventory inventory ? total(inventory).stream().map(each -> (String) each.get("item")).toList() : List.of();
+        return tile instanceof IInventory inventory
+                ? total(inventory).stream()
+                        .map(each -> (String) each.get("item"))
+                        .toList()
+                : List.of();
     }
 
     /** Each item once, up to a dozen of them. */
@@ -306,24 +369,37 @@ final class Flows {
             } catch (IndexOutOfBoundsException end) {
                 break;
             }
-            if (Stacks.isReal(stack) && stack.stackSize > 0) out.merge(Stacks.key(stack), stack.stackSize, Integer::sum);
+            if (Stacks.isReal(stack) && stack.stackSize > 0)
+                out.merge(Stacks.key(stack), stack.stackSize, Integer::sum);
         }
-        return out.entrySet().stream().limit(12).map(each -> amount(each.getKey(), each.getValue())).toList();
+        return out.entrySet().stream()
+                .limit(12)
+                .map(each -> amount(each.getKey(), each.getValue()))
+                .toList();
     }
 
     private static List<String> holds(TileEntity tile, Kind kind) {
         if (kind == Kind.ITEM) return items(tile);
         if (kind == Kind.POWER) return List.of();
-        return fluids(tile).stream().map(fluid -> "fluid:" + fluid.getFluid().getName()).distinct().toList();
+        return fluids(tile).stream()
+                .map(fluid -> "fluid:" + fluid.getFluid().getName())
+                .distinct()
+                .toList();
     }
 
     /** What a source has for the next one, so that a pipe that's empty just now still says what it's for. */
     private static List<String> makes(TileEntity tile, Kind kind) {
         IMetaTileEntity meta = meta(tile);
-        if (meta instanceof MTEBoiler boiler) return kind == Kind.FLUID && boiler.mSteam != null ? List.of("fluid:" + boiler.mSteam.getFluid().getName()) : List.of();
+        if (meta instanceof MTEBoiler boiler)
+            return kind == Kind.FLUID && boiler.mSteam != null
+                    ? List.of("fluid:" + boiler.mSteam.getFluid().getName())
+                    : List.of();
         if (meta instanceof MTEBasicMachine basic) {
             if (kind == Kind.POWER) return List.of();
-            if (kind == Kind.FLUID) return basic.mOutputFluid == null ? List.of() : List.of("fluid:" + basic.mOutputFluid.getFluid().getName());
+            if (kind == Kind.FLUID)
+                return basic.mOutputFluid == null
+                        ? List.of()
+                        : List.of("fluid:" + basic.mOutputFluid.getFluid().getName());
             var out = new LinkedHashSet<String>();
             for (ItemStack stack : basic.mOutputItems) if (Stacks.isReal(stack)) out.add(Stacks.key(stack));
             for (int slot = 0; slot < basic.mOutputItems.length; slot++) {
@@ -337,8 +413,12 @@ final class Flows {
 
     private static List<FluidStack> fluids(TileEntity tile) {
         var out = new ArrayList<FluidStack>();
-        FluidTankInfo[] tanks = tile instanceof IFluidHandler handler ? handler.getTankInfo(ForgeDirection.UNKNOWN) : null;
-        if (tanks != null) for (FluidTankInfo tank : tanks) if (tank != null && tank.fluid != null && tank.fluid.getFluid() != null && tank.fluid.amount > 0) out.add(tank.fluid);
+        FluidTankInfo[] tanks =
+                tile instanceof IFluidHandler handler ? handler.getTankInfo(ForgeDirection.UNKNOWN) : null;
+        if (tanks != null)
+            for (FluidTankInfo tank : tanks)
+                if (tank != null && tank.fluid != null && tank.fluid.getFluid() != null && tank.fluid.amount > 0)
+                    out.add(tank.fluid);
         return out;
     }
 
@@ -375,7 +455,9 @@ final class Flows {
                 return out;
             }
             state((IGregTechTileEntity) tile, meta, out);
-            if (!(meta instanceof MTEBasicMachine) && !(meta instanceof MTEBasicBatteryBuffer) && tile instanceof IInventory inventory) holds.addAll(total(inventory));
+            if (!(meta instanceof MTEBasicMachine)
+                    && !(meta instanceof MTEBasicBatteryBuffer)
+                    && tile instanceof IInventory inventory) holds.addAll(total(inventory));
             if (!holds.isEmpty()) out.put("holds", holds);
         } catch (Throwable broken) {
             out.put("unreadable", broken.toString());
@@ -390,49 +472,89 @@ final class Flows {
             power.put("in", tile.getAverageElectricInput());
             power.put("out", tile.getAverageElectricOutput());
             // A buffer's own is next to nothing. The rest is in its batteries.
-            long[] stored = meta instanceof MTEBasicBatteryBuffer buffer ? buffer.getStoredEnergy() : new long[] {tile.getUniversalEnergyStored(), tile.getUniversalEnergyCapacity()};
+            long[] stored = meta instanceof MTEBasicBatteryBuffer buffer
+                    ? buffer.getStoredEnergy()
+                    : new long[] {tile.getUniversalEnergyStored(), tile.getUniversalEnergyCapacity()};
             power.put("stored", stored[0]);
             power.put("capacity", stored[1]);
             out.put("power", power);
         }
-        if (tile.wasShutdown() && !Stacks.plain(tile.getLastShutDownReason().getDisplayString()).isEmpty()) problems.add("it stopped by itself: " + Stacks.plain(tile.getLastShutDownReason().getDisplayString()));
+        if (tile.wasShutdown()
+                && !Stacks.plain(tile.getLastShutDownReason().getDisplayString())
+                        .isEmpty())
+            problems.add("it stopped by itself: "
+                    + Stacks.plain(tile.getLastShutDownReason().getDisplayString()));
         else if (!tile.isAllowedToWork()) problems.add("switched off");
         if (meta instanceof MTEBasicMachine basic) {
             if (basic.mMaxProgresstime > 0) {
                 var makes = new ArrayList<Object>();
                 for (ItemStack stack : basic.mOutputItems) if (Stacks.isReal(stack)) makes.add(amount(stack));
                 if (basic.mOutputFluid != null) makes.add(amount(basic.mOutputFluid));
-                out.put("running", Map.of("ticks", Math.max(0, basic.mProgresstime), "of", basic.mMaxProgresstime, "eut", basic.mEUt, "makes", makes));
+                out.put(
+                        "running",
+                        Map.of(
+                                "ticks",
+                                Math.max(0, basic.mProgresstime),
+                                "of",
+                                basic.mMaxProgresstime,
+                                "eut",
+                                basic.mEUt,
+                                "makes",
+                                makes));
             }
             var waiting = new ArrayList<Object>();
-            for (int slot = basic.getInputSlot(); slot < basic.getInputSlot() + basic.mInputSlotCount; slot++) if (Stacks.isReal(basic.getStackInSlot(slot))) waiting.add(amount(basic.getStackInSlot(slot)));
+            for (int slot = basic.getInputSlot(); slot < basic.getInputSlot() + basic.mInputSlotCount; slot++)
+                if (Stacks.isReal(basic.getStackInSlot(slot))) waiting.add(amount(basic.getStackInSlot(slot)));
             out.put("waiting", waiting);
             var made = new ArrayList<Object>();
-            for (int slot = basic.getOutputSlot(); slot < basic.getOutputSlot() + basic.mOutputItems.length; slot++) if (Stacks.isReal(basic.getStackInSlot(slot))) made.add(amount(basic.getStackInSlot(slot)));
+            for (int slot = basic.getOutputSlot(); slot < basic.getOutputSlot() + basic.mOutputItems.length; slot++)
+                if (Stacks.isReal(basic.getStackInSlot(slot))) made.add(amount(basic.getStackInSlot(slot)));
             out.put("made", made);
-            if (basic.mProgresstime < 0 || basic.mStuttering && basic.mMaxProgresstime > 0) problems.add("not enough power");
+            if (basic.mProgresstime < 0 || basic.mStuttering && basic.mMaxProgresstime > 0)
+                problems.add("not enough power");
             if (basic.mOutputBlocked > 0 && basic.mMaxProgresstime == 0) problems.add("its output is full");
         } else if (meta instanceof MTEMultiBlockBase multi) {
             if (multi.mMaxProgresstime > 0) {
                 var makes = new ArrayList<Object>();
-                if (multi.mOutputItems != null) for (ItemStack stack : multi.mOutputItems) if (Stacks.isReal(stack)) makes.add(amount(stack));
-                if (multi.mOutputFluids != null) for (FluidStack fluid : multi.mOutputFluids) if (fluid != null) makes.add(amount(fluid));
-                long eut = Math.abs(multi instanceof MTEExtendedPowerMultiBlockBase<?> extended ? extended.lEUt : multi.mEUt);
+                if (multi.mOutputItems != null)
+                    for (ItemStack stack : multi.mOutputItems) if (Stacks.isReal(stack)) makes.add(amount(stack));
+                if (multi.mOutputFluids != null)
+                    for (FluidStack fluid : multi.mOutputFluids) if (fluid != null) makes.add(amount(fluid));
+                long eut = Math.abs(
+                        multi instanceof MTEExtendedPowerMultiBlockBase<?> extended ? extended.lEUt : multi.mEUt);
                 boolean isSteam = multi instanceof MTESteamMultiBlockBase<?>;
-                out.put("running", Map.of("ticks", multi.mProgresstime, "of", multi.mMaxProgresstime, "eut", isSteam ? 0 : eut, "makes", makes));
+                out.put(
+                        "running",
+                        Map.of(
+                                "ticks",
+                                multi.mProgresstime,
+                                "of",
+                                multi.mMaxProgresstime,
+                                "eut",
+                                isSteam ? 0 : eut,
+                                "makes",
+                                makes));
                 // They use a litre where others use an EU.
                 if (isSteam) out.put("burns", Map.of("item", "fluid:steam", "now", eut * 20));
             }
-            if (!multi.mMachine && multi.getmStartUpCheck() >= 0) problems.add("it was loaded a few seconds ago, and hasn't checked its structure yet");
+            if (!multi.mMachine && multi.getmStartUpCheck() >= 0)
+                problems.add("it was loaded a few seconds ago, and hasn't checked its structure yet");
             else if (!multi.mMachine) problems.add("its structure is incomplete");
-            else if (multi.getRepairStatus() < multi.getIdealStatus()) problems.add("needs maintenance, " + (multi.getIdealStatus() - multi.getRepairStatus()) + " problems");
-            if (multi.mMaxProgresstime == 0 && multi.mMachine && !multi.getCheckRecipeResult().wasSuccessful()) problems.add("last try: " + Stacks.plain(multi.getCheckRecipeResult().getDisplayString()));
+            else if (multi.getRepairStatus() < multi.getIdealStatus())
+                problems.add("needs maintenance, " + (multi.getIdealStatus() - multi.getRepairStatus()) + " problems");
+            if (multi.mMaxProgresstime == 0
+                    && multi.mMachine
+                    && !multi.getCheckRecipeResult().wasSuccessful())
+                problems.add(
+                        "last try: " + Stacks.plain(multi.getCheckRecipeResult().getDisplayString()));
         } else if (meta instanceof MTEBrickedBlastFurnace bricks) {
             // It's no MTEMultiBlockBase, and needs neither power nor fuel in a slot of its own.
             if (bricks.mMaxProgresstime > 0) {
                 var makes = new ArrayList<Object>();
                 for (ItemStack stack : bricks.mOutputItems) if (Stacks.isReal(stack)) makes.add(amount(stack));
-                out.put("running", Map.of("ticks", bricks.mProgresstime, "of", bricks.mMaxProgresstime, "eut", 0, "makes", makes));
+                out.put(
+                        "running",
+                        Map.of("ticks", bricks.mProgresstime, "of", bricks.mMaxProgresstime, "eut", 0, "makes", makes));
             }
             if (!bricks.mMachine) problems.add("its structure is incomplete");
         } else if (meta instanceof MTEBoiler boiler) {
@@ -450,7 +572,8 @@ final class Flows {
             // Some burn items.
             if (generator.getStackInSlot(generator.getInputSlot()) == null) problems.add("no fuel");
         } else if (meta instanceof MTEBasicGenerator generator) {
-            long fuel = generator.getFuelValue(generator.mFluid, true), each = generator.consumedFluidPerOperation(generator.mFluid);
+            long fuel = generator.getFuelValue(generator.mFluid, true),
+                    each = generator.consumedFluidPerOperation(generator.mFluid);
             if (fuel > 0 && each > 0) {
                 var burns = new LinkedHashMap<String, Object>();
                 burns.put("item", "fluid:" + generator.mFluid.getFluid().getName());
@@ -460,6 +583,9 @@ final class Flows {
             }
         }
         if (!problems.isEmpty()) out.put("problems", problems);
-        else if (!out.containsKey("running") && (meta instanceof MTEBasicMachine || meta instanceof MTEMultiBlockBase || meta instanceof MTEBrickedBlastFurnace)) out.put("idle", true);
+        else if (!out.containsKey("running")
+                && (meta instanceof MTEBasicMachine
+                        || meta instanceof MTEMultiBlockBase
+                        || meta instanceof MTEBrickedBlastFurnace)) out.put("idle", true);
     }
 }

@@ -35,7 +35,12 @@ final class Quests {
 
     private static String text(String key, UUID id, String otherwise) {
         String full = key.formatted(UuidConverter.encodeUuidStripPadding(id));
-        return Stacks.plain(StatCollector.canTranslate(full) ? StatCollector.translateToLocal(full).replace("%n", "\n").replace("%%", "%") : otherwise);
+        return Stacks.plain(
+                StatCollector.canTranslate(full)
+                        ? StatCollector.translateToLocal(full)
+                                .replace("%n", "\n")
+                                .replace("%%", "%")
+                        : otherwise);
     }
 
     /** Every quest, the same for every player. */
@@ -43,9 +48,12 @@ final class Quests {
         var chapters = new HashMap<UUID, List<String>>();
         var names = new ArrayList<String>();
         for (Map.Entry<UUID, IQuestLine> line : QuestLineDatabase.INSTANCE.getOrderedEntries()) {
-            String name = text("betterquesting.questline.%s.name", line.getKey(), line.getValue().getProperty(NativeProps.NAME));
+            String name = text(
+                    "betterquesting.questline.%s.name",
+                    line.getKey(), line.getValue().getProperty(NativeProps.NAME));
             names.add(name);
-            for (UUID quest : line.getValue().keySet()) chapters.computeIfAbsent(quest, missing -> new ArrayList<>()).add(name);
+            for (UUID quest : line.getValue().keySet())
+                chapters.computeIfAbsent(quest, missing -> new ArrayList<>()).add(name);
         }
         var out = new ArrayList<Object>();
         for (Map.Entry<UUID, IQuest> entry : QuestDatabase.INSTANCE.entrySet()) {
@@ -57,18 +65,28 @@ final class Quests {
             row.put("text", text("betterquesting.quest.%s.desc", id, quest.getProperty(NativeProps.DESC)));
             row.put("chapters", chapters.getOrDefault(id, List.of()));
             row.put("main", quest.getProperty(NativeProps.MAIN));
-            row.put("needs", quest.getRequirements().stream().map(UuidConverter::encodeUuid).toList());
+            row.put(
+                    "needs",
+                    quest.getRequirements().stream()
+                            .map(UuidConverter::encodeUuid)
+                            .toList());
             // AND, OR and the rest, over the quests it needs and over its tasks.
             row.put("needsLogic", quest.getProperty(NativeProps.LOGIC_QUEST).toString());
             row.put("taskLogic", quest.getProperty(NativeProps.LOGIC_TASK).toString());
             var tasks = new ArrayList<Object>();
             for (DBEntry<ITask> task : quest.getTasks().getEntries()) {
-                tasks.add(part(task.getID(), String.valueOf(task.getValue().getFactoryID()), task.getValue().writeToNBT(new NBTTagCompound())));
+                tasks.add(part(
+                        task.getID(),
+                        String.valueOf(task.getValue().getFactoryID()),
+                        task.getValue().writeToNBT(new NBTTagCompound())));
             }
             row.put("tasks", tasks);
             var rewards = new ArrayList<Object>();
             for (DBEntry<IReward> reward : quest.getRewards().getEntries()) {
-                rewards.add(part(reward.getID(), String.valueOf(reward.getValue().getFactoryID()), reward.getValue().writeToNBT(new NBTTagCompound())));
+                rewards.add(part(
+                        reward.getID(),
+                        String.valueOf(reward.getValue().getFactoryID()),
+                        reward.getValue().writeToNBT(new NBTTagCompound())));
             }
             row.put("rewards", rewards);
             out.add(row);
@@ -91,9 +109,12 @@ final class Quests {
             boolean complete = quest.isComplete(uuid);
             if (!complete && !quest.isUnlocked(uuid)) continue;
             // Better Questing calls a quest with no rewards claimed from the start.
-            String state = !complete ? "open" : quest.hasClaimed(uuid) || quest.getRewards().size() == 0 ? "done" : "unclaimed";
+            String state = !complete
+                    ? "open"
+                    : quest.hasClaimed(uuid) || quest.getRewards().size() == 0 ? "done" : "unclaimed";
             var done = new ArrayList<Integer>();
-            for (DBEntry<ITask> task : quest.getTasks().getEntries()) if (task.getValue().isComplete(uuid)) done.add(task.getID());
+            for (DBEntry<ITask> task : quest.getTasks().getEntries())
+                if (task.getValue().isComplete(uuid)) done.add(task.getID());
             out.put(UuidConverter.encodeUuid(entry.getKey()), Map.of("state", state, "tasksDone", done));
         }
         return Map.of("quests", out);
@@ -117,7 +138,9 @@ final class Quests {
             }
             case NBTBase.NBTPrimitive number -> {
                 double value = number.func_150286_g();
-                return value == Math.rint(value) && Math.abs(value) < 1e15 ? new JsonPrimitive(number.func_150291_c()) : new JsonPrimitive(value);
+                return value == Math.rint(value) && Math.abs(value) < 1e15
+                        ? new JsonPrimitive(number.func_150291_c())
+                        : new JsonPrimitive(value);
             }
             case NBTTagIntArray ints -> {
                 var out = new JsonArray();

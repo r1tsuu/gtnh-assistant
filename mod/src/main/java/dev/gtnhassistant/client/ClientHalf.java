@@ -22,19 +22,23 @@ public final class ClientHalf {
     }
 
     /** @param server the server's folder, for the chat. Empty when it isn't set. */
-    public static void start(int port, Path token, int serverPort, String server, Settings settings) throws IOException {
+    public static void start(int port, Path token, int serverPort, String server, Settings settings)
+            throws IOException {
         var api = new Api(port, token);
-        api.route("/v1/health", request -> api.onGameThread(() -> {
-            var out = new LinkedHashMap<String, Object>();
-            var game = Minecraft.getMinecraft();
-            out.put("half", "client");
-            out.put("player", game.getSession().getUsername());
-            out.put("inWorld", game.theWorld != null);
-            out.put("nei", Loader.isModLoaded("NotEnoughItems"));
-            return out;
-        }));
+        api.route(
+                "/v1/health",
+                request -> api.onGameThread(() -> {
+                    var out = new LinkedHashMap<String, Object>();
+                    var game = Minecraft.getMinecraft();
+                    out.put("half", "client");
+                    out.put("player", game.getSession().getUsername());
+                    out.put("inWorld", game.theWorld != null);
+                    out.put("nei", Loader.isModLoaded("NotEnoughItems"));
+                    return out;
+                }));
         api.route("/v1/machines", request -> api.onGameThread(() -> Machines.describe(request)));
-        if (Loader.isModLoaded("bogosorter")) api.route("/v1/looks", request -> api.onGameThread(() -> Appearance.of(request)));
+        if (Loader.isModLoaded("bogosorter"))
+            api.route("/v1/looks", request -> api.onGameThread(() -> Appearance.of(request)));
         if (Loader.isModLoaded("visualprospecting")) {
             api.route("/v1/veins", request -> api.onGameThread(Veins::found));
             api.route("/v1/veins/mark", request -> api.onGameThread(() -> Veins.mark(request)));
@@ -56,7 +60,8 @@ public final class ClientHalf {
         if (Loader.isModLoaded("guidenh")) {
             var sounds = new Sounds(settings);
             var toasts = new Toasts();
-            var threads = new Threads(token.resolveSibling("gtnh-assistant-threads"), serverPort, server, settings, sounds, toasts);
+            var threads = new Threads(
+                    token.resolveSibling("gtnh-assistant-threads"), serverPort, server, settings, sounds, toasts);
             var pages = new Pages(token.resolveSibling("gtnh-assistant-pages"), threads, settings, sounds, toasts);
             api.route("/v1/page", request -> pages.show(api, request));
             api.route("/v1/view", request -> pages.view(api, request));

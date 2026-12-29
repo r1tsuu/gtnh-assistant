@@ -25,12 +25,18 @@ final class Chat {
     static Api.Stream answer(String project, JsonObject question) throws Api.Refused {
         Path script = Path.of(project, "mcp", "src", "chat.ts");
         if (project.isBlank() || !Files.isRegularFile(script)) {
-            throw new Api.Refused(503, "Set folder in the server's config/gtnhassistant.cfg to the gtnh-assistant folder, then restart the server." + (project.isBlank() ? "" : " There's no " + script + "."));
+            throw new Api.Refused(
+                    503,
+                    "Set folder in the server's config/gtnhassistant.cfg to the gtnh-assistant folder, then restart the server."
+                            + (project.isBlank() ? "" : " There's no " + script + "."));
         }
         return out -> {
             Process process;
             try {
-                process = new ProcessBuilder(bun(), script.toString()).directory(Path.of(project).toFile()).redirectErrorStream(true).start();
+                process = new ProcessBuilder(bun(), script.toString())
+                        .directory(Path.of(project).toFile())
+                        .redirectErrorStream(true)
+                        .start();
             } catch (IOException broken) {
                 GtnhAssistant.log(Level.ERROR, "The chat's program didn't start", broken);
                 var failed = new JsonObject();
@@ -40,7 +46,8 @@ final class Chat {
                 return;
             }
             // Its stdin stays open: the program stops when that closes, so it never outlives the server.
-            try (var in = process.getOutputStream(); var lines = process.inputReader(StandardCharsets.UTF_8)) {
+            try (var in = process.getOutputStream();
+                    var lines = process.inputReader(StandardCharsets.UTF_8)) {
                 line(in, GSON.toJson(question));
                 // It writes an empty line every second, so this soon fails when the client is gone.
                 for (String line = lines.readLine(); line != null; line = lines.readLine()) line(out, line);

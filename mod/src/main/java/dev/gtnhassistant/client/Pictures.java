@@ -58,10 +58,12 @@ import org.lwjgl.opengl.GL12;
 final class Pictures {
     /** Icons go into sheets this wide, as large as GuideNH's capture takes. */
     private static final int SHEET = 512;
+
     private static final int MOST_ICONS = 256;
     private static final int MOST_COPIES = 16;
     /** Just after joining, the game's first pictures can come out blank. They're fine a tick or two later. */
     private static final int TURNS = 3;
+
     private static final long MOST_PIXELS = 4096L * 4096L;
     /** Straight down, with north up as on a map. GuideNH's own view from the top is turned 45 degrees. */
     private static final StructureLibExportView ABOVE = new StructureLibExportView("above", 0f, 90f, 0f);
@@ -107,9 +109,11 @@ final class Pictures {
             for (int from = 0; from < keys.size(); from += across * across) {
                 var page = keys.subList(from, Math.min(keys.size(), from + across * across));
                 BufferedImage sheet = capture.capture(SHEET, () -> {
-                    for (int i = 0; i < page.size(); i++) drawIcon(stacks.get(page.get(i)), i % across * size, i / across * size, size);
+                    for (int i = 0; i < page.size(); i++)
+                        drawIcon(stacks.get(page.get(i)), i % across * size, i / across * size, size);
                 });
-                for (int i = 0; i < page.size(); i++) out.put(page.get(i), sheet.getSubimage(i % across * size, i / across * size, size, size));
+                for (int i = 0; i < page.size(); i++)
+                    out.put(page.get(i), sheet.getSubimage(i % across * size, i / across * size, size, size));
             }
         }
         return out;
@@ -159,7 +163,9 @@ final class Pictures {
                 scene = api.onGameThread(() -> drawMultiblock(request, folder));
             }
             var images = new ArrayList<Object>();
-            for (Shot shot : scene.shots) images.add(Map.of("name", shot.name, "png", Base64.getEncoder().encodeToString(Files.readAllBytes(shot.file))));
+            for (Shot shot : scene.shots)
+                images.add(Map.of(
+                        "name", shot.name, "png", Base64.getEncoder().encodeToString(Files.readAllBytes(shot.file))));
             scene.facts.put("images", images);
             return scene.facts;
         } finally {
@@ -190,7 +196,12 @@ final class Pictures {
             var y = copy.stream().mapToInt(Spot::y).summaryStatistics();
             var z = copy.stream().mapToInt(Spot::z).summaryStatistics();
             for (Spot spot : all) {
-                boolean inside = spot.x >= x.getMin() && spot.x <= x.getMax() && spot.y >= y.getMin() && spot.y <= y.getMax() && spot.z >= z.getMin() && spot.z <= z.getMax();
+                boolean inside = spot.x >= x.getMin()
+                        && spot.x <= x.getMax()
+                        && spot.y >= y.getMin()
+                        && spot.y <= y.getMax()
+                        && spot.z >= z.getMin()
+                        && spot.z <= z.getMax();
                 if (inside && !copy.contains(spot)) found.add(spot);
             }
         }
@@ -212,19 +223,38 @@ final class Pictures {
             for (var entry : blocks.entrySet()) {
                 Spot spot = entry.getKey();
                 var block = entry.getValue().block;
-                GuidebookPreviewBlockPlacer.place(level, spot.x, spot.y - lowest, spot.z, block.getBlock(), block.getMeta(), block.getTileTag(), block.getBlockId());
+                GuidebookPreviewBlockPlacer.place(
+                        level,
+                        spot.x,
+                        spot.y - lowest,
+                        spot.z,
+                        block.getBlock(),
+                        block.getMeta(),
+                        block.getTileTag(),
+                        block.getBlockId());
                 counts.merge(entry.getValue().key, 1, Integer::sum);
-                rows.computeIfAbsent(spot.y - lowest, none -> new TreeMap<>()).merge(entry.getValue().key, 1, Integer::sum);
+                rows.computeIfAbsent(spot.y - lowest, none -> new TreeMap<>())
+                        .merge(entry.getValue().key, 1, Integer::sum);
             }
-            boolean pictures = !request.has("pictures") || request.get("pictures").getAsBoolean();
+            boolean pictures =
+                    !request.has("pictures") || request.get("pictures").getAsBoolean();
             if (pictures) level.prepareForStaticExport();
 
-            var view = StructureLibExportView.parse(request.has("view") ? request.get("view").getAsString() : "ne").withOverrides(degrees(request, "yaw"), degrees(request, "pitch"), null, null, null, null);
+            var view = StructureLibExportView.parse(
+                            request.has("view") ? request.get("view").getAsString() : "ne")
+                    .withOverrides(degrees(request, "yaw"), degrees(request, "pitch"), null, null, null, null);
             int pixels = Math.clamp(number(request, "pixels", 48), 8, 128);
             var shots = new ArrayList<Shot>();
             if (pictures) shots.add(shoot(level, view, pixels, GuidebookSceneLayerSelection.all(), "all", folder));
             if (pictures && request.has("layers") && request.get("layers").getAsBoolean()) {
-                for (int y : rows.keySet()) shots.add(shoot(level, ABOVE, pixels, GuidebookSceneLayerSelection.eachLayer(y), String.valueOf(y), folder));
+                for (int y : rows.keySet())
+                    shots.add(shoot(
+                            level,
+                            ABOVE,
+                            pixels,
+                            GuidebookSceneLayerSelection.eachLayer(y),
+                            String.valueOf(y),
+                            folder));
             }
 
             int[] bounds = level.getBounds();
@@ -235,10 +265,13 @@ final class Pictures {
             // Controllers, hatches and buses sit in the walls, so a view from above doesn't show their faces.
             var machines = new ArrayList<Map<String, Object>>();
             blocks.forEach((spot, built) -> {
-                if (built.key.startsWith("gregtech:gt.blockmachines@")) machines.add(Map.of("item", built.key, "x", spot.x - bounds[0], "y", spot.y - lowest, "z", spot.z - bounds[2]));
+                if (built.key.startsWith("gregtech:gt.blockmachines@"))
+                    machines.add(Map.of(
+                            "item", built.key, "x", spot.x - bounds[0], "y", spot.y - lowest, "z", spot.z - bounds[2]));
             });
             facts.put("machines", machines);
-            if (request.has("model") && request.get("model").getAsBoolean()) facts.put("model", model(blocks, bounds, lowest));
+            if (request.has("model") && request.get("model").getAsBoolean())
+                facts.put("model", model(blocks, bounds, lowest));
             return new Scene(shots, facts);
         } finally {
             level.clear();
@@ -251,10 +284,12 @@ final class Pictures {
         if (!request.has("item")) throw new Api.Refused(400, "Needs item");
         String key = request.get("item").getAsString();
         ItemStack controller = Stacks.stack(key);
-        if (controller == null || controller.getItemDamage() == OreDictionary.WILDCARD_VALUE) throw new Api.Refused(404, "No item " + key);
+        if (controller == null || controller.getItemDamage() == OreDictionary.WILDCARD_VALUE)
+            throw new Api.Refused(404, "No item " + key);
         String argument = key.replace('@', ':');
         // It puts lava inside itself while it runs, and the structure has it too. Nobody builds with it.
-        boolean fillsItself = key.startsWith("gregtech:gt.blockmachines@") && GregTechAPI.METATILEENTITIES[controller.getItemDamage()] instanceof MTEBrickedBlastFurnace;
+        boolean fillsItself = key.startsWith("gregtech:gt.blockmachines@")
+                && GregTechAPI.METATILEENTITIES[controller.getItemDamage()] instanceof MTEBrickedBlastFurnace;
         var copies = request.has("copies") ? request.getAsJsonArray("copies") : new JsonArray();
         if (copies.size() == 0) copies.add(new JsonObject());
         if (copies.size() > MOST_COPIES) throw new Api.Refused(400, "At most " + MOST_COPIES + " copies");
@@ -270,17 +305,25 @@ final class Pictures {
             var copy = element.getAsJsonObject();
             String facing = copy.has("facing") ? copy.get("facing").getAsString() : null;
             var selection = new StructureLibPreviewSelection(tier, Map.of())
-                .withIntegrationOption(StructureLibSceneBuilder.GREGTECH_PLACE_HATCHES_OPTION, hatches)
-                .withIntegrationOption(StructureLibPreviewSelection.SURVIVAL_FILL_EMPTY_HATCHES_OPTION, !hatches);
-            var result = importer.importScene(new StructureLibImportRequest(argument, null, facing, null, null, tier, selection));
-            if (!result.isSuccess()) throw new Api.Refused(422, "No structure for " + key + ": " + String.join("; ", result.getErrors()));
+                    .withIntegrationOption(StructureLibSceneBuilder.GREGTECH_PLACE_HATCHES_OPTION, hatches)
+                    .withIntegrationOption(StructureLibPreviewSelection.SURVIVAL_FILL_EMPTY_HATCHES_OPTION, !hatches);
+            var result = importer.importScene(
+                    new StructureLibImportRequest(argument, null, facing, null, null, tier, selection));
+            if (!result.isSuccess())
+                throw new Api.Refused(422, "No structure for " + key + ": " + String.join("; ", result.getErrors()));
             for (String warning : result.getWarnings()) if (!warnings.contains(warning)) warnings.add(warning);
             var placed = new ArrayList<Built>();
             for (var block : result.getBlocks()) {
-                if (block.getBlock() == null || block.getBlock() == Blocks.air || (fillsItself && block.getBlock() == Blocks.lava)) continue;
+                if (block.getBlock() == null
+                        || block.getBlock() == Blocks.air
+                        || (fillsItself && block.getBlock() == Blocks.lava)) continue;
                 placed.add(new Built(block, item(block)));
             }
-            var origin = placed.stream().filter(each -> each.key.equals(key)).findFirst().orElseThrow(() -> new Api.Refused(422, "The structure has no " + key + " in it")).block;
+            var origin = placed.stream()
+                    .filter(each -> each.key.equals(key))
+                    .findFirst()
+                    .orElseThrow(() -> new Api.Refused(422, "The structure has no " + key + " in it"))
+                    .block;
             int x = number(copy, "x", 0) - origin.getX();
             int y = number(copy, "y", 0) - origin.getY();
             int z = number(copy, "z", 0) - origin.getZ();
@@ -290,7 +333,8 @@ final class Pictures {
                 var spot = new Spot(each.block.getX() + x, each.block.getY() + y, each.block.getZ() + z);
                 own.add(spot);
                 Built there = blocks.putIfAbsent(spot, each);
-                if (there != null && !there.key.equals(each.key)) clashes.add(spot.x + "," + spot.y + "," + spot.z + ": " + there.key + " and " + each.key);
+                if (there != null && !there.key.equals(each.key))
+                    clashes.add(spot.x + "," + spot.y + "," + spot.z + ": " + there.key + " and " + each.key);
             }
         }
         facts.put("clashes", clashes);
@@ -303,7 +347,8 @@ final class Pictures {
     /** The other way around from {@link #model}. */
     private static Map<Spot, Built> read(String structure) throws Exception {
         NBTTagCompound root = GuideTextNbtCodec.readStructureNbt(structure.getBytes(StandardCharsets.UTF_8));
-        NBTTagList palette = root.getTagList("palette", Constants.NBT.TAG_COMPOUND), placed = root.getTagList("blocks", Constants.NBT.TAG_COMPOUND);
+        NBTTagList palette = root.getTagList("palette", Constants.NBT.TAG_COMPOUND),
+                placed = root.getTagList("blocks", Constants.NBT.TAG_COMPOUND);
         var blocks = new LinkedHashMap<Spot, Built>();
         for (int i = 0; i < placed.tagCount(); i++) {
             var entry = placed.getCompoundTagAt(i);
@@ -311,7 +356,14 @@ final class Pictures {
             String name = palette.getCompoundTagAt(entry.getInteger("state")).getString("Name");
             Block block = Block.getBlockFromName(name);
             if (at.length != 3 || block == null || block == Blocks.air) continue;
-            var one = new StructureLibImportResult.PlacedBlock(at[0], at[1], at[2], block, entry.getInteger("meta"), entry.hasKey("nbt") ? entry.getCompoundTag("nbt") : null, name);
+            var one = new StructureLibImportResult.PlacedBlock(
+                    at[0],
+                    at[1],
+                    at[2],
+                    block,
+                    entry.getInteger("meta"),
+                    entry.hasKey("nbt") ? entry.getCompoundTag("nbt") : null,
+                    name);
             blocks.put(new Spot(at[0], at[1], at[2]), new Built(one, item(one)));
         }
         return blocks;
@@ -325,7 +377,8 @@ final class Pictures {
             entry.setIntArray("pos", new int[] {spot.x - bounds[0], spot.y - lowest, spot.z - bounds[2]});
             entry.setInteger("state", states.computeIfAbsent(built.block.getBlockId(), next -> states.size()));
             entry.setInteger("meta", built.block.getMeta());
-            if (built.block.getTileTag() != null) entry.setTag("nbt", built.block.getTileTag().copy());
+            if (built.block.getTileTag() != null)
+                entry.setTag("nbt", built.block.getTileTag().copy());
             placed.appendTag(entry);
         });
         var palette = new NBTTagList();
@@ -335,16 +388,33 @@ final class Pictures {
             palette.appendTag(state);
         }
         var root = new NBTTagCompound();
-        root.setIntArray("size", new int[] {bounds[3] - bounds[0] + 1, bounds[4] - bounds[1] + 1, bounds[5] - bounds[2] + 1});
+        root.setIntArray(
+                "size", new int[] {bounds[3] - bounds[0] + 1, bounds[4] - bounds[1] + 1, bounds[5] - bounds[2] + 1});
         root.setTag("palette", palette);
         root.setTag("blocks", placed);
         return GuideTextNbtCodec.writeStructureSnbt(root);
     }
 
-    private static Shot shoot(GuidebookLevel level, StructureLibExportView view, int pixels, GuidebookSceneLayerSelection layers, String name, Path folder) throws Exception {
+    private static Shot shoot(
+            GuidebookLevel level,
+            StructureLibExportView view,
+            int pixels,
+            GuidebookSceneLayerSelection layers,
+            String name,
+            Path folder)
+            throws Exception {
         var camera = new StructureLibSceneCameraFitter().fit(level, pixels, 1f, view);
         Path file = folder.resolve(name + ".png");
-        new StructureLibSceneImageExporter().export(level, camera.camera(), layers, StructureLibExportBackground.transparent(), file, camera.width(), camera.height(), MOST_PIXELS);
+        new StructureLibSceneImageExporter()
+                .export(
+                        level,
+                        camera.camera(),
+                        layers,
+                        StructureLibExportBackground.transparent(),
+                        file,
+                        camera.width(),
+                        camera.height(),
+                        MOST_PIXELS);
         return new Shot(name, file);
     }
 
@@ -353,7 +423,8 @@ final class Pictures {
         var tag = placed.getTileTag();
         if (tag != null && tag.hasKey("mID")) return "gregtech:gt.blockmachines@" + tag.getInteger("mID");
         // It says it drops one without a material.
-        if (placed.getBlock() instanceof BlockFrameBox frame) return Stacks.key(frame.getStackForm(1, placed.getMeta()));
+        if (placed.getBlock() instanceof BlockFrameBox frame)
+            return Stacks.key(frame.getStackForm(1, placed.getMeta()));
         Item item = Item.getItemFromBlock(placed.getBlock());
         if (item == null) return placed.getBlockId() + "@" + placed.getMeta();
         return Stacks.key(new ItemStack(item, 1, placed.getBlock().damageDropped(placed.getMeta())));

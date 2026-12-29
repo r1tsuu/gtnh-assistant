@@ -38,16 +38,23 @@ final class Storage {
     private static final int MOST_MOVES = 500;
     private static final String PLAYER = "player";
     /** Plain chests, with their subclasses, which only differ in size. By name, so the pack can drop a mod. */
-    private static final Set<String> CHESTS = Set.of("cpw.mods.ironchest.TileEntityIronChest",
-        "ganymedes01.etfuturum.tileentities.TileEntityBarrel", "ganymedes01.etfuturum.tileentities.TileEntityShulkerBox",
-        "wanion.avaritiaddons.block.chest.compressed.TileEntityCompressedChest");
+    private static final Set<String> CHESTS = Set.of(
+            "cpw.mods.ironchest.TileEntityIronChest",
+            "ganymedes01.etfuturum.tileentities.TileEntityBarrel",
+            "ganymedes01.etfuturum.tileentities.TileEntityShulkerBox",
+            "wanion.avaritiaddons.block.chest.compressed.TileEntityCompressedChest");
+
     private static final String JABBA = "mcp.mobius.betterbarrels.common.blocks.TileEntityBarrel";
     /** Not the compacting ones, which show one amount as three items. GTNH turns those off. */
     private static final String DRAWERS = "com.jaquadro.minecraft.storagedrawers.block.tile.TileEntityDrawersStandard";
 
     private Storage() {}
 
-    enum Kind { CHEST, JABBA, DRAWERS }
+    enum Kind {
+        CHEST,
+        JABBA,
+        DRAWERS
+    }
 
     /** One place to keep items. A double chest is one, at its north or west half. */
     private record Store(String id, Kind kind, List<TileEntity> blocks, List<Slot> slots) {
@@ -97,10 +104,11 @@ final class Storage {
         }
         var slots = new ArrayList<Slot>();
         if (kind != Kind.CHEST) slots.addAll(bulk(tile, kind));
-        else for (TileEntity block : blocks) {
-            var inventory = (IInventory) block;
-            for (int i = 0; i < inventory.getSizeInventory(); i++) slots.add(new Slot.Cell(inventory, i));
-        }
+        else
+            for (TileEntity block : blocks) {
+                var inventory = (IInventory) block;
+                for (int i = 0; i < inventory.getSizeInventory(); i++) slots.add(new Slot.Cell(inventory, i));
+            }
         return new Store(position(blocks.getFirst()).toString(), kind, blocks, slots);
     }
 
@@ -111,7 +119,8 @@ final class Storage {
     private static WorldServer world(JsonObject request) throws Api.Refused {
         int dimension = request.get("dimension").getAsInt();
         WorldServer world = DimensionManager.getWorld(dimension);
-        if (world == null) throw new Api.Refused(409, "Dimension " + dimension + " isn't loaded. Someone has to be there.");
+        if (world == null)
+            throw new Api.Refused(409, "Dimension " + dimension + " isn't loaded. Someone has to be there.");
         return world;
     }
 
@@ -121,14 +130,22 @@ final class Storage {
         int x = at.get(0).getAsInt(), y = at.get(1).getAsInt(), z = at.get(2).getAsInt();
         String where = x + ", " + y + ", " + z;
         if (!world.getChunkProvider().chunkExists(x >> 4, z >> 4)) {
-            throw new Api.Refused(409, "The chunk at " + where + " isn't loaded. Someone has to be near it. Nothing was changed.");
+            throw new Api.Refused(
+                    409, "The chunk at " + where + " isn't loaded. Someone has to be near it. Nothing was changed.");
         }
         TileEntity tile = world.getTileEntity(x, y, z);
         Kind kind = tile == null || tile.isInvalid() ? null : kind(tile);
-        if (kind == null) throw new Api.Refused(409, "There's no chest, barrel, drawers or shulker box at " + where + ". Nothing was changed.");
-        if (isEndless(tile, kind)) throw new Api.Refused(409, "The storage at " + where + " has a creative upgrade, so its items never end. Nothing was changed.");
+        if (kind == null)
+            throw new Api.Refused(
+                    409, "There's no chest, barrel, drawers or shulker box at " + where + ". Nothing was changed.");
+        if (isEndless(tile, kind))
+            throw new Api.Refused(
+                    409,
+                    "The storage at " + where
+                            + " has a creative upgrade, so its items never end. Nothing was changed.");
         String refusal = kind == Kind.DRAWERS ? Drawers.refusal(tile, player) : null;
-        if (refusal != null) throw new Api.Refused(409, "The drawers at " + where + " " + refusal + ". Nothing was changed.");
+        if (refusal != null)
+            throw new Api.Refused(409, "The drawers at " + where + " " + refusal + ". Nothing was changed.");
         return store(tile);
     }
 
@@ -147,7 +164,8 @@ final class Storage {
         for (List<Slot> place : places) {
             for (Slot slot : place) {
                 var owner = owners.putIfAbsent(slot.holder(), place);
-                if (owner != null && owner != place) throw new Api.Refused(409, "Two of these double chests share a chest. Nothing was changed.");
+                if (owner != null && owner != place)
+                    throw new Api.Refused(409, "Two of these double chests share a chest. Nothing was changed.");
             }
         }
         var written = new ArrayList<Slot>();
@@ -160,7 +178,8 @@ final class Storage {
                 }
             }
             for (Slot slot : written) {
-                if (!ItemStack.areItemStacksEqual(slot.read(), slot.now)) throw new IllegalStateException(slot + " didn't keep what it got");
+                if (!ItemStack.areItemStacksEqual(slot.read(), slot.now))
+                    throw new IllegalStateException(slot + " didn't keep what it got");
             }
         } catch (Throwable broken) {
             GtnhAssistant.log(Level.ERROR, "Changing containers failed, so they're put back", broken);
@@ -176,14 +195,20 @@ final class Storage {
                     GtnhAssistant.log(Level.ERROR, slot + " couldn't be put back", worse);
                 }
             }
-            throw new Api.Refused(500, restored ? "A container failed, so everything was put back: " + broken
-                : "A container failed, and not everything could be put back. The server's log has the details: " + broken);
+            throw new Api.Refused(
+                    500,
+                    restored
+                            ? "A container failed, so everything was put back: " + broken
+                            : "A container failed, and not everything could be put back. The server's log has the details: "
+                                    + broken);
         }
     }
 
     /** {@code {"dimension", "x", "z", "radius"}}: the loaded storage blocks in the square, and what's in them. */
     static Object list(JsonObject request) throws Api.Refused {
-        int x = request.get("x").getAsInt(), z = request.get("z").getAsInt(), radius = request.get("radius").getAsInt();
+        int x = request.get("x").getAsInt(),
+                z = request.get("z").getAsInt(),
+                radius = request.get("radius").getAsInt();
         if (radius < 0 || radius > 256) throw new Api.Refused(400, "The radius goes up to 256");
         WorldServer world = world(request);
         int unloaded = 0;
@@ -196,15 +221,23 @@ final class Storage {
                     unloaded++;
                     continue;
                 }
-                for (Object each : new ArrayList<>(world.getChunkFromChunkCoords(cx, cz).chunkTileEntityMap.values())) {
+                for (Object each : new ArrayList<>(
+                        world.getChunkFromChunkCoords(cx, cz).chunkTileEntityMap.values())) {
                     var tile = (TileEntity) each;
-                    if (tile.isInvalid() || kind(tile) == null || Math.abs(tile.xCoord - x) > radius || Math.abs(tile.zCoord - z) > radius) continue;
+                    if (tile.isInvalid()
+                            || kind(tile) == null
+                            || Math.abs(tile.xCoord - x) > radius
+                            || Math.abs(tile.zCoord - z) > radius) continue;
                     var store = store(tile);
                     if (!seen.add(store.id)) continue;
                     var twin = linked.get(store.holder());
                     if (twin != null) {
                         twin.put("linked", true);
-                        twin.merge("positions", List.of(position(tile)), (a, b) -> Stream.concat(((List<?>) a).stream(), ((List<?>) b).stream()).toList());
+                        twin.merge(
+                                "positions",
+                                List.of(position(tile)),
+                                (a, b) -> Stream.concat(((List<?>) a).stream(), ((List<?>) b).stream())
+                                        .toList());
                         continue;
                     }
                     var row = describe(store);
@@ -260,7 +293,8 @@ final class Storage {
     /** Counts a stack under its key and name. A key alone won't do: a Tinkers' part's material is in its NBT. */
     private static Map<String, Object> tally(Map<String, Map<String, Object>> items, ItemStack stack, long count) {
         String key = Stacks.key(stack), name = Stacks.name(stack);
-        var row = items.computeIfAbsent(key + " " + name, made -> new LinkedHashMap<>(Map.of("item", key, "name", name, "count", 0L)));
+        var row = items.computeIfAbsent(
+                key + " " + name, made -> new LinkedHashMap<>(Map.of("item", key, "name", name, "count", 0L)));
         row.merge("count", count, (a, b) -> (Long) a + (Long) b);
         return row;
     }
@@ -280,11 +314,16 @@ final class Storage {
         var problems = new ArrayList<String>();
         for (JsonElement each : moves) {
             var move = each.getAsJsonObject();
-            String from = open(world, request, move.get("from"), places), to = open(world, request, move.get("to"), places);
-            if (from.equals(to)) throw new Api.Refused(400, "A move goes to the place it comes from: " + move + ". Nothing was changed.");
+            String from = open(world, request, move.get("from"), places),
+                    to = open(world, request, move.get("to"), places);
+            if (from.equals(to))
+                throw new Api.Refused(
+                        400, "A move goes to the place it comes from: " + move + ". Nothing was changed.");
             String item = ServerHalf.text(move, "item");
             int count = move.has("count") ? move.get("count").getAsInt() : 0;
-            if (move.has("count") && (count <= 0 || item == null)) throw new Api.Refused(400, "A count has to be above 0 and needs an item: " + move + ". Nothing was changed.");
+            if (move.has("count") && (count <= 0 || item == null))
+                throw new Api.Refused(
+                        400, "A count has to be above 0 and needs an item: " + move + ". Nothing was changed.");
             List<Slot> source = places.get(from);
             if (item == null && from.equals(PLAYER)) source = source.subList(0, 27);
 
@@ -292,7 +331,8 @@ final class Storage {
             for (Slot slot : source) if (fits(slot, item)) there += slot.now.stackSize;
             long wanted = count > 0 ? count : there;
             String what = "Move " + (done.size() + 1) + " (" + from + " to " + to + "): ";
-            if (item != null && there < Math.max(1, wanted)) problems.add(what + "only " + there + " of " + item + " there" + (count > 0 ? ", not " + count : ""));
+            if (item != null && there < Math.max(1, wanted))
+                problems.add(what + "only " + there + " of " + item + " there" + (count > 0 ? ", not " + count : ""));
             var moved = new LinkedHashMap<String, Map<String, Object>>();
             long left = Math.min(wanted, there), full = left;
             for (Slot slot : source) {
@@ -318,11 +358,13 @@ final class Storage {
     }
 
     /** Adds one end of a move to the places, and says which it is. */
-    private static String open(WorldServer world, JsonObject request, JsonElement end, Map<String, List<Slot>> places) throws Api.Refused {
+    private static String open(WorldServer world, JsonObject request, JsonElement end, Map<String, List<Slot>> places)
+            throws Api.Refused {
         if (end.isJsonArray()) {
             var store = at(world, end, ServerHalf.text(request, "uuid"));
             // A linked barrel can be here already, by its other position.
-            for (var each : places.entrySet()) if (each.getValue().getFirst().holder() == store.holder()) return each.getKey();
+            for (var each : places.entrySet())
+                if (each.getValue().getFirst().holder() == store.holder()) return each.getKey();
             places.put(store.id, store.slots);
             return store.id;
         }
@@ -330,7 +372,9 @@ final class Storage {
         if (!places.containsKey(PLAYER)) {
             EntityPlayerMP player = World.online(ServerHalf.text(request, "player"));
             if (player.dimension != world.provider.dimensionId || player.isDead) {
-                throw new Api.Refused(409, player.getCommandSenderName() + " isn't in that dimension, or is dead. Nothing was changed.");
+                throw new Api.Refused(
+                        409,
+                        player.getCommandSenderName() + " isn't in that dimension, or is dead. Nothing was changed.");
             }
             places.put(PLAYER, carried(player));
         }
@@ -394,7 +438,13 @@ final class Storage {
         var out = new ArrayList<Object>();
         for (Store store : chests) {
             int freed = sort(store, order);
-            out.add(Map.of("position", position(store.blocks.getFirst()), "changed", store.slots.stream().anyMatch(Slot::changed), "freed", freed));
+            out.add(Map.of(
+                    "position",
+                    position(store.blocks.getFirst()),
+                    "changed",
+                    store.slots.stream().anyMatch(Slot::changed),
+                    "freed",
+                    freed));
         }
         commit(chests.stream().map(Store::slots).toList());
         GtnhAssistant.LOG.info("Sorted containers: " + out);
@@ -422,7 +472,9 @@ final class Storage {
             for (int left = kind.stackSize; left > 0; left -= room) layout.add(Slot.sized(kind, Math.min(left, room)));
         }
         // Only with stacks bigger than the game allows.
-        if (layout.size() > store.slots.size()) throw new Api.Refused(409, "The items at " + store.id + " don't fit when laid out again. Nothing was changed.");
+        if (layout.size() > store.slots.size())
+            throw new Api.Refused(
+                    409, "The items at " + store.id + " don't fit when laid out again. Nothing was changed.");
         for (int i = 0; i < store.slots.size(); i++) store.slots.get(i).now = i < layout.size() ? layout.get(i) : null;
         return before - layout.size();
     }

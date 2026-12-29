@@ -23,8 +23,12 @@ import org.apache.logging.log4j.Logger;
  * loaded containers, and can move and sort the items in chests. The client half asks NEI, adds bookmarks and shows the
  * assistant's chat and pages.
  */
-@Mod(modid = GtnhAssistant.ID, name = "GTNH Assistant", version = "0.1.0",
-    dependencies = "required-after:gregtech;after:NotEnoughItems;after:betterquesting;after:IC2", acceptableRemoteVersions = "*")
+@Mod(
+        modid = GtnhAssistant.ID,
+        name = "GTNH Assistant",
+        version = "0.1.0",
+        dependencies = "required-after:gregtech;after:NotEnoughItems;after:betterquesting;after:IC2",
+        acceptableRemoteVersions = "*")
 public final class GtnhAssistant {
     public static final String ID = "gtnhassistant";
     public static final Logger LOG = LogManager.getLogger("GTNH Assistant");
@@ -48,9 +52,17 @@ public final class GtnhAssistant {
         serverPort = config.getInt("serverPort", "ports", 25590, 1, 65535, "The server half's port on 127.0.0.1");
         clientPort = config.getInt("clientPort", "ports", 25591, 1, 65535, "The client half's port on 127.0.0.1");
         if (event.getSide().isServer()) {
-            project = config.getString("folder", "chat", "", "The gtnh-assistant folder with mcp/ in it. The server runs Claude Code from there for the chat in the game");
+            project = config.getString(
+                    "folder",
+                    "chat",
+                    "",
+                    "The gtnh-assistant folder with mcp/ in it. The server runs Claude Code from there for the chat in the game");
         } else {
-            serverFolder = config.getString("server", "chat", "", "The server's folder. The chat in the game reads the server's token from it, and asks the server");
+            serverFolder = config.getString(
+                    "server",
+                    "chat",
+                    "",
+                    "The server's folder. The chat in the game reads the server's token from it, and asks the server");
         }
         if (config.hasChanged()) config.save();
         token = event.getModConfigurationDirectory().toPath().resolve("gtnh-assistant.token");

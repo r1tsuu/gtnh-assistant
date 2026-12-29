@@ -1,9 +1,9 @@
 package dev.gtnhassistant.server;
 
+import com.google.gson.JsonObject;
 import com.gtnewhorizon.structurelib.ChannelDescription;
 import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
 import com.gtnewhorizon.structurelib.alignment.constructable.IConstructable;
-import com.google.gson.JsonObject;
 import dev.gtnhassistant.Api;
 import dev.gtnhassistant.Stacks;
 import gregtech.api.GregTechAPI;
@@ -86,19 +86,29 @@ final class Trial {
     private static final int PLENTY = 1_000_000, MOST = 1_000_000_000;
     /** How often a recipe with chances runs at least, to see what it gives on average, and for how long it goes on. */
     private static final int ROLLS = 200, MOST_ROLLS = 5000;
+
     private static final long ROLLING = 40_000_000;
     /** The game stands still while this looks for places, in nanoseconds. */
     private static final long LONGEST = 1_500_000_000L;
+
     private static final List<ItemStack> HELPERS = new ArrayList<>();
     private static final UUID NOBODY = new UUID(0, 0);
-    private static final List<ForgeDirection> OUT = List.of(ForgeDirection.NORTH, ForgeDirection.EAST, ForgeDirection.SOUTH, ForgeDirection.WEST, ForgeDirection.UP, ForgeDirection.DOWN);
+    private static final List<ForgeDirection> OUT = List.of(
+            ForgeDirection.NORTH,
+            ForgeDirection.EAST,
+            ForgeDirection.SOUTH,
+            ForgeDirection.WEST,
+            ForgeDirection.UP,
+            ForgeDirection.DOWN);
     static final Bench.Spot MIDDLE = new Bench.Spot(0, 100, 0);
     /** MTEBasicMachine's own answers, which only its subclasses can name. */
     private static final int NO_RECIPE = 0, STARTED = 2;
+
     private static final Method USAGE = usage();
     private static final Hidden<List<StructureError>> ERRORS = new Hidden<>(MTEMultiBlockBase.class, "structureErrors");
     /** The limit from the machine's power panel, and whether there's none. */
     private static final Hidden<Integer> LIMIT = new Hidden<>(MTEMultiBlockBase.class, "powerPanelMaxParallel");
+
     private static final Hidden<Boolean> UNLIMITED = new Hidden<>(MTEMultiBlockBase.class, "alwaysMaxParallel");
     /** What a described machine did. The same ones get asked about again while a line is worked out. */
     private static final Map<String, Object> KNOWN = new LinkedHashMap<>(16, 0.75f, true) {
@@ -114,10 +124,12 @@ final class Trial {
     private final Map<String, Object> out = new LinkedHashMap<>();
     /** Hatches that nobody asked for. */
     private final Map<String, Integer> added = new TreeMap<>();
+
     private final long started = System.nanoTime();
     private int checks;
     /** For a {@link Generator}: the most EU it made in a tick, the fluids it asked for, and whether it blew up. */
     private long peak;
+
     private Set<String> wanted = Set.of();
     private boolean exploded;
 
@@ -149,7 +161,8 @@ final class Trial {
         String id = ServerHalf.text(request, "recipe");
         var source = recipes.source(id);
         if (source == null) throw new Api.Refused(404, "There's no GregTech recipe " + id);
-        if (source.map().getFrontend() instanceof FuelFrontend) throw new Api.Refused(422, "That recipe is a fuel. Give the fuel in burns instead of a recipe");
+        if (source.map().getFrontend() instanceof FuelFrontend)
+            throw new Api.Refused(422, "That recipe is a fuel. Give the fuel in burns instead of a recipe");
         return once(request, source);
     }
 
@@ -166,9 +179,13 @@ final class Trial {
             int[] spot = {at.get(0).getAsInt(), at.get(1).getAsInt(), at.get(2).getAsInt()};
             int dimension = request.has("dimension") ? request.get("dimension").getAsInt() : 0;
             WorldServer real = DimensionManager.getWorld(dimension);
-            if (real == null || !real.getChunkProvider().chunkExists(spot[0] >> 4, spot[2] >> 4)) throw new Api.Refused(409, "That place isn't loaded, so there's nothing to copy. Somebody has to be near it");
+            if (real == null || !real.getChunkProvider().chunkExists(spot[0] >> 4, spot[2] >> 4))
+                throw new Api.Refused(
+                        409, "That place isn't loaded, so there's nothing to copy. Somebody has to be near it");
             trial = new Trial(source, new Bench(real));
-            if (!(trial.bench.getTileEntity(spot[0], spot[1], spot[2]) instanceof IGregTechTileEntity tile) || tile.getMetaTileEntity() == null) throw new Api.Refused(404, "There's no GregTech machine at " + at);
+            if (!(trial.bench.getTileEntity(spot[0], spot[1], spot[2]) instanceof IGregTechTileEntity tile)
+                    || tile.getMetaTileEntity() == null)
+                throw new Api.Refused(404, "There's no GregTech machine at " + at);
             base = tile;
         } else {
             trial = new Trial(source, new Bench(null));
@@ -179,14 +196,23 @@ final class Trial {
         trial.out.put("name", Stacks.name(kind.getStackForm(1)));
         if (kind instanceof MTEMultiBlockBase multi) trial.multi(multi, base, request);
         else if (source == null) {
-            if (!(kind instanceof MTEBasicGenerator)) throw new Api.Refused(422, Stacks.name(kind.getStackForm(1)) + " isn't one of GregTech's generators or large boilers");
+            if (!(kind instanceof MTEBasicGenerator))
+                throw new Api.Refused(
+                        422,
+                        Stacks.name(kind.getStackForm(1)) + " isn't one of GregTech's generators or large boilers");
             if (request.has("model")) trial.model(Set.of(), base);
             Generator.run(trial, base, request);
         } else if (kind instanceof MTEBasicMachine single) {
             if (request.has("model")) trial.model(Set.of(), base);
             trial.single(single);
-        }
-        else throw new Api.Refused(422, Stacks.name(kind.getStackForm(1)) + " isn't a machine that this can try. It does single-block machines and multiblocks that run recipes" + (kind instanceof MTEBasicGenerator ? ". For a generator, give what it burns instead of a recipe" : ""));
+        } else
+            throw new Api.Refused(
+                    422,
+                    Stacks.name(kind.getStackForm(1))
+                            + " isn't a machine that this can try. It does single-block machines and multiblocks that run recipes"
+                            + (kind instanceof MTEBasicGenerator
+                                    ? ". For a generator, give what it burns instead of a recipe"
+                                    : ""));
         trial.out.put("checks", trial.checks);
         trial.out.put("millis", (System.nanoTime() - trial.started) / 1_000_000);
         return trial;
@@ -222,7 +248,8 @@ final class Trial {
 
     static ItemStack machine(String key) throws Api.Refused {
         ItemStack stack = Stacks.stack(key);
-        if (stack == null || stack.getItem() != ItemList.Hatch_Input_LV.get(1).getItem() || kind(stack) == null) throw new Api.Refused(422, key + " isn't a GregTech machine or hatch");
+        if (stack == null || stack.getItem() != ItemList.Hatch_Input_LV.get(1).getItem() || kind(stack) == null)
+            throw new Api.Refused(422, key + " isn't a GregTech machine or hatch");
         return stack;
     }
 
@@ -232,7 +259,8 @@ final class Trial {
     }
 
     IGregTechTileEntity place(Bench.Spot at, ItemStack stack) {
-        bench.setBlock(at.x(), at.y(), at.z(), GregTechAPI.sBlockMachines, kind(stack).getTileEntityBaseType(), 2);
+        bench.setBlock(
+                at.x(), at.y(), at.z(), GregTechAPI.sBlockMachines, kind(stack).getTileEntityBaseType(), 2);
         var tile = (IGregTechTileEntity) bench.getTileEntity(at.x(), at.y(), at.z());
         tile.setInitialValuesAsNBT(stack.getTagCompound(), (short) stack.getItemDamage());
         // Some hatches look up what their owner prefers.
@@ -245,7 +273,8 @@ final class Trial {
     private IGregTechTileEntity build(JsonObject request) throws Api.Refused {
         ItemStack stack = machine(ServerHalf.text(request, "machine"));
         var base = place(MIDDLE, stack);
-        for (ForgeDirection side : new ForgeDirection[] {ForgeDirection.NORTH, ForgeDirection.UP, ForgeDirection.DOWN}) {
+        for (ForgeDirection side :
+                new ForgeDirection[] {ForgeDirection.NORTH, ForgeDirection.UP, ForgeDirection.DOWN}) {
             if (!base.getMetaTileEntity().isFacingValid(side)) continue;
             base.setFrontFacing(side);
             break;
@@ -261,14 +290,22 @@ final class Trial {
         int best = 4;
         for (ItemStack each : hatches) if (kind(each) instanceof MTEHatch hatch) best = Math.max(best, hatch.mTier);
         ChannelDataAccessor.setChannelData(trigger, "glass", Math.min(best - 2, GlassTier.getMaxTierIndex()));
-        ChannelDataAccessor.setChannelData(trigger, "height", request.has("size") ? size : Math.max(3, recipe == null ? 0 : recipe.mFluidOutputs.length + 1));
+        ChannelDataAccessor.setChannelData(
+                trigger,
+                "height",
+                request.has("size") ? size : Math.max(3, recipe == null ? 0 : recipe.mFluidOutputs.length + 1));
         if (request.has("size")) ChannelDataAccessor.setChannelData(trigger, "length", size);
-        if (request.has("blocks")) for (var each : request.getAsJsonArray("blocks")) {
-            ItemStack block = Stacks.stack(each.getAsString());
-            var channels = block == null ? List.<Map.Entry<String, Integer>>of() : ChannelDescription.iterate(block);
-            if (channels.isEmpty()) throw new Api.Refused(422, each.getAsString() + " isn't a block that comes in tiers, such as a coil or glass");
-            for (var channel : channels) ChannelDataAccessor.setChannelData(trigger, channel.getKey(), channel.getValue());
-        }
+        if (request.has("blocks"))
+            for (var each : request.getAsJsonArray("blocks")) {
+                ItemStack block = Stacks.stack(each.getAsString());
+                var channels =
+                        block == null ? List.<Map.Entry<String, Integer>>of() : ChannelDescription.iterate(block);
+                if (channels.isEmpty())
+                    throw new Api.Refused(
+                            422, each.getAsString() + " isn't a block that comes in tiers, such as a coil or glass");
+                for (var channel : channels)
+                    ChannelDataAccessor.setChannelData(trigger, channel.getKey(), channel.getValue());
+            }
         return trigger;
     }
 
@@ -280,12 +317,20 @@ final class Trial {
     }
 
     private void construct(MTEMultiBlockBase multi, IGregTechTileEntity base, JsonObject request) throws Api.Refused {
-        if (!(multi instanceof IConstructable structure)) throw new Api.Refused(422, multi.getLocalName() + " can't be built by StructureLib, so only one in the world can be tried");
+        if (!(multi instanceof IConstructable structure))
+            throw new Api.Refused(
+                    422,
+                    multi.getLocalName() + " can't be built by StructureLib, so only one in the world can be tried");
         var wanted = new ArrayList<ItemStack>();
-        if (request.has("hatches")) for (var each : request.getAsJsonArray("hatches")) {
-            ItemStack stack = machine(each.getAsJsonObject().get("item").getAsString());
-            for (int i = each.getAsJsonObject().has("count") ? each.getAsJsonObject().get("count").getAsInt() : 1; i > 0; i--) wanted.add(stack);
-        }
+        if (request.has("hatches"))
+            for (var each : request.getAsJsonArray("hatches")) {
+                ItemStack stack = machine(each.getAsJsonObject().get("item").getAsString());
+                for (int i = each.getAsJsonObject().has("count")
+                                ? each.getAsJsonObject().get("count").getAsInt()
+                                : 1;
+                        i > 0;
+                        i--) wanted.add(stack);
+            }
         if (wanted.size() > 200) throw new Api.Refused(422, "That's too many hatches");
         structure.construct(trigger(request, wanted), false);
         fillGaps(multi, base, wanted);
@@ -296,13 +341,16 @@ final class Trial {
         for (Bench.Spot each : bench.wanting()) if (!bench.isAirBlock(each.x(), each.y(), each.z())) places.add(each);
         // Any of them will do, so the ones that a picture from the northeast shows come first.
         var outside = new Outside(solid(bench.spots()));
-        places.sort(Comparator.comparing(each -> !outside.isOpen(each, ForgeDirection.NORTH) && !outside.isOpen(each, ForgeDirection.EAST)));
+        places.sort(Comparator.comparing(
+                each -> !outside.isOpen(each, ForgeDirection.NORTH) && !outside.isOpen(each, ForgeDirection.EAST)));
         var left = new TreeMap<String, Integer>();
-        for (ItemStack each : wanted) if (!isLate() && !fit(multi, base, each, places, whole)) left.merge(Stacks.name(each), 1, Integer::sum);
+        for (ItemStack each : wanted)
+            if (!isLate() && !fit(multi, base, each, places, whole)) left.merge(Stacks.name(each), 1, Integer::sum);
         for (boolean more = true; more && !multi.mMachine && !isLate(); ) {
             more = false;
             for (ItemStack each : helpers()) if (more = complete(multi, base, each, places, whole, true)) break;
-            if (!more) for (ItemStack each : helpers()) if (more = complete(multi, base, each, places, whole, false)) break;
+            if (!more)
+                for (ItemStack each : helpers()) if (more = complete(multi, base, each, places, whole, false)) break;
         }
         if (check(multi, base) && !(multi instanceof MTESteamMultiBlockBase)) serve(multi, base, places, request);
         faceOut();
@@ -317,24 +365,76 @@ final class Trial {
      * structure doesn't ask for them, so it's fine without where none fits.
      */
     private void serve(MTEMultiBlockBase multi, IGregTechTileEntity base, List<Bench.Spot> places, JsonObject request) {
-        boolean takes = recipe == null ? !request.getAsJsonObject("burns").get("item").getAsString().startsWith("fluid:") : Arrays.stream(recipe.mInputs).anyMatch(Stacks::isReal);
+        boolean takes = recipe == null
+                ? !request.getAsJsonObject("burns").get("item").getAsString().startsWith("fluid:")
+                : Arrays.stream(recipe.mInputs).anyMatch(Stacks::isReal);
         boolean gives = recipe != null && Arrays.stream(recipe.mOutputs).anyMatch(Stacks::isReal);
         int in = recipe == null ? Generator.fluids(request) : recipe.mFluidInputs.length;
-        int back = recipe != null ? recipe.mFluidOutputs.length : request.has("fluidsOut") ? request.get("fluidsOut").getAsInt() : 0;
+        int back = recipe != null
+                ? recipe.mFluidOutputs.length
+                : request.has("fluidsOut") ? request.get("fluidsOut").getAsInt() : 0;
         if (multi.mDualInputHatches.isEmpty()) {
-            serve(multi, base, places, ItemList.Hatch_Input_Bus_LV, (takes ? 1 : 0) - placed(MTEHatchInputBus.class), () -> multi.mInputBusses.size());
-            serve(multi, base, places, holding(INPUT_HATCHES, recipe == null ? null : recipe.mFluidInputs), in - placed(MTEHatchInput.class), () -> multi.mInputHatches.size());
+            serve(
+                    multi,
+                    base,
+                    places,
+                    ItemList.Hatch_Input_Bus_LV,
+                    (takes ? 1 : 0) - placed(MTEHatchInputBus.class),
+                    () -> multi.mInputBusses.size());
+            serve(
+                    multi,
+                    base,
+                    places,
+                    holding(INPUT_HATCHES, recipe == null ? null : recipe.mFluidInputs),
+                    in - placed(MTEHatchInput.class),
+                    () -> multi.mInputHatches.size());
         }
-        serve(multi, base, places, ItemList.Hatch_Output_Bus_LV, (gives ? 1 : 0) - placed(MTEHatchOutputBus.class), () -> multi.mOutputBusses.size());
-        serve(multi, base, places, holding(OUTPUT_HATCHES, recipe == null ? null : recipe.mFluidOutputs), back - placed(MTEHatchOutput.class), () -> multi.mOutputHatches.size());
+        serve(
+                multi,
+                base,
+                places,
+                ItemList.Hatch_Output_Bus_LV,
+                (gives ? 1 : 0) - placed(MTEHatchOutputBus.class),
+                () -> multi.mOutputBusses.size());
+        serve(
+                multi,
+                base,
+                places,
+                holding(OUTPUT_HATCHES, recipe == null ? null : recipe.mFluidOutputs),
+                back - placed(MTEHatchOutput.class),
+                () -> multi.mOutputHatches.size());
     }
 
-    private static final ItemList[] INPUT_HATCHES = {ItemList.Hatch_Input_LV, ItemList.Hatch_Input_MV, ItemList.Hatch_Input_HV, ItemList.Hatch_Input_EV, ItemList.Hatch_Input_IV, ItemList.Hatch_Input_LuV, ItemList.Hatch_Input_ZPM, ItemList.Hatch_Input_UV};
-    private static final ItemList[] OUTPUT_HATCHES = {ItemList.Hatch_Output_LV, ItemList.Hatch_Output_MV, ItemList.Hatch_Output_HV, ItemList.Hatch_Output_EV, ItemList.Hatch_Output_IV, ItemList.Hatch_Output_LuV, ItemList.Hatch_Output_ZPM, ItemList.Hatch_Output_UV};
+    private static final ItemList[] INPUT_HATCHES = {
+        ItemList.Hatch_Input_LV,
+        ItemList.Hatch_Input_MV,
+        ItemList.Hatch_Input_HV,
+        ItemList.Hatch_Input_EV,
+        ItemList.Hatch_Input_IV,
+        ItemList.Hatch_Input_LuV,
+        ItemList.Hatch_Input_ZPM,
+        ItemList.Hatch_Input_UV
+    };
+    private static final ItemList[] OUTPUT_HATCHES = {
+        ItemList.Hatch_Output_LV,
+        ItemList.Hatch_Output_MV,
+        ItemList.Hatch_Output_HV,
+        ItemList.Hatch_Output_EV,
+        ItemList.Hatch_Output_IV,
+        ItemList.Hatch_Output_LuV,
+        ItemList.Hatch_Output_ZPM,
+        ItemList.Hatch_Output_UV
+    };
 
     /** The smallest with room for the most there is of one fluid. A recipe doesn't start on half of what it takes. */
     private static ItemList holding(ItemList[] kinds, FluidStack[] fluids) {
-        int most = fluids == null ? 0 : Arrays.stream(fluids).filter(Objects::nonNull).mapToInt(each -> each.amount).max().orElse(0);
+        int most = fluids == null
+                ? 0
+                : Arrays.stream(fluids)
+                        .filter(Objects::nonNull)
+                        .mapToInt(each -> each.amount)
+                        .max()
+                        .orElse(0);
         for (ItemList each : kinds) if (((MTEHatch) kind(each.get(1))).getCapacity() >= most) return each;
         return kinds[kinds.length - 1];
     }
@@ -347,15 +447,26 @@ final class Trial {
             if (isIn && !multi.mDualInputHatches.isEmpty()) continue;
             var sizes = new ArrayList<Integer>();
             boolean isOpen = false;
-            for (var each : bench.blocks.values()) if (each.tile instanceof IGregTechTileEntity tile && (isIn ? MTEHatchInput.class : MTEHatchOutput.class).isInstance(tile.getMetaTileEntity())) {
-                var hatch = (MTEHatch) tile.getMetaTileEntity();
-                if (hatch instanceof MTEHatchInputME || hatch instanceof MTEHatchOutputME || hatch instanceof MTEHatchVoid) isOpen = true;
-                sizes.add(hatch.getCapacity());
-            }
+            for (var each : bench.blocks.values())
+                if (each.tile instanceof IGregTechTileEntity tile
+                        && (isIn ? MTEHatchInput.class : MTEHatchOutput.class).isInstance(tile.getMetaTileEntity())) {
+                    var hatch = (MTEHatch) tile.getMetaTileEntity();
+                    if (hatch instanceof MTEHatchInputME
+                            || hatch instanceof MTEHatchOutputME
+                            || hatch instanceof MTEHatchVoid) isOpen = true;
+                    sizes.add(hatch.getCapacity());
+                }
             if (isOpen || sizes.isEmpty()) continue;
             var kinds = new LinkedHashMap<String, Integer>();
-            for (ItemList each : isIn ? INPUT_HATCHES : OUTPUT_HATCHES) kinds.put(Stacks.key(each.get(1)), ((MTEHatch) kind(each.get(1))).getCapacity());
-            out.put(isIn ? "in" : "out", Map.of("holds", sizes.stream().mapToInt(Integer::intValue).max().getAsInt(), "kinds", kinds));
+            for (ItemList each : isIn ? INPUT_HATCHES : OUTPUT_HATCHES)
+                kinds.put(Stacks.key(each.get(1)), ((MTEHatch) kind(each.get(1))).getCapacity());
+            out.put(
+                    isIn ? "in" : "out",
+                    Map.of(
+                            "holds",
+                            sizes.stream().mapToInt(Integer::intValue).max().getAsInt(),
+                            "kinds",
+                            kinds));
         }
         if (!out.isEmpty()) this.out.put("tanks", out);
     }
@@ -363,11 +474,18 @@ final class Trial {
     /** Some machines have their own lists of them, such as a tower's for each layer. */
     private int placed(Class<? extends MTEHatch> kind) {
         int out = 0;
-        for (var each : bench.blocks.values()) if (each.tile instanceof IGregTechTileEntity tile && kind.isInstance(tile.getMetaTileEntity())) out++;
+        for (var each : bench.blocks.values())
+            if (each.tile instanceof IGregTechTileEntity tile && kind.isInstance(tile.getMetaTileEntity())) out++;
         return out;
     }
 
-    private void serve(MTEMultiBlockBase multi, IGregTechTileEntity base, List<Bench.Spot> places, ItemList kind, int missing, IntSupplier have) {
+    private void serve(
+            MTEMultiBlockBase multi,
+            IGregTechTileEntity base,
+            List<Bench.Spot> places,
+            ItemList kind,
+            int missing,
+            IntSupplier have) {
         ItemStack hatch = kind.get(1);
         int tries = 0;
         check(multi, base);
@@ -399,22 +517,25 @@ final class Trial {
             // A machine that can be longer goes on past its end when that lacks a hatch, so an earlier gap may be it.
             var gaps = bench.wanting().reversed();
             boolean isPastEnd = gaps.size() < 40 && bench.isAirBlock(at.x(), at.y(), at.z());
-            for (Bench.Spot gap : gaps) if (right == null && (isPastEnd || bench.isAirBlock(gap.x(), gap.y(), gap.z()))) for (ItemStack each : choices) {
-                var was = bench.take(gap);
-                place(gap, each);
-                if (check(multi, base) || !hasGap(multi)) {
+            for (Bench.Spot gap : gaps)
+                if (right == null && (isPastEnd || bench.isAirBlock(gap.x(), gap.y(), gap.z())))
+                    for (ItemStack each : choices) {
+                        var was = bench.take(gap);
+                        place(gap, each);
+                        if (check(multi, base) || !hasGap(multi)) {
+                            right = each;
+                            break;
+                        }
+                        bench.put(gap, was);
+                    }
+            var was = bench.take(at);
+            if (right == null)
+                for (ItemStack each : choices) {
+                    place(at, each);
+                    if (!check(multi, base) && bench.visits() <= before) continue;
                     right = each;
                     break;
                 }
-                bench.put(gap, was);
-            }
-            var was = bench.take(at);
-            if (right == null) for (ItemStack each : choices) {
-                place(at, each);
-                if (!check(multi, base) && bench.visits() <= before) continue;
-                right = each;
-                break;
-            }
             if (right == null) {
                 bench.put(at, was);
                 return;
@@ -427,7 +548,8 @@ final class Trial {
      * Puts a hatch in the first place that takes it, or a later one when there's something wrong with it in that one.
      * What takes none stops the structure check early.
      */
-    private boolean fit(MTEMultiBlockBase multi, IGregTechTileEntity base, ItemStack hatch, List<Bench.Spot> places, int whole) {
+    private boolean fit(
+            MTEMultiBlockBase multi, IGregTechTileEntity base, ItemStack hatch, List<Bench.Spot> places, int whole) {
         boolean wasFine = check(multi, base);
         Set<String> before = errors(multi).keySet();
         Bench.Spot second = null;
@@ -459,7 +581,13 @@ final class Trial {
      *
      * @param strict nothing new may be wrong then. Some only say so after the first thing is right
      */
-    private boolean complete(MTEMultiBlockBase multi, IGregTechTileEntity base, ItemStack hatch, List<Bench.Spot> places, int whole, boolean strict) {
+    private boolean complete(
+            MTEMultiBlockBase multi,
+            IGregTechTileEntity base,
+            ItemStack hatch,
+            List<Bench.Spot> places,
+            int whole,
+            boolean strict) {
         check(multi, base);
         Set<String> before = errors(multi).keySet();
         // When the error names this kind of hatch, one of them has to help somewhere.
@@ -472,8 +600,13 @@ final class Trial {
             place(at, hatch);
             boolean formed = check(multi, base);
             Set<String> now = errors(multi).keySet();
-            boolean isBetter = formed || bench.visits() >= whole && now.size() <= before.size() && !now.equals(before)
-                && (strict ? now.stream().allMatch(each -> before.contains(each) || each.contains(name)) : !uncounted(now).equals(uncounted(before)));
+            boolean isBetter = formed
+                    || bench.visits() >= whole
+                            && now.size() <= before.size()
+                            && !now.equals(before)
+                            && (strict
+                                    ? now.stream().allMatch(each -> before.contains(each) || each.contains(name))
+                                    : !uncounted(now).equals(uncounted(before)));
             if (!isBetter && (isNamed || bench.visits() < whole)) {
                 bench.put(at, was);
                 continue;
@@ -499,12 +632,25 @@ final class Trial {
      */
     private static List<ItemStack> helpers() {
         if (!HELPERS.isEmpty()) return HELPERS;
-        for (ItemList each : new ItemList[] {ItemList.Hatch_Maintenance, ItemList.Hatch_Muffler_LV, ItemList.Hatch_Input_Bus_LV, ItemList.Hatch_Output_Bus_LV, ItemList.Hatch_Input_LV, ItemList.Hatch_Output_LV, ItemList.Hatch_Muffler_IV}) HELPERS.add(each.get(1));
+        for (ItemList each : new ItemList[] {
+            ItemList.Hatch_Maintenance,
+            ItemList.Hatch_Muffler_LV,
+            ItemList.Hatch_Input_Bus_LV,
+            ItemList.Hatch_Output_Bus_LV,
+            ItemList.Hatch_Input_LV,
+            ItemList.Hatch_Output_LV,
+            ItemList.Hatch_Muffler_IV
+        }) HELPERS.add(each.get(1));
         var seen = new HashSet<Class<?>>();
         for (ItemStack each : HELPERS) seen.add(kind(each).getClass());
         for (IMetaTileEntity each : GregTechAPI.METATILEENTITIES) {
-            if (!(each instanceof MTEHatch) || each instanceof MTEHatchEnergy || each instanceof MTEHatchDynamo || ExoticEnergyInputHelper.isExoticEnergyInput(each)) continue;
-            if (!each.getClass().getSimpleName().contains("Debug") && (seen.add(each.getClass()) || each instanceof MTEHatchCustomFluidBase)) HELPERS.add(each.getStackForm(1));
+            if (!(each instanceof MTEHatch)
+                    || each instanceof MTEHatchEnergy
+                    || each instanceof MTEHatchDynamo
+                    || ExoticEnergyInputHelper.isExoticEnergyInput(each)) continue;
+            if (!each.getClass().getSimpleName().contains("Debug")
+                    && (seen.add(each.getClass()) || each instanceof MTEHatchCustomFluidBase))
+                HELPERS.add(each.getStackForm(1));
         }
         return HELPERS;
     }
@@ -558,7 +704,8 @@ final class Trial {
         }
 
         private static Bench.Spot line(Bench.Spot at, ForgeDirection side) {
-            return new Bench.Spot(side.offsetX == 0 ? at.x() : 0, side.offsetY == 0 ? at.y() : 0, side.offsetZ == 0 ? at.z() : 0);
+            return new Bench.Spot(
+                    side.offsetX == 0 ? at.x() : 0, side.offsetY == 0 ? at.y() : 0, side.offsetZ == 0 ? at.z() : 0);
         }
 
         boolean isOpen(Bench.Spot at, ForgeDirection side) {
@@ -571,11 +718,13 @@ final class Trial {
         var solid = solid(bench.spots());
         var outside = new Outside(solid);
         for (Bench.Spot each : solid) {
-            if (!(bench.getTileEntity(each.x(), each.y(), each.z()) instanceof IGregTechTileEntity tile) || !(tile.getMetaTileEntity() instanceof MTEHatch hatch)) continue;
-            for (ForgeDirection side : OUT) if (hatch.isFacingValid(side) && outside.isOpen(each, side)) {
-                tile.setFrontFacing(side);
-                break;
-            }
+            if (!(bench.getTileEntity(each.x(), each.y(), each.z()) instanceof IGregTechTileEntity tile)
+                    || !(tile.getMetaTileEntity() instanceof MTEHatch hatch)) continue;
+            for (ForgeDirection side : OUT)
+                if (hatch.isFacingValid(side) && outside.isOpen(each, side)) {
+                    tile.setFrontFacing(side);
+                    break;
+                }
         }
     }
 
@@ -583,7 +732,11 @@ final class Trial {
     private void model(Set<Bench.Spot> spots, IGregTechTileEntity base) {
         var all = solid(spots);
         all.add(new Bench.Spot(base.getXCoord(), base.getYCoord(), base.getZCoord()));
-        int[] low = {all.stream().mapToInt(Bench.Spot::x).min().getAsInt(), all.stream().mapToInt(Bench.Spot::y).min().getAsInt(), all.stream().mapToInt(Bench.Spot::z).min().getAsInt()};
+        int[] low = {
+            all.stream().mapToInt(Bench.Spot::x).min().getAsInt(),
+            all.stream().mapToInt(Bench.Spot::y).min().getAsInt(),
+            all.stream().mapToInt(Bench.Spot::z).min().getAsInt()
+        };
         int[] size = new int[3];
         var states = new LinkedHashMap<String, Integer>();
         var blocks = new NBTTagList();
@@ -592,7 +745,11 @@ final class Trial {
             for (int i = 0; i < 3; i++) size[i] = Math.max(size[i], at[i] + 1);
             var entry = new NBTTagCompound();
             entry.setIntArray("pos", at);
-            entry.setInteger("state", states.computeIfAbsent(Block.blockRegistry.getNameForObject(bench.getBlock(each.x(), each.y(), each.z())), next -> states.size()));
+            entry.setInteger(
+                    "state",
+                    states.computeIfAbsent(
+                            Block.blockRegistry.getNameForObject(bench.getBlock(each.x(), each.y(), each.z())),
+                            next -> states.size()));
             entry.setInteger("meta", bench.getBlockMetadata(each.x(), each.y(), each.z()));
             TileEntity tile = bench.getTileEntity(each.x(), each.y(), each.z());
             if (tile != null) entry.setTag("nbt", looks(tile));
@@ -619,7 +776,8 @@ final class Trial {
         var out = new NBTTagCompound();
         for (Object each : whole.func_150296_c()) {
             String key = (String) each;
-            if (key.equals("id") || key.matches("\\w+") && whole.getTag(key) instanceof NBTBase.NBTPrimitive) out.setTag(key, whole.getTag(key));
+            if (key.equals("id") || key.matches("\\w+") && whole.getTag(key) instanceof NBTBase.NBTPrimitive)
+                out.setTag(key, whole.getTag(key));
         }
         return out;
     }
@@ -633,9 +791,13 @@ final class Trial {
             if (request.has("model")) bench.watch();
             check(multi, base);
         } else {
-            if (request.has("holds")) base.setInventorySlotContents(1, Stacks.stack(request.get("holds").getAsString()));
-            else if (request.has("rotor")) base.setInventorySlotContents(1, Generator.rotor(request.getAsJsonObject("rotor")));
-            else if (recipe != null && recipe.mSpecialItems instanceof ItemStack needed) base.setInventorySlotContents(1, needed.copy());
+            if (request.has("holds"))
+                base.setInventorySlotContents(
+                        1, Stacks.stack(request.get("holds").getAsString()));
+            else if (request.has("rotor"))
+                base.setInventorySlotContents(1, Generator.rotor(request.getAsJsonObject("rotor")));
+            else if (recipe != null && recipe.mSpecialItems instanceof ItemStack needed)
+                base.setInventorySlotContents(1, needed.copy());
             construct(multi, base, request);
             multi.fixAllIssues();
         }
@@ -647,7 +809,8 @@ final class Trial {
         if (request.has("model")) model(isReal ? bench.seen() : bench.spots(), base);
         var hatches = new TreeMap<String, Integer>();
         bench.blocks.values().forEach(each -> {
-            if (each.tile instanceof IGregTechTileEntity tile && tile.getMetaTileEntity() instanceof MTEHatch hatch) hatches.merge(Stacks.key(hatch.getStackForm(1)), 1, Integer::sum);
+            if (each.tile instanceof IGregTechTileEntity tile && tile.getMetaTileEntity() instanceof MTEHatch hatch)
+                hatches.merge(Stacks.key(hatch.getStackForm(1)), 1, Integer::sum);
         });
         out.put("hatches", hatches);
         out.put("blocks", tiered());
@@ -676,9 +839,17 @@ final class Trial {
         for (ItemStack each : recipe.mInputs) if (Stacks.isReal(each)) items.add(plenty(each));
         boolean isSteam = multi instanceof MTESteamMultiBlockBase;
         var busses = new ArrayList<MTEHatchInputBus>();
-        for (int i = 0; i < Math.max(1, items.size()); i++) busses.add((MTEHatchInputBus) place(new Bench.Spot(MIDDLE.x() + 2, MIDDLE.y() + 5000 + i * 2, MIDDLE.z()), isSteam ? steamBus() : ItemList.Hatch_Input_Bus_LuV.get(1)).getMetaTileEntity());
+        for (int i = 0; i < Math.max(1, items.size()); i++)
+            busses.add((MTEHatchInputBus) place(
+                            new Bench.Spot(MIDDLE.x() + 2, MIDDLE.y() + 5000 + i * 2, MIDDLE.z()),
+                            isSteam ? steamBus() : ItemList.Hatch_Input_Bus_LuV.get(1))
+                    .getMetaTileEntity());
         var tanks = new ArrayList<MTEHatchInput>();
-        for (int i = 0; i < recipe.mFluidInputs.length; i++) tanks.add((MTEHatchInput) place(new Bench.Spot(MIDDLE.x(), MIDDLE.y() + 5000 + i * 2, MIDDLE.z()), ItemList.Hatch_Input_LV.get(1)).getMetaTileEntity());
+        for (int i = 0; i < recipe.mFluidInputs.length; i++)
+            tanks.add((MTEHatchInput) place(
+                            new Bench.Spot(MIDDLE.x(), MIDDLE.y() + 5000 + i * 2, MIDDLE.z()),
+                            ItemList.Hatch_Input_LV.get(1))
+                    .getMetaTileEntity());
         multi.mDualInputHatches.clear();
         multi.mInputBusses.clear();
         multi.mInputHatches.clear();
@@ -697,11 +868,12 @@ final class Trial {
         // It's in the state that it got to now.
         var total = new Tally();
         if (!hasChances()) total.add(warm == null ? cold : warm);
-        else while (total.isShort()) {
-            Run next = feed.start();
-            if (next == null) return;
-            total.add(next);
-        }
+        else
+            while (total.isShort()) {
+                Run next = feed.start();
+                if (next == null) return;
+                total.add(next);
+            }
         total.write(multi instanceof MTESteamMultiBlockBase ? 1 : 0);
         if (multi.isBatchModeEnabled()) {
             // That does several runs in one go when they're short, so this is what a single one is like.
@@ -711,12 +883,27 @@ final class Trial {
             if (one == null) out.remove("failure");
             else out.put("once", Map.of("ticks", one.ticks, "parallel", parallel(one.took, 1)));
         }
-        if (warm != null && !isLike(warm, cold)) out.put("cold", Map.of("ticks", cold.ticks, multi instanceof MTESteamMultiBlockBase ? "steam" : "eut", cold.eut, "parallel", parallel(cold.took, 1), "seconds", feed.warmedFor / 20));
+        if (warm != null && !isLike(warm, cold))
+            out.put(
+                    "cold",
+                    Map.of(
+                            "ticks",
+                            cold.ticks,
+                            multi instanceof MTESteamMultiBlockBase ? "steam" : "eut",
+                            cold.eut,
+                            "parallel",
+                            parallel(cold.took, 1),
+                            "seconds",
+                            feed.warmedFor / 20));
         // A tower gives each fluid to its own layer, and loses the ones above its top.
         FluidStack[] fluids = multi.mOutputFluids;
-        if (fluids == null || multi.getOutputHatches().isEmpty() || !multi.getOutputHatches(new FluidStack[0]).isEmpty()) return;
+        if (fluids == null
+                || multi.getOutputHatches().isEmpty()
+                || !multi.getOutputHatches(new FluidStack[0]).isEmpty()) return;
         var lost = new ArrayList<String>();
-        for (int i = 0; i < fluids.length; i++) if (multi.getOutputHatches(Arrays.copyOf(fluids, i + 1)).size() == multi.getOutputHatches(Arrays.copyOf(fluids, i)).size()) lost.add(key(fluids[i]));
+        for (int i = 0; i < fluids.length; i++)
+            if (multi.getOutputHatches(Arrays.copyOf(fluids, i + 1)).size()
+                    == multi.getOutputHatches(Arrays.copyOf(fluids, i)).size()) lost.add(key(fluids[i]));
         if (!lost.isEmpty()) out.put("loses", lost);
     }
 
@@ -738,6 +925,7 @@ final class Trial {
         private final List<MTEHatchInput> tanks;
         /** Everything goes in one bus, since a machine that keeps them apart only looks at one. Some want a bus for each. */
         private boolean isApart;
+
         private int warmedFor;
 
         Feed(MTEMultiBlockBase multi, List<ItemStack> items, List<MTEHatchInputBus> busses, List<MTEHatchInput> tanks) {
@@ -765,7 +953,9 @@ final class Trial {
 
         private CheckRecipeResult check() {
             for (MTEHatchInputBus each : busses) Arrays.fill(each.mInventory, null);
-            for (int i = 0; i < items.size(); i++) busses.get(isApart ? i : 0).mInventory[isApart ? 0 : i] = items.get(i).copy();
+            for (int i = 0; i < items.size(); i++)
+                busses.get(isApart ? i : 0).mInventory[isApart ? 0 : i] =
+                        items.get(i).copy();
             for (int i = 0; i < tanks.size(); i++) {
                 tanks.get(i).mFluid = recipe.mFluidInputs[i].copy();
                 tanks.get(i).mFluid.amount = plenty(recipe.mFluidInputs[i].amount);
@@ -781,8 +971,10 @@ final class Trial {
             for (ItemStack each : items) count(took, each);
             for (FluidStack each : recipe.mFluidInputs) took.merge(key(each), (long) plenty(each.amount), Long::sum);
             for (MTEHatchInputBus bus : busses) for (ItemStack each : bus.mInventory) count(took, each, -1);
-            for (MTEHatchInput each : tanks) if (each.mFluid != null) took.merge(key(each.mFluid), (long) -each.mFluid.amount, Long::sum);
-            return new Run(multi.mMaxProgresstime, (long) USAGE.invoke(multi), took, multi.mOutputItems, multi.mOutputFluids);
+            for (MTEHatchInput each : tanks)
+                if (each.mFluid != null) took.merge(key(each.mFluid), (long) -each.mFluid.amount, Long::sum);
+            return new Run(
+                    multi.mMaxProgresstime, (long) USAGE.invoke(multi), took, multi.mOutputItems, multi.mOutputFluids);
         }
 
         /**
@@ -792,7 +984,9 @@ final class Trial {
         Run warmUp(Run last) throws ReflectiveOperationException {
             var powered = new ArrayList<IGregTechTileEntity>();
             bench.blocks.values().forEach(each -> {
-                if (each.tile instanceof IGregTechTileEntity tile && tile.getMetaTileEntity() instanceof MTEHatch hatch && !(hatch instanceof MTEHatchDynamo)) powered.add(tile);
+                if (each.tile instanceof IGregTechTileEntity tile
+                        && tile.getMetaTileEntity() instanceof MTEHatch hatch
+                        && !(hatch instanceof MTEHatchDynamo)) powered.add(tile);
             });
             long late = System.nanoTime() + LONGEST / 5;
             int same = 0;
@@ -801,7 +995,8 @@ final class Trial {
                     if (System.nanoTime() > late || warmedFor + same + i > LONGEST_WARMUP) return null;
                     for (IGregTechTileEntity each : powered) {
                         if (each.getMetaTileEntity() instanceof MTEHatchCustomFluidBase tank) {
-                            if (multi instanceof MTESteamMultiBlockBase) tank.mFluid = Materials.Steam.getGas(tank.getCapacity());
+                            if (multi instanceof MTESteamMultiBlockBase)
+                                tank.mFluid = Materials.Steam.getGas(tank.getCapacity());
                         } else each.increaseStoredEnergyUnits(each.getEUCapacity() - each.getStoredEU(), true);
                     }
                     multi.mProgresstime = i;
@@ -844,21 +1039,24 @@ final class Trial {
     /** Some keep a second list, for hatches that go in a place of their own. Every fluid goes in there too. */
     @SuppressWarnings("unchecked")
     static void moreTanks(MTEMultiBlockBase multi, List<MTEHatchInput> tanks) {
-        for (Class<?> each = multi.getClass(); each != MTEMultiBlockBase.class; each = each.getSuperclass()) try {
-            for (Field field : each.getDeclaredFields()) {
-                if (!field.getGenericType().getTypeName().endsWith("List<" + MTEHatchInput.class.getName() + ">")) continue;
-                field.setAccessible(true);
-                var list = (List<MTEHatchInput>) field.get(multi);
-                list.clear();
-                list.addAll(tanks);
+        for (Class<?> each = multi.getClass(); each != MTEMultiBlockBase.class; each = each.getSuperclass())
+            try {
+                for (Field field : each.getDeclaredFields()) {
+                    if (!field.getGenericType().getTypeName().endsWith("List<" + MTEHatchInput.class.getName() + ">"))
+                        continue;
+                    field.setAccessible(true);
+                    var list = (List<MTEHatchInput>) field.get(multi);
+                    list.clear();
+                    list.addAll(tanks);
+                }
+            } catch (LinkageError | IllegalAccessException clientOnly) {
+                // It names something that only a client has, so it stays as it is.
             }
-        } catch (LinkageError | IllegalAccessException clientOnly) {
-            // It names something that only a client has, so it stays as it is.
-        }
     }
 
     private static ItemStack steamBus() {
-        for (IMetaTileEntity each : GregTechAPI.METATILEENTITIES) if (each != null && each.getClass() == MTEHatchSteamBusInput.class) return each.getStackForm(1);
+        for (IMetaTileEntity each : GregTechAPI.METATILEENTITIES)
+            if (each != null && each.getClass() == MTEHatchSteamBusInput.class) return each.getStackForm(1);
         throw new IllegalStateException("There's no steam input bus");
     }
 
@@ -869,12 +1067,16 @@ final class Trial {
             out.put("failure", "It doesn't run " + source.map().unlocalizedName + " recipes");
             return;
         }
-        if (recipe.getMetadataOrDefault(GTRecipeConstants.EXPLODE, false) || recipe.getMetadataOrDefault(GTRecipeConstants.ON_FIRE, false)) {
+        if (recipe.getMetadataOrDefault(GTRecipeConstants.EXPLODE, false)
+                || recipe.getMetadataOrDefault(GTRecipeConstants.ON_FIRE, false)) {
             out.put("failure", "It would explode or burn");
             return;
         }
         if (recipe.mFluidInputs.length > 0 && recipe.mFluidInputs[0].amount > machine.getCapacity()) {
-            out.put("failure", "Its tank holds " + machine.getCapacity() + " L, and the recipe needs " + recipe.mFluidInputs[0].amount + " L");
+            out.put(
+                    "failure",
+                    "Its tank holds " + machine.getCapacity() + " L, and the recipe needs "
+                            + recipe.mFluidInputs[0].amount + " L");
             return;
         }
         cleanroom(machine);
@@ -883,16 +1085,17 @@ final class Trial {
             for (int slot = 0; slot < machine.mInventory.length; slot++) machine.mInventory[slot] = null;
             var before = new TreeMap<String, Long>();
             int slot = machine.getInputSlot(), end = slot + machine.mInputSlotCount;
-            for (ItemStack each : recipe.mInputs) if (Stacks.isReal(each)) {
-                boolean isCircuit = each.stackSize == 0 && machine.allowSelectCircuit();
-                int to = isCircuit ? machine.getCircuitSlot() : slot++;
-                if (to >= end && !isCircuit) {
-                    out.put("failure", "It has too few slots for that recipe");
-                    return;
+            for (ItemStack each : recipe.mInputs)
+                if (Stacks.isReal(each)) {
+                    boolean isCircuit = each.stackSize == 0 && machine.allowSelectCircuit();
+                    int to = isCircuit ? machine.getCircuitSlot() : slot++;
+                    if (to >= end && !isCircuit) {
+                        out.put("failure", "It has too few slots for that recipe");
+                        return;
+                    }
+                    machine.mInventory[to] = plenty(each);
+                    count(before, machine.mInventory[to]);
                 }
-                machine.mInventory[to] = plenty(each);
-                count(before, machine.mInventory[to]);
-            }
             FluidStack fluid = recipe.mFluidInputs.length == 0 ? null : recipe.mFluidInputs[0].copy();
             if (fluid != null) {
                 fluid.amount = plenty(fluid.amount);
@@ -903,12 +1106,18 @@ final class Trial {
             Arrays.fill(machine.mOutputItems, null);
             int result = machine.checkRecipe();
             if (result != STARTED) {
-                out.put("failure", result == NO_RECIPE ? "It can't run that recipe. Its tier may be too low" : "It has the recipe, but doesn't meet what that needs");
+                out.put(
+                        "failure",
+                        result == NO_RECIPE
+                                ? "It can't run that recipe. Its tier may be too low"
+                                : "It has the recipe, but doesn't meet what that needs");
                 return;
             }
             for (ItemStack each : machine.mInventory) count(before, each, -1);
             if (fluid != null) before.merge(key(fluid), (long) -fluid.amount, Long::sum);
-            total.add(new Run(machine.mMaxProgresstime, machine.mEUt, before, machine.mOutputItems, new FluidStack[] {machine.mOutputFluid}));
+            total.add(new Run(machine.mMaxProgresstime, machine.mEUt, before, machine.mOutputItems, new FluidStack[] {
+                machine.mOutputFluid
+            }));
         }
         // A steam machine's tank counts in units of two liters.
         total.write(machine.isSteampowered() ? 2 : 0);
@@ -933,7 +1142,9 @@ final class Trial {
             eut += run.eut;
             run.took.forEach((key, count) -> took.merge(key, count, Long::sum));
             if (run.items != null) for (ItemStack each : run.items) count(gave, each);
-            if (run.fluids != null) for (FluidStack each : run.fluids) if (each != null) gave.merge(key(each), (long) each.amount, Long::sum);
+            if (run.fluids != null)
+                for (FluidStack each : run.fluids)
+                    if (each != null) gave.merge(key(each), (long) each.amount, Long::sum);
         }
 
         /** @param steam how many liters of steam it takes for each EU, or 0 when it takes EU */
@@ -942,10 +1153,18 @@ final class Trial {
             out.put("ticks", (double) ticks / runs);
             out.put(steam > 0 ? "steam" : "eut", (double) eut * Math.max(1, steam) / runs);
             var odds = new Odds[] {new Odds(), new Odds()};
-            for (int i = 0; i < recipe.mInputs.length; i++) if (Stacks.isReal(recipe.mInputs[i])) odds[0].add(Stacks.key(recipe.mInputs[i]), recipe.mInputs[i].stackSize, recipe.getInputChance(i));
-            for (int i = 0; i < recipe.mFluidInputs.length; i++) odds[0].add(key(recipe.mFluidInputs[i]), recipe.mFluidInputs[i].amount, recipe.getFluidInputChance(i));
-            for (int i = 0; i < recipe.mOutputs.length; i++) if (Stacks.isReal(recipe.getOutput(i))) odds[1].add(Stacks.key(recipe.getOutput(i)), recipe.getOutput(i).stackSize, recipe.getOutputChance(i));
-            for (int i = 0; i < recipe.mFluidOutputs.length; i++) odds[1].add(key(recipe.mFluidOutputs[i]), recipe.mFluidOutputs[i].amount, recipe.getFluidOutputChance(i));
+            for (int i = 0; i < recipe.mInputs.length; i++)
+                if (Stacks.isReal(recipe.mInputs[i]))
+                    odds[0].add(Stacks.key(recipe.mInputs[i]), recipe.mInputs[i].stackSize, recipe.getInputChance(i));
+            for (int i = 0; i < recipe.mFluidInputs.length; i++)
+                odds[0].add(key(recipe.mFluidInputs[i]), recipe.mFluidInputs[i].amount, recipe.getFluidInputChance(i));
+            for (int i = 0; i < recipe.mOutputs.length; i++)
+                if (Stacks.isReal(recipe.getOutput(i)))
+                    odds[1].add(
+                            Stacks.key(recipe.getOutput(i)), recipe.getOutput(i).stackSize, recipe.getOutputChance(i));
+            for (int i = 0; i < recipe.mFluidOutputs.length; i++)
+                odds[1].add(
+                        key(recipe.mFluidOutputs[i]), recipe.mFluidOutputs[i].amount, recipe.getFluidOutputChance(i));
             out.put("uses", odds[0].average(took, runs, parallel));
             out.put("makes", odds[1].average(gave, runs, parallel));
             if (parallel > 0) out.put("parallel", parallel);
@@ -972,7 +1191,9 @@ final class Trial {
             counted.forEach((key, count) -> {
                 if (count <= 0) return;
                 double mine = mean.getOrDefault(key, 0.0);
-                boolean fits = times > 0 && Math.abs(count / times - mine) <= 4 * Math.sqrt(variance.getOrDefault(key, 0.0) / times) + mine * 1e-6;
+                boolean fits = times > 0
+                        && Math.abs(count / times - mine)
+                                <= 4 * Math.sqrt(variance.getOrDefault(key, 0.0) / times) + mine * 1e-6;
                 out.put(key, fits ? mine * parallel : (double) count / runs);
             });
             return out;
@@ -982,8 +1203,25 @@ final class Trial {
     /** How many of the recipe that was at once, or 0 when it uses nothing up. */
     private double parallel(Map<String, Long> took, int runs) {
         double most = 0;
-        for (int i = 0; i < recipe.mInputs.length; i++) if (Stacks.isReal(recipe.mInputs[i])) most = Math.max(most, parallel(took, runs, Stacks.key(recipe.mInputs[i]), recipe.mInputs[i].stackSize, recipe.getInputChance(i)));
-        for (int i = 0; i < recipe.mFluidInputs.length; i++) most = Math.max(most, parallel(took, runs, key(recipe.mFluidInputs[i]), recipe.mFluidInputs[i].amount, recipe.getFluidInputChance(i)));
+        for (int i = 0; i < recipe.mInputs.length; i++)
+            if (Stacks.isReal(recipe.mInputs[i]))
+                most = Math.max(
+                        most,
+                        parallel(
+                                took,
+                                runs,
+                                Stacks.key(recipe.mInputs[i]),
+                                recipe.mInputs[i].stackSize,
+                                recipe.getInputChance(i)));
+        for (int i = 0; i < recipe.mFluidInputs.length; i++)
+            most = Math.max(
+                    most,
+                    parallel(
+                            took,
+                            runs,
+                            key(recipe.mFluidInputs[i]),
+                            recipe.mFluidInputs[i].amount,
+                            recipe.getFluidInputChance(i)));
         return most;
     }
 
@@ -991,13 +1229,17 @@ final class Trial {
     private double parallel(Map<String, Long> took, int runs, String key, int count, int chance) {
         if (count == 0 || chance == 0 || chance < 10000 && !hasOnlyChances()) return 0;
         long all = 0;
-        for (ItemStack each : recipe.mInputs) if (Stacks.isReal(each) && Stacks.key(each).equals(key)) all += each.stackSize;
+        for (ItemStack each : recipe.mInputs)
+            if (Stacks.isReal(each) && Stacks.key(each).equals(key)) all += each.stackSize;
         for (FluidStack each : recipe.mFluidInputs) if (key(each).equals(key)) all += each.amount;
         return took.getOrDefault(key, 0L) * 10000.0 / chance / runs / Math.max(all, count);
     }
 
     private boolean hasOnlyChances() {
-        for (int i = 0; i < recipe.mInputs.length; i++) if (Stacks.isReal(recipe.mInputs[i]) && recipe.mInputs[i].stackSize > 0 && recipe.getInputChance(i) >= 10000) return false;
+        for (int i = 0; i < recipe.mInputs.length; i++)
+            if (Stacks.isReal(recipe.mInputs[i])
+                    && recipe.mInputs[i].stackSize > 0
+                    && recipe.getInputChance(i) >= 10000) return false;
         for (int i = 0; i < recipe.mFluidInputs.length; i++) if (recipe.getFluidInputChance(i) >= 10000) return false;
         return true;
     }
@@ -1059,7 +1301,8 @@ final class Trial {
 
     /** A perfect one, for recipes that need it. */
     private void cleanroom(Object machine) {
-        if (recipe.mSpecialValue != -200 && recipe.mSpecialValue != -300 || !(machine instanceof ICleanroomReceiver receiver)) return;
+        if (recipe.mSpecialValue != -200 && recipe.mSpecialValue != -300
+                || !(machine instanceof ICleanroomReceiver receiver)) return;
         out.put("cleanroom", true);
         receiver.setCleanroom(new ICleanroom() {
             @Override

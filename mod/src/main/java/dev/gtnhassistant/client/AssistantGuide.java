@@ -36,6 +36,7 @@ final class AssistantGuide implements Guide {
     final ResourceLocation id, pageId;
     /** Lends its tags and indexes, which come with GuideNH and not with a guide's pages. */
     private final Guide lender;
+
     private final ParsedGuidePage parsed;
     private final GuidePage compiled;
     private NavigationTree pages = new NavigationTree();
@@ -67,7 +68,9 @@ final class AssistantGuide implements Guide {
     private static Guide lender() throws Api.Refused {
         Guide own = GuideRegistry.getById(new ResourceLocation(NAME, NAME));
         if (own != null) return own;
-        return GuideRegistry.getAll().stream().findFirst().orElseThrow(() -> new Api.Refused(503, "GuideNH hasn't loaded its guides yet"));
+        return GuideRegistry.getAll().stream()
+                .findFirst()
+                .orElseThrow(() -> new Api.Refused(503, "GuideNH hasn't loaded its guides yet"));
     }
 
     /** Titles by ID, for the sidebar. */

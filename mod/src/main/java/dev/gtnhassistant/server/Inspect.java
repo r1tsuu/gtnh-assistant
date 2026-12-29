@@ -4,8 +4,8 @@ import com.google.gson.JsonObject;
 import dev.gtnhassistant.Api;
 import dev.gtnhassistant.GtnhAssistant;
 import dev.gtnhassistant.Stacks;
-import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechDeviceInformation;
+import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -62,10 +62,12 @@ final class Inspect {
 
     /** {@code dimension}, or where the player is. */
     private static WorldServer dimension(JsonObject request) throws Api.Refused {
-        if (!request.has("dimension")) return World.online(ServerHalf.text(request, "name")).getServerForPlayer();
+        if (!request.has("dimension"))
+            return World.online(ServerHalf.text(request, "name")).getServerForPlayer();
         int dimension = request.get("dimension").getAsInt();
         WorldServer world = DimensionManager.getWorld(dimension);
-        if (world == null) throw new Api.Refused(404, "Dimension " + dimension + " isn't loaded, because nobody is there");
+        if (world == null)
+            throw new Api.Refused(404, "Dimension " + dimension + " isn't loaded, because nobody is there");
         return world;
     }
 
@@ -121,17 +123,31 @@ final class Inspect {
         out.put("position", position(player));
         out.put("health", player.getHealth() + " of " + player.getMaxHealth());
         out.put("armorPoints", player.getTotalArmorValue());
-        out.put("biome", biome(player.getServerForPlayer(), floor(player.posX), floor(player.posY), floor(player.posZ)));
+        out.put(
+                "biome",
+                biome(player.getServerForPlayer(), floor(player.posX), floor(player.posY), floor(player.posZ)));
         var effects = new ArrayList<Object>();
         for (Object each : player.getActivePotionEffects()) {
             var effect = (PotionEffect) each;
             var potion = Potion.potionTypes[effect.getPotionID()];
-            effects.add(Map.of("name", potion == null ? "" + effect.getPotionID() : StatCollector.translateToLocal(potion.getName()), "level", effect.getAmplifier() + 1, "seconds", effect.getDuration() / 20));
+            effects.add(Map.of(
+                    "name",
+                    potion == null ? "" + effect.getPotionID() : StatCollector.translateToLocal(potion.getName()),
+                    "level",
+                    effect.getAmplifier() + 1,
+                    "seconds",
+                    effect.getDuration() / 20));
         }
         out.put("effects", effects);
         var target = target(player);
         if (target != null) {
-            out.put("lookingAt", Map.of("block", name(player.getServerForPlayer(), target.blockX, target.blockY, target.blockZ), "position", List.of(target.blockX, target.blockY, target.blockZ)));
+            out.put(
+                    "lookingAt",
+                    Map.of(
+                            "block",
+                            name(player.getServerForPlayer(), target.blockX, target.blockY, target.blockZ),
+                            "position",
+                            List.of(target.blockX, target.blockY, target.blockZ)));
         }
         var tag = new NBTTagCompound();
         player.writeToNBT(tag);
@@ -144,8 +160,13 @@ final class Inspect {
         var look = player.getLookVec();
         // Reading a block in a chunk that isn't loaded would load it.
         double far = 0;
-        while (far < FURTHEST_LOOK && isLoaded(player.getServerForPlayer(), floor(eyes.xCoord + look.xCoord * (far + 1)), floor(eyes.zCoord + look.zCoord * (far + 1)))) far++;
-        var hit = player.worldObj.rayTraceBlocks(eyes, eyes.addVector(look.xCoord * far, look.yCoord * far, look.zCoord * far));
+        while (far < FURTHEST_LOOK
+                && isLoaded(
+                        player.getServerForPlayer(),
+                        floor(eyes.xCoord + look.xCoord * (far + 1)),
+                        floor(eyes.zCoord + look.zCoord * (far + 1)))) far++;
+        var hit = player.worldObj.rayTraceBlocks(
+                eyes, eyes.addVector(look.xCoord * far, look.yCoord * far, look.zCoord * far));
         return hit != null && hit.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK ? hit : null;
     }
 
@@ -157,13 +178,22 @@ final class Inspect {
         var biome = world.getBiomeGenForCoords(x, z);
         boolean dry = !biome.canSpawnLightningBolt() && !biome.getEnableSnow();
         float temperature = biome.getFloatTemperature(x, y, z);
-        return Map.of("name", biome.biomeName, "temperature", temperature, "humidity", biome.rainfall, "whenItRains", dry ? "stays dry" : temperature < 0.15f ? "snows" : "rains");
+        return Map.of(
+                "name",
+                biome.biomeName,
+                "temperature",
+                temperature,
+                "humidity",
+                biome.rainfall,
+                "whenItRains",
+                dry ? "stays dry" : temperature < 0.15f ? "snows" : "rains");
     }
 
     private static ItemStack stack(WorldServer world, int x, int y, int z) {
         Block block = world.getBlock(x, y, z);
         try {
-            ItemStack picked = block.getPickBlock(new MovingObjectPosition(x, y, z, 1, Vec3.createVectorHelper(x, y, z)), world, x, y, z, null);
+            ItemStack picked = block.getPickBlock(
+                    new MovingObjectPosition(x, y, z, 1, Vec3.createVectorHelper(x, y, z)), world, x, y, z, null);
             if (Stacks.isReal(picked)) return picked;
         } catch (Throwable needsMore) {
             // Some want a player or only work on the client.
@@ -174,7 +204,8 @@ final class Inspect {
 
     static String name(WorldServer world, int x, int y, int z) {
         // Picking one gives the hull it's made of.
-        if (world.getTileEntity(x, y, z) instanceof IGregTechTileEntity base && base.getMetaTileEntity() != null) return Stacks.plain(base.getMetaTileEntity().getLocalName());
+        if (world.getTileEntity(x, y, z) instanceof IGregTechTileEntity base && base.getMetaTileEntity() != null)
+            return Stacks.plain(base.getMetaTileEntity().getLocalName());
         ItemStack stack = stack(world, x, y, z);
         return stack == null ? Block.blockRegistry.getNameForObject(world.getBlock(x, y, z)) : Stacks.name(stack);
     }
@@ -182,7 +213,10 @@ final class Inspect {
     record Spot(WorldServer world, int x, int y, int z) {
         /** Asking what's next to it would load their chunks. */
         boolean hasNeighbors() {
-            return isLoaded(world, x - 1, z) && isLoaded(world, x + 1, z) && isLoaded(world, x, z - 1) && isLoaded(world, x, z + 1);
+            return isLoaded(world, x - 1, z)
+                    && isLoaded(world, x + 1, z)
+                    && isLoaded(world, x, z - 1)
+                    && isLoaded(world, x, z + 1);
         }
     }
 
@@ -199,7 +233,8 @@ final class Inspect {
         } else {
             EntityPlayerMP player = World.online(ServerHalf.text(request, "name"));
             var target = target(player);
-            if (target == null) throw new Api.Refused(404, "They aren't looking at a block within " + FURTHEST_LOOK + " blocks");
+            if (target == null)
+                throw new Api.Refused(404, "They aren't looking at a block within " + FURTHEST_LOOK + " blocks");
             world = player.getServerForPlayer();
             x = target.blockX;
             y = target.blockY;
@@ -214,7 +249,9 @@ final class Inspect {
     static Entity someone(JsonObject request) throws Api.Refused {
         if (!request.has("id")) return World.online(ServerHalf.text(request, "name"));
         Entity entity = dimension(request).getEntityByID(request.get("id").getAsInt());
-        if (entity == null) throw new Api.Refused(404, "Nothing loaded there has the ID " + request.get("id").getAsInt());
+        if (entity == null)
+            throw new Api.Refused(
+                    404, "Nothing loaded there has the ID " + request.get("id").getAsInt());
         return entity;
     }
 
@@ -232,9 +269,16 @@ final class Inspect {
         if (stack != null) out.put("item", Stacks.key(stack));
         out.put("block", Block.blockRegistry.getNameForObject(block) + "@" + meta);
         out.put("hardness", block.getBlockHardness(world, x, y, z));
-        if (block.getHarvestTool(meta) != null) out.put("harvest", block.getHarvestTool(meta) + " level " + block.getHarvestLevel(meta));
+        if (block.getHarvestTool(meta) != null)
+            out.put("harvest", block.getHarvestTool(meta) + " level " + block.getHarvestLevel(meta));
         // A solid block is dark inside, so this is the space above it.
-        out.put("lightAbove", Map.of("block", world.getSavedLightValue(net.minecraft.world.EnumSkyBlock.Block, x, y + 1, z), "sky", world.getSavedLightValue(net.minecraft.world.EnumSkyBlock.Sky, x, y + 1, z)));
+        out.put(
+                "lightAbove",
+                Map.of(
+                        "block",
+                        world.getSavedLightValue(net.minecraft.world.EnumSkyBlock.Block, x, y + 1, z),
+                        "sky",
+                        world.getSavedLightValue(net.minecraft.world.EnumSkyBlock.Sky, x, y + 1, z)));
         out.put("openToSky", world.canBlockSeeTheSky(x, y + 1, z));
         if (spot.hasNeighbors()) out.put("redstonePower", world.getStrongestIndirectPower(x, y, z));
         out.put("biome", biome(world, x, y, z));
@@ -243,7 +287,13 @@ final class Inspect {
         if (tile instanceof IGregTechDeviceInformation device) {
             try {
                 // What the portable scanner shows.
-                if (device.isGivingInformation()) out.put("scanner", Arrays.stream(device.getInfoData()).filter(line -> line != null).map(line -> line.replaceAll("§.", "")).toList());
+                if (device.isGivingInformation())
+                    out.put(
+                            "scanner",
+                            Arrays.stream(device.getInfoData())
+                                    .filter(line -> line != null)
+                                    .map(line -> line.replaceAll("§.", ""))
+                                    .toList());
             } catch (Throwable broken) {
                 GtnhAssistant.log(Level.WARN, "A machine's scanner text can't be read", broken);
             }
@@ -272,7 +322,8 @@ final class Inspect {
             z = request.getAsJsonArray("position").get(2).getAsDouble();
         } else {
             EntityPlayerMP player = World.online(ServerHalf.text(request, "name"));
-            if (player.getServerForPlayer() != world) throw new Api.Refused(400, "The player is in another dimension, so this needs a position");
+            if (player.getServerForPlayer() != world)
+                throw new Api.Refused(400, "The player is in another dimension, so this needs a position");
             x = player.posX;
             z = player.posZ;
         }
@@ -285,17 +336,30 @@ final class Inspect {
             if (found.size() == MOST_ENTITIES) break;
             found.add(entity(entity));
         }
-        return new LinkedHashMap<>(Map.of("dimension", world.provider.dimensionId, "center", List.of(floor(x), floor(z)), "radius", radius, "entities", found));
+        return new LinkedHashMap<>(Map.of(
+                "dimension",
+                world.provider.dimensionId,
+                "center",
+                List.of(floor(x), floor(z)),
+                "radius",
+                radius,
+                "entities",
+                found));
     }
 
     private static Map<String, Object> entity(Entity entity) {
         var out = new LinkedHashMap<String, Object>();
         out.put("id", entity.getEntityId());
         String type = EntityList.getEntityString(entity);
-        out.put("type", entity instanceof EntityPlayer ? "Player" : type == null ? entity.getClass().getSimpleName() : type);
+        out.put(
+                "type",
+                entity instanceof EntityPlayer
+                        ? "Player"
+                        : type == null ? entity.getClass().getSimpleName() : type);
         out.put("name", entity.getCommandSenderName());
         out.put("position", position(entity));
-        if (entity instanceof EntityLivingBase living) out.put("health", living.getHealth() + " of " + living.getMaxHealth());
+        if (entity instanceof EntityLivingBase living)
+            out.put("health", living.getHealth() + " of " + living.getMaxHealth());
         if (entity instanceof EntityItem dropped && Stacks.isReal(dropped.getEntityItem())) {
             out.put("name", Stacks.name(dropped.getEntityItem()));
             out.put("item", Stacks.key(dropped.getEntityItem()));

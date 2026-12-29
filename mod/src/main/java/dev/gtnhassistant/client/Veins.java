@@ -46,7 +46,15 @@ final class Veins {
         var dimensions = new LinkedHashMap<Integer, String>();
         for (OreVeinPosition vein : ClientCache.instance.getAllOreVeins()) {
             if (vein.veinType == VeinType.NO_VEIN) continue;
-            veins.add(Map.of("dimension", vein.dimensionId, "chunk", List.of(vein.chunkX, vein.chunkZ), "type", vein.veinType.name, "depleted", vein.isDepleted()));
+            veins.add(Map.of(
+                    "dimension",
+                    vein.dimensionId,
+                    "chunk",
+                    List.of(vein.chunkX, vein.chunkZ),
+                    "type",
+                    vein.veinType.name,
+                    "depleted",
+                    vein.isDepleted()));
             types.add(vein.veinType.name);
             dimensions.computeIfAbsent(vein.dimensionId, DimensionNameResolver::resolve);
         }
@@ -74,7 +82,8 @@ final class Veins {
             if (!wanted.contains(mix.oreMixName)) continue;
             var heights = new LinkedHashSet<List<Integer>>();
             heights.add(List.of(mix.minY, mix.maxY));
-            for (var pair : mix.dimVeinHeights.values()) heights.add(List.of((int) pair.leftShort(), (int) pair.rightShort()));
+            for (var pair : mix.dimVeinHeights.values())
+                heights.add(List.of((int) pair.leftShort(), (int) pair.rightShort()));
             var ores = new ArrayList<String>();
             // In the order that WorldgenGTOreLayer's arguments have.
             for (IOreMaterial ore : List.of(mix.primary, mix.secondary, mix.between, mix.sporadic)) {
@@ -134,8 +143,13 @@ final class Veins {
         var veins = new ArrayList<OreVeinPosition>();
         for (JsonElement each : request.getAsJsonArray("veins")) {
             JsonArray at = each.getAsJsonArray();
-            OreVeinPosition vein = ClientCache.instance.getOreVein(at.get(0).getAsInt(), at.get(1).getAsInt(), at.get(2).getAsInt());
-            if (vein.veinType == VeinType.NO_VEIN) throw new Api.Refused(404, "There's no vein on the map at chunk " + at.get(1) + ", " + at.get(2) + " in dimension " + at.get(0) + ". Nothing was marked");
+            OreVeinPosition vein = ClientCache.instance.getOreVein(
+                    at.get(0).getAsInt(), at.get(1).getAsInt(), at.get(2).getAsInt());
+            if (vein.veinType == VeinType.NO_VEIN)
+                throw new Api.Refused(
+                        404,
+                        "There's no vein on the map at chunk " + at.get(1) + ", " + at.get(2) + " in dimension "
+                                + at.get(0) + ". Nothing was marked");
             if (!veins.contains(vein)) veins.add(vein);
         }
         int changed = 0;
@@ -197,6 +211,8 @@ final class Veins {
     }
 
     private static void inWorld() throws Api.Refused {
-        if (Minecraft.getMinecraft().theWorld == null) throw new Api.Refused(409, "The player isn't in a world, and their ore veins are only there while they play");
+        if (Minecraft.getMinecraft().theWorld == null)
+            throw new Api.Refused(
+                    409, "The player isn't in a world, and their ore veins are only there while they play");
     }
 }

@@ -31,7 +31,8 @@ interface Order {
 
         @Override
         public void sort(List<ItemStack> kinds) {
-            kinds.sort(Comparator.<ItemStack>comparingInt(kind -> Item.getIdFromItem(kind.getItem())).thenComparingInt(ItemStack::getItemDamage));
+            kinds.sort(Comparator.<ItemStack>comparingInt(kind -> Item.getIdFromItem(kind.getItem()))
+                    .thenComparingInt(ItemStack::getItemDamage));
         }
 
         @Override

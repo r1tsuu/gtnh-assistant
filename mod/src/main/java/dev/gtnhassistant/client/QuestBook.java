@@ -16,7 +16,9 @@ final class QuestBook {
     private QuestBook() {}
 
     static boolean isQuest(URI link) {
-        return link != null && Pins.HOST.equals(link.getHost()) && link.getPath().startsWith(PATH);
+        return link != null
+                && Pins.HOST.equals(link.getHost())
+                && link.getPath().startsWith(PATH);
     }
 
     /** Opens it in the quest book, where going back leads to {@code from}. @return false when the book doesn't have it */

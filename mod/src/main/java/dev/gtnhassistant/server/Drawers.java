@@ -31,7 +31,8 @@ final class Drawers {
     static String refusal(TileEntity tile, String player) {
         var drawers = (TileEntityDrawers) tile;
         // Taped shut, or framed drawers without their frame.
-        for (int i = 0; i < drawers.getDrawerCount(); i++) if (!drawers.isDrawerEnabled(i)) return "are taped shut or unfinished";
+        for (int i = 0; i < drawers.getDrawerCount(); i++)
+            if (!drawers.isDrawerEnabled(i)) return "are taped shut or unfinished";
         UUID owner = drawers.getOwner();
         return owner == null || owner.toString().equals(player) ? null : "are locked to another player";
     }
@@ -62,7 +63,8 @@ final class Drawers {
         @Override
         void write(ItemStack stack) {
             if (stack == null) drawer.setStoredItemCount(0);
-            else if (!drawer.isEmpty() && same(drawer.getStoredItemPrototype(), stack)) drawer.setStoredItemCount(stack.stackSize);
+            else if (!drawer.isEmpty() && same(drawer.getStoredItemPrototype(), stack))
+                drawer.setStoredItemCount(stack.stackSize);
             else drawer.setStoredItem(stack, stack.stackSize);
             // This also brings the slots for pipes and hoppers up to date.
             tile.markDirty();

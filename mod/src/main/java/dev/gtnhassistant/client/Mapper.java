@@ -63,16 +63,27 @@ final class Mapper {
 
     private static Land read(JsonObject from) throws IOException {
         var at = from.getAsJsonArray("at");
-        try (var in = new InflaterInputStream(new ByteArrayInputStream(Base64.getDecoder().decode(from.get("data").getAsString())))) {
-            return new Land(at.get(0).getAsInt(), at.get(1).getAsInt(), from.get("parts").getAsInt(), from.get("more").getAsInt(), in.readAllBytes());
+        try (var in = new InflaterInputStream(new ByteArrayInputStream(
+                Base64.getDecoder().decode(from.get("data").getAsString())))) {
+            return new Land(
+                    at.get(0).getAsInt(),
+                    at.get(1).getAsInt(),
+                    from.get("parts").getAsInt(),
+                    from.get("more").getAsInt(),
+                    in.readAllBytes());
         }
     }
 
     private static int some(int dimension, ArrayDeque<Land> left, List<ChunkCoordIntPair> known) throws Api.Refused {
         var game = Minecraft.getMinecraft();
         if (game.theWorld == null || game.thePlayer == null) throw new Api.Refused(409, "The player isn't in a world");
-        if (game.theWorld.provider.dimensionId != dimension) throw new Api.Refused(409, "The player isn't in dimension " + dimension + " anymore, and JourneyMap only draws the one they're in");
-        if (!JourneymapClient.getInstance().isMapping()) throw new Api.Refused(409, "JourneyMap isn't mapping right now");
+        if (game.theWorld.provider.dimensionId != dimension)
+            throw new Api.Refused(
+                    409,
+                    "The player isn't in dimension " + dimension
+                            + " anymore, and JourneyMap only draws the one they're in");
+        if (!JourneymapClient.getInstance().isMapping())
+            throw new Api.Refused(409, "JourneyMap isn't mapping right now");
         if (renderer == null) renderer = new ChunkRenderController();
         long end = System.nanoTime() + MOST_NANOS;
         int drawn = 0;
@@ -84,7 +95,11 @@ final class Mapper {
     }
 
     private static boolean one(WorldClient world, Land land, List<ChunkCoordIntPair> known) {
-        LongHashMap chunks = ReflectionHelper.getPrivateValue(ChunkProviderClient.class, (ChunkProviderClient) world.getChunkProvider(), "chunkMapping", "field_73236_b");
+        LongHashMap chunks = ReflectionHelper.getPrivateValue(
+                ChunkProviderClient.class,
+                (ChunkProviderClient) world.getChunkProvider(),
+                "chunkMapping",
+                "field_73236_b");
         long key = ChunkCoordIntPair.chunkXZ2Int(land.x, land.z);
         var there = (Chunk) chunks.getValueByKey(key);
         Chunk chunk = there;
@@ -96,11 +111,15 @@ final class Mapper {
         // The next ones look at its height, for their slopes.
         DataCache.instance().addChunkMD(seen);
         known.add(seen.getCoord());
-        // The color of grass and water comes from the world, which has to know the biome here. Nothing else runs until it's gone again.
+        // The color of grass and water comes from the world, which has to know the biome here. Nothing else runs until
+        // it's gone again.
         if (there == null) chunks.add(key, chunk);
         try {
             MapType day = MapType.day(world.provider.dimensionId);
-            return renderer.renderChunk(RegionCoord.fromChunkPos(FileHandler.getJMWorldDir(Minecraft.getMinecraft()), day, land.x, land.z), day, seen);
+            return renderer.renderChunk(
+                    RegionCoord.fromChunkPos(FileHandler.getJMWorldDir(Minecraft.getMinecraft()), day, land.x, land.z),
+                    day,
+                    seen);
         } finally {
             if (there == null) chunks.remove(key);
         }

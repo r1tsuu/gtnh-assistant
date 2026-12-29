@@ -21,6 +21,7 @@ final class Composer {
     private String text = "";
     /** The selection goes from one to the other, and is empty when they're the same. */
     private int cursor, anchor;
+
     private int width = 100;
     private int firstLine;
     private long moved;
@@ -79,7 +80,8 @@ final class Composer {
 
     /** @return what's left of a suggestion after what's typed, or null when it doesn't go on from there */
     private String rest(String suggestion) {
-        if (suggestion == null || cursor != text.length() || cursor != anchor || suggestion.length() <= text.length()) return null;
+        if (suggestion == null || cursor != text.length() || cursor != anchor || suggestion.length() <= text.length())
+            return null;
         return suggestion.regionMatches(true, 0, text, 0, text.length()) ? suggestion.substring(text.length()) : null;
     }
 
@@ -113,7 +115,8 @@ final class Composer {
             var line = lines.get(i);
             int top = y + (i - firstLine) * LINE;
             if (from < to && from <= line.end() && to > line.start) {
-                int left = across(line, from), right = to > line.end() ? across(line, line.end()) + 2 : across(line, to);
+                int left = across(line, from),
+                        right = to > line.end() ? across(line, line.end()) + 2 : across(line, to);
                 Gui.drawRect(x + left, top - 1, x + right, top + LINE - 1, SELECTED);
             }
             font().drawString(line.text, x, top, TEXT);
@@ -132,7 +135,11 @@ final class Composer {
     void click(int x, int y, boolean keepAnchor) {
         var lines = lines();
         var line = lines.get(Math.clamp(firstLine + Math.floorDiv(y, LINE), 0, lines.size() - 1));
-        move(line.start + font().trimStringToWidth(line.text, Math.max(0, x + 2)).length(), keepAnchor);
+        move(
+                line.start
+                        + font().trimStringToWidth(line.text, Math.max(0, x + 2))
+                                .length(),
+                keepAnchor);
     }
 
     private void move(int place, boolean select) {
@@ -143,7 +150,10 @@ final class Composer {
 
     private void insert(String added) {
         int from = Math.min(cursor, anchor), to = Math.max(cursor, anchor);
-        added = added.replace("\r\n", "\n").replace('\r', '\n').replace("\t", "    ").replace("§", "");
+        added = added.replace("\r\n", "\n")
+                .replace('\r', '\n')
+                .replace("\t", "    ")
+                .replace("§", "");
         added = added.substring(0, Math.clamp(LONGEST - text.length() + to - from, 0, added.length()));
         text = text.substring(0, from) + added + text.substring(to);
         move(from + added.length(), false);
@@ -211,7 +221,12 @@ final class Composer {
                 int other = at + (code == Keyboard.KEY_UP ? -1 : 1);
                 if (other < 0) move(0, shift);
                 else if (other >= lines.size()) move(text.length(), shift);
-                else move(lines.get(other).start + font().trimStringToWidth(lines.get(other).text, across(lines.get(at), cursor) + 1).length(), shift);
+                else
+                    move(
+                            lines.get(other).start
+                                    + font().trimStringToWidth(lines.get(other).text, across(lines.get(at), cursor) + 1)
+                                            .length(),
+                            shift);
             }
             case Keyboard.KEY_RETURN, Keyboard.KEY_NUMPADENTER -> insert("\n");
             default -> {

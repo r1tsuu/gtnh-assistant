@@ -67,19 +67,21 @@ final class Tinkers {
 
     static List<ToolCore> tools() {
         var out = new ArrayList<ToolCore>();
-        for (ToolRecipe recipe : ToolBuilder.instance.combos) if (!out.contains(recipe.getType()) && key(recipe.getType()) != null) out.add(recipe.getType());
+        for (ToolRecipe recipe : ToolBuilder.instance.combos)
+            if (!out.contains(recipe.getType()) && key(recipe.getType()) != null) out.add(recipe.getType());
         return out;
     }
 
     /** TGregworks adds a recipe of its own for each tool, which takes both its parts and Tinkers'. */
     private static boolean fits(ToolCore tool, int role, Item part) {
         for (ToolRecipe recipe : ToolBuilder.instance.combos) {
-            if (recipe.getType() == tool && switch (role) {
-                case 0 -> recipe.validHead(part);
-                case 1 -> recipe.validHandle(part);
-                case 2 -> recipe.validAccessory(part);
-                default -> recipe.validExtra(part);
-            }) return true;
+            if (recipe.getType() == tool
+                    && switch (role) {
+                        case 0 -> recipe.validHead(part);
+                        case 1 -> recipe.validHandle(part);
+                        case 2 -> recipe.validAccessory(part);
+                        default -> recipe.validExtra(part);
+                    }) return true;
         }
         return false;
     }
@@ -137,7 +139,8 @@ final class Tinkers {
             var roles = new ArrayList<Object>();
             for (int role = 0; role < ROLES.length; role++) {
                 Item part = usual(tool, role);
-                if (part != null) roles.add(Map.of("role", ROLES[role], "part", partName(part), "counts", counts(tool, role)));
+                if (part != null)
+                    roles.add(Map.of("role", ROLES[role], "part", partName(part), "counts", counts(tool, role)));
             }
             row.put("roles", roles);
             row.put("area", area(tool, null));
@@ -176,17 +179,19 @@ final class Tinkers {
         for (Object each : Item.itemRegistry) {
             if (!(each instanceof Item item) || !(item instanceof IToolPart)) continue;
             for (int role = 0; role < ROLES.length; role++) {
-                if (usual(tool, role) != null && fits(tool, role, item)) fitting.computeIfAbsent(item, none -> new ArrayList<>()).add(ROLES[role]);
+                if (usual(tool, role) != null && fits(tool, role, item))
+                    fitting.computeIfAbsent(item, none -> new ArrayList<>()).add(ROLES[role]);
             }
         }
 
         var ids = new ArrayList<>(TConstructRegistry.toolMaterials.keySet());
         ids.sort(null);
         var own = new HashSet<Integer>();
-        for (Item item : fitting.keySet()) for (int id : ids) {
-            ItemStack part = part(item, id);
-            if (part != null && part.hasTagCompound()) own.add(id);
-        }
+        for (Item item : fitting.keySet())
+            for (int id : ids) {
+                ItemStack part = part(item, id);
+                if (part != null && part.hasTagCompound()) own.add(id);
+            }
         Map<String, List<Object>> builder = builder(fitting.keySet());
         var fluids = new HashSet<String>();
         Map<String, List<Object>> casting = casting(fitting.keySet(), fluids);
@@ -255,13 +260,17 @@ final class Tinkers {
         var sample = new LinkedHashMap<Integer, ItemStack>();
         for (PatternBuilder.ItemKey each : PatternBuilder.instance.materials) {
             PatternBuilder.MaterialSet set = PatternBuilder.instance.materialSets.get(each.key);
-            if (set != null && each.item != null) sample.putIfAbsent(set.materialID, new ItemStack(each.item, 64, each.damage == OreDictionary.WILDCARD_VALUE ? 0 : each.damage));
+            if (set != null && each.item != null)
+                sample.putIfAbsent(
+                        set.materialID,
+                        new ItemStack(each.item, 64, each.damage == OreDictionary.WILDCARD_VALUE ? 0 : each.damage));
         }
         for (Object each : TConstructRegistry.patternPartMapping.entrySet()) {
             var entry = (Map.Entry<?, ?>) each;
             var from = (List<?>) entry.getKey();
             var part = (ItemStack) entry.getValue();
-            if (!Stacks.isReal(part) || !items.contains(part.getItem()) || !(from.get(0) instanceof IPattern kind)) continue;
+            if (!Stacks.isReal(part) || !items.contains(part.getItem()) || !(from.get(0) instanceof IPattern kind))
+                continue;
             ItemStack material = sample.get((Integer) from.get(2));
             var pattern = new ItemStack((Item) from.get(0), 1, (Integer) from.get(1));
             if (material == null) continue;
@@ -270,7 +279,8 @@ final class Tinkers {
             } catch (RuntimeException broken) {
                 continue;
             }
-            out.computeIfAbsent(Stacks.key(part), none -> new ArrayList<>()).add(Map.of("pattern", Stacks.key(pattern), "cost", kind.getPatternCost(pattern)));
+            out.computeIfAbsent(Stacks.key(part), none -> new ArrayList<>())
+                    .add(Map.of("pattern", Stacks.key(pattern), "cost", kind.getPatternCost(pattern)));
         }
         return out;
     }
@@ -281,8 +291,10 @@ final class Tinkers {
         for (PatternBuilder.ItemKey each : PatternBuilder.instance.materials) {
             PatternBuilder.MaterialSet set = PatternBuilder.instance.materialSets.get(each.key);
             // Old parts can go back in. Nobody plans a tool around that.
-            if (set == null || each.item == null || !ids.contains(set.materialID) || each.item instanceof IToolPart) continue;
-            out.computeIfAbsent(set.materialID, none -> new ArrayList<>()).add(Map.of("item", Stacks.key(new ItemStack(each.item, 1, each.damage)), "value", each.value));
+            if (set == null || each.item == null || !ids.contains(set.materialID) || each.item instanceof IToolPart)
+                continue;
+            out.computeIfAbsent(set.materialID, none -> new ArrayList<>())
+                    .add(Map.of("item", Stacks.key(new ItemStack(each.item, 1, each.damage)), "value", each.value));
         }
         return out;
     }
@@ -292,7 +304,9 @@ final class Tinkers {
         wanted.forEach(items::add);
         var out = new LinkedHashMap<String, List<Object>>();
         for (CastingRecipe recipe : TConstructRegistry.getTableCasting().getCastingRecipes()) {
-            if (!Stacks.isReal(recipe.output) || !items.contains(recipe.output.getItem()) || recipe.castingMetal == null) continue;
+            if (!Stacks.isReal(recipe.output)
+                    || !items.contains(recipe.output.getItem())
+                    || recipe.castingMetal == null) continue;
             var event = new SmelteryCastEvent.CastingTable(recipe, recipe.castingMetal);
             MinecraftForge.EVENT_BUS.post(event);
             if (event.getResult() == Event.Result.DENY) continue;
@@ -303,18 +317,25 @@ final class Tinkers {
             row.put("amount", recipe.castingMetal.amount);
             if (Stacks.isReal(recipe.cast)) row.put("cast", Stacks.key(recipe.cast));
             if (recipe.consumeCast) row.put("consumed", true);
-            out.computeIfAbsent(Stacks.key(recipe.output), none -> new ArrayList<>()).add(row);
+            out.computeIfAbsent(Stacks.key(recipe.output), none -> new ArrayList<>())
+                    .add(row);
         }
         return out;
     }
 
     private static Object melts(HashSet<String> fluids) {
         var out = new TreeMap<String, List<Object>>();
-        for (Map.Entry<ItemMetaWrapper, FluidStack> each : Smeltery.getSmeltingList().entrySet()) {
+        for (Map.Entry<ItemMetaWrapper, FluidStack> each :
+                Smeltery.getSmeltingList().entrySet()) {
             FluidStack made = each.getValue();
             Item item = each.getKey().item;
-            if (item == null || made == null || made.getFluid() == null || !fluids.contains(made.getFluid().getName()) || item instanceof IToolPart) continue;
-            out.computeIfAbsent(made.getFluid().getName(), none -> new ArrayList<>()).add(Map.of("item", Stacks.key(new ItemStack(item, 1, each.getKey().meta)), "amount", made.amount));
+            if (item == null
+                    || made == null
+                    || made.getFluid() == null
+                    || !fluids.contains(made.getFluid().getName())
+                    || item instanceof IToolPart) continue;
+            out.computeIfAbsent(made.getFluid().getName(), none -> new ArrayList<>())
+                    .add(Map.of("item", Stacks.key(new ItemStack(item, 1, each.getKey().meta)), "amount", made.amount));
         }
         return out;
     }
@@ -327,7 +348,10 @@ final class Tinkers {
     }
 
     private static boolean isTool(ItemStack stack) {
-        return Stacks.isReal(stack) && stack.getItem() instanceof ToolCore && stack.hasTagCompound() && stack.getTagCompound().hasKey(TAGS);
+        return Stacks.isReal(stack)
+                && stack.getItem() instanceof ToolCore
+                && stack.hasTagCompound()
+                && stack.getTagCompound().hasKey(TAGS);
     }
 
     /** The tools a player carries, by slot. From the save when they're offline. */
@@ -336,11 +360,15 @@ final class Tinkers {
         String name = ServerHalf.text(request, "player"), uuid = ServerHalf.text(request, "uuid");
         try {
             var inventory = World.online(name).inventory;
-            for (int slot = 0; slot < inventory.getSizeInventory(); slot++) if (isTool(inventory.getStackInSlot(slot))) out.put(slot, inventory.getStackInSlot(slot));
+            for (int slot = 0; slot < inventory.getSizeInventory(); slot++)
+                if (isTool(inventory.getStackInSlot(slot))) out.put(slot, inventory.getStackInSlot(slot));
             return out;
         } catch (Api.Refused offline) {
             if (uuid == null || !uuid.matches("[0-9a-fA-F-]{36}")) throw offline;
-            Path file = DimensionManager.getCurrentSaveRootDirectory().toPath().resolve("playerdata").resolve(uuid + ".dat");
+            Path file = DimensionManager.getCurrentSaveRootDirectory()
+                    .toPath()
+                    .resolve("playerdata")
+                    .resolve(uuid + ".dat");
             if (!Files.exists(file)) throw offline;
             try (var in = Files.newInputStream(file)) {
                 var held = CompressedStreamTools.readCompressed(in).getTagList("Inventory", 10);
@@ -380,19 +408,24 @@ final class Tinkers {
         } catch (Api.Refused offline) {
             missing = offline.getMessage();
         }
-        if (request.has("places")) for (JsonElement each : request.getAsJsonArray("places")) {
-            var at = each.getAsJsonArray();
-            int dimension = at.get(0).getAsInt(), x = at.get(1).getAsInt(), y = at.get(2).getAsInt(), z = at.get(3).getAsInt();
-            IInventory inventory = chest(dimension, x, y, z);
-            if (inventory == null) {
-                unread.add(each);
-                continue;
+        if (request.has("places"))
+            for (JsonElement each : request.getAsJsonArray("places")) {
+                var at = each.getAsJsonArray();
+                int dimension = at.get(0).getAsInt(),
+                        x = at.get(1).getAsInt(),
+                        y = at.get(2).getAsInt(),
+                        z = at.get(3).getAsInt();
+                IInventory inventory = chest(dimension, x, y, z);
+                if (inventory == null) {
+                    unread.add(each);
+                    continue;
+                }
+                for (int slot = 0; slot < inventory.getSizeInventory(); slot++) {
+                    ItemStack stack = in(inventory, slot);
+                    if (isTool(stack))
+                        out.add(described("chest:" + dimension + "," + x + "," + y + "," + z + "," + slot, stack));
+                }
             }
-            for (int slot = 0; slot < inventory.getSizeInventory(); slot++) {
-                ItemStack stack = in(inventory, slot);
-                if (isTool(stack)) out.add(described("chest:" + dimension + "," + x + "," + y + "," + z + "," + slot, stack));
-            }
-        }
         var answer = new LinkedHashMap<String, Object>();
         answer.put("tools", out);
         if (!unread.isEmpty()) answer.put("unread", unread);
@@ -415,7 +448,9 @@ final class Tinkers {
         ItemStack stack = null;
         if (ref.startsWith("slot:")) stack = carried.get(Integer.parseInt(ref.substring(5)));
         else if (ref.startsWith("chest:")) {
-            int[] at = Arrays.stream(ref.substring(6).split(",")).mapToInt(Integer::parseInt).toArray();
+            int[] at = Arrays.stream(ref.substring(6).split(","))
+                    .mapToInt(Integer::parseInt)
+                    .toArray();
             IInventory inventory = at.length == 5 ? chest(at[0], at[1], at[2], at[3]) : null;
             if (inventory != null) stack = in(inventory, at[4]);
         }
@@ -451,7 +486,8 @@ final class Tinkers {
         int level = tags.getInteger("HarvestLevel");
         for (String other : new String[] {"HarvestLevel2", "HarvestLevelHandle", "HarvestLevelExtra"}) {
             // A hammer's plates don't count here: the game goes by the head.
-            if (tags.hasKey(other)) out.merge("otherLevel", tags.getInteger(other), (a, b) -> Math.max((Integer) a, (Integer) b));
+            if (tags.hasKey(other))
+                out.merge("otherLevel", tags.getInteger(other), (a, b) -> Math.max((Integer) a, (Integer) b));
         }
         boolean waits = LevelingLogic.canBoostMiningLevel(tags);
         int boosted = waits ? level + 1 : level;
@@ -476,10 +512,14 @@ final class Tinkers {
     /** The next level that brings a modifier slot, and the XP from here to there. */
     private static void next(ItemStack stack, NBTTagCompound tags, Map<String, Object> out) {
         int level = LevelingLogic.getLevel(tags);
-        int next = Arrays.stream(Config.toolModifiersAtLevels).filter(each -> each > level && each <= Config.maxToolLevel).min().orElse(0);
+        int next = Arrays.stream(Config.toolModifiersAtLevels)
+                .filter(each -> each > level && each <= Config.maxToolLevel)
+                .min()
+                .orElse(0);
         if (next == 0) return;
         var ahead = (NBTTagCompound) tags.copy();
-        // Every level starts at none, so what a tool has over is lost. It can have more than it needs after a change, and
+        // Every level starts at none, so what a tool has over is lost. It can have more than it needs after a change,
+        // and
         // then the next bit of XP is enough.
         long needs = Math.max(1, LevelingLogic.getRequiredXp(stack, tags) - LevelingLogic.getXp(tags));
         for (int each = level + 1; each < next; each++) {
@@ -494,7 +534,8 @@ final class Tinkers {
     private static List<String> effects(NBTTagCompound tags) {
         var out = new ArrayList<String>();
         for (int i = 1; tags.hasKey("Tooltip" + i) || tags.hasKey("ModifierTip" + i); i++) {
-            String tip = Stacks.plain(tags.getString("Tooltip" + i)).strip(), more = Stacks.plain(tags.getString("ModifierTip" + i)).strip();
+            String tip = Stacks.plain(tags.getString("Tooltip" + i)).strip(),
+                    more = Stacks.plain(tags.getString("ModifierTip" + i)).strip();
             String line = tip.isEmpty() ? more : more.isEmpty() || more.equals(tip) ? tip : tip + " [" + more + "]";
             if (!line.isEmpty()) out.add(line);
         }
@@ -514,7 +555,8 @@ final class Tinkers {
             // Repairing, replacing a part and charging have no items here.
             if (each instanceof ModCreativeToolModifier || each.stacks == null || each.stacks.isEmpty()) continue;
             if (each.stacks.stream().anyMatch(stack -> !Stacks.isReal(stack))) continue;
-            if (each instanceof ItemModTypeFilter) for (ItemStack stack : each.stacks) out.add(option(each, List.of(stack), PLENTY));
+            if (each instanceof ItemModTypeFilter)
+                for (ItemStack stack : each.stacks) out.add(option(each, List.of(stack), PLENTY));
             else out.add(option(each, each.stacks, 1));
         }
         return out;
@@ -544,7 +586,16 @@ final class Tinkers {
             int count = option.items[i].stackSize == PLENTY && i < used.length ? used[i] : 1;
             // It takes nothing when one item is worth more than what's left to fill.
             if (count == 0) return null;
-            out.add(Map.of("item", Stacks.key(option.modifier.stacks.size() == items.length ? option.modifier.stacks.get(i) : option.items[i]), "name", Stacks.name(option.items[i]), "count", count));
+            out.add(Map.of(
+                    "item",
+                    Stacks.key(
+                            option.modifier.stacks.size() == items.length
+                                    ? option.modifier.stacks.get(i)
+                                    : option.items[i]),
+                    "name",
+                    Stacks.name(option.items[i]),
+                    "count",
+                    count));
         }
         return new Applied(made, out);
     }
@@ -597,13 +648,16 @@ final class Tinkers {
     /** With the same part twice, like a hammer's plates, the slot it's put in says which one it replaces. */
     private static ItemStack swapped(ItemStack tool, int role, ItemStack part) throws Api.Refused {
         var kind = (ToolCore) tool.getItem();
-        if (usual(kind, role) == null || !fits(kind, role, part.getItem())) throw new Api.Refused(400, Stacks.name(part) + " doesn't fit there");
+        if (usual(kind, role) == null || !fits(kind, role, part.getItem()))
+            throw new Api.Refused(400, Stacks.name(part) + " doesn't fit there");
         int index = 0;
-        for (int each = 0; each < role; each++) if (usual(kind, each) != null && fits(kind, each, part.getItem())) index++;
+        for (int each = 0; each < role; each++)
+            if (usual(kind, each) != null && fits(kind, each, part.getItem())) index++;
         var items = new ItemStack[3];
         items[index] = part;
         ItemStack made = ModifyBuilder.instance.modifyItem(tool, items);
-        if (made == null) throw new Api.Refused(409, "The Tool Forge refuses " + Stacks.name(part) + " as the " + ROLES[role]);
+        if (made == null)
+            throw new Api.Refused(409, "The Tool Forge refuses " + Stacks.name(part) + " as the " + ROLES[role]);
         return made;
     }
 
@@ -616,10 +670,12 @@ final class Tinkers {
         JsonArray tries = request.getAsJsonArray("tries");
         if (tries.size() > MOST_TRIES) throw new Api.Refused(400, "At most " + MOST_TRIES + " at once");
         Map<Integer, ItemStack> carried = Map.of();
-        for (JsonElement each : tries) if (each.getAsJsonObject().has("tool") && each.getAsJsonObject().get("tool").getAsString().startsWith("slot:")) {
-            carried = carried(request);
-            break;
-        }
+        for (JsonElement each : tries)
+            if (each.getAsJsonObject().has("tool")
+                    && each.getAsJsonObject().get("tool").getAsString().startsWith("slot:")) {
+                carried = carried(request);
+                break;
+            }
         List<Option> options = options();
         var out = new ArrayList<Object>();
         for (JsonElement each : tries) {
@@ -635,12 +691,14 @@ final class Tinkers {
     }
 
     /** The tool after the parts and modifiers of one try. Leaves the original alone. */
-    static ItemStack made(JsonObject wanted, Map<Integer, ItemStack> carried, List<Option> options, List<Object> added) throws Api.Refused {
+    static ItemStack made(JsonObject wanted, Map<Integer, ItemStack> carried, List<Option> options, List<Object> added)
+            throws Api.Refused {
         ItemStack tool;
         if (wanted.has("build")) {
             var parts = new ItemStack[4];
             var keys = wanted.getAsJsonArray("build");
-            for (int i = 0; i < Math.min(keys.size(), 4); i++) parts[i] = part(keys.get(i).getAsString());
+            for (int i = 0; i < Math.min(keys.size(), 4); i++)
+                parts[i] = part(keys.get(i).getAsString());
             tool = ToolBuilder.instance.buildTool(parts[0], parts[1], parts[2], parts[3], "");
             if (tool == null) throw new Api.Refused(409, "The Tool Forge makes nothing from these parts");
         } else {
@@ -650,25 +708,33 @@ final class Tinkers {
             NBTTagCompound tags = tool.getTagCompound().getCompoundTag(TAGS);
             tags.setInteger("Damage", 0);
             tags.setBoolean("Broken", false);
-            for (Map.Entry<String, JsonElement> each : wanted.getAsJsonObject("swap").entrySet()) tool = swapped(tool, role(each.getKey()), part(each.getValue().getAsString()));
+            for (Map.Entry<String, JsonElement> each :
+                    wanted.getAsJsonObject("swap").entrySet())
+                tool = swapped(tool, role(each.getKey()), part(each.getValue().getAsString()));
         }
-        if (wanted.has("add")) for (JsonElement each : wanted.getAsJsonArray("add")) {
-            String id = each.getAsString();
-            Applied applied = null;
-            boolean known = false;
-            for (Option option : options) if (applied == null && option.id.equals(id)) {
-                known = true;
-                applied = apply(tool, option);
+        if (wanted.has("add"))
+            for (JsonElement each : wanted.getAsJsonArray("add")) {
+                String id = each.getAsString();
+                Applied applied = null;
+                boolean known = false;
+                for (Option option : options)
+                    if (applied == null && option.id.equals(id)) {
+                        known = true;
+                        applied = apply(tool, option);
+                    }
+                if (!known) throw new Api.Refused(400, id + " isn't a modifier");
+                if (applied == null)
+                    throw new Api.Refused(
+                            409,
+                            slots(tool) <= 0 ? "No slot is left for " + id : "The Tool Forge refuses " + id + " here");
+                added.add(Map.of("id", id, "items", applied.items, "slots", slots(tool) - slots(applied.tool)));
+                tool = applied.tool;
             }
-            if (!known) throw new Api.Refused(400, id + " isn't a modifier");
-            if (applied == null) throw new Api.Refused(409, slots(tool) <= 0 ? "No slot is left for " + id : "The Tool Forge refuses " + id + " here");
-            added.add(Map.of("id", id, "items", applied.items, "slots", slots(tool) - slots(applied.tool)));
-            tool = applied.tool;
-        }
         return tool;
     }
 
-    private static Object attempt(JsonObject wanted, Map<Integer, ItemStack> carried, List<Option> options) throws Api.Refused {
+    private static Object attempt(JsonObject wanted, Map<Integer, ItemStack> carried, List<Option> options)
+            throws Api.Refused {
         var added = new ArrayList<Object>();
         ItemStack tool = made(wanted, carried, options, added);
         var out = new LinkedHashMap<String, Object>();

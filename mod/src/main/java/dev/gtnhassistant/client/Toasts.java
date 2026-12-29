@@ -16,6 +16,7 @@ import org.lwjgl.opengl.GL11;
 public final class Toasts {
     /** In milliseconds. */
     private static final long LASTS = 7000, SLIDE = 180;
+
     private static final int MOST = 3, WIDEST = 170, TALL = 22, MARGIN = 4;
 
     enum Mark {
@@ -54,7 +55,8 @@ public final class Toasts {
         // The resource pack may have changed since the last one.
         skin.read();
         // A second answer in the same thread, or a page sent again, takes the place of the first.
-        toasts.removeIf(old -> toast.thread != null && old.thread == toast.thread || toast.page != null && toast.page.equals(old.page));
+        toasts.removeIf(old -> toast.thread != null && old.thread == toast.thread
+                || toast.page != null && toast.page.equals(old.page));
         toasts.addFirst(toast);
         while (toasts.size() > MOST) toasts.removeLast();
     }
@@ -86,7 +88,8 @@ public final class Toasts {
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         GL11.glColor4f(1, 1, 1, 1);
-        int right = new ScaledResolution(game, game.displayWidth, game.displayHeight).getScaledWidth() - MARGIN, y = MARGIN;
+        int right = new ScaledResolution(game, game.displayWidth, game.displayHeight).getScaledWidth() - MARGIN,
+                y = MARGIN;
         for (var toast : toasts) {
             draw(toast, now, right, y);
             y += TALL + 2;
@@ -98,7 +101,9 @@ public final class Toasts {
     private void draw(Toast toast, long now, int right, int y) {
         var font = Minecraft.getMinecraft().fontRenderer;
         String text = toast.text;
-        if (font.getStringWidth(text) > WIDEST) text = font.trimStringToWidth(text, WIDEST - font.getStringWidth("...")).stripTrailing() + "...";
+        if (font.getStringWidth(text) > WIDEST)
+            text = font.trimStringToWidth(text, WIDEST - font.getStringWidth("..."))
+                            .stripTrailing() + "...";
         boolean opens = toast.thread != null || toast.page != null;
         int hint = opens && !key.isEmpty() ? font.getStringWidth(key) + 8 : 0;
         int wide = 25 + font.getStringWidth(text) + (hint == 0 ? 0 : hint + 6);

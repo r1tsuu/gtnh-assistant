@@ -35,6 +35,7 @@ final class Bench extends GTMockWorld {
     private final Set<Spot> wanting = new LinkedHashSet<>();
     /** The blocks StructureLib went to, once something asks for them. */
     private Set<Spot> seen;
+
     private int visits;
     private Spot last;
 
@@ -75,7 +76,8 @@ final class Bench extends GTMockWorld {
     /** Everywhere something was put. */
     Set<Spot> spots() {
         var out = new LinkedHashSet<Spot>();
-        for (var each : blocks.fastEntryIterable()) out.add(new Spot(each.getBlockX(), each.getBlockY(), each.getBlockZ()));
+        for (var each : blocks.fastEntryIterable())
+            out.add(new Spot(each.getBlockX(), each.getBlockY(), each.getBlockZ()));
         return out;
     }
 
@@ -188,7 +190,8 @@ final class Bench extends GTMockWorld {
 
     /** One takes itself away first, which is enough to tell. */
     @Override
-    public Explosion newExplosion(Entity by, double x, double y, double z, float strength, boolean burns, boolean breaks) {
+    public Explosion newExplosion(
+            Entity by, double x, double y, double z, float strength, boolean burns, boolean breaks) {
         return new Explosion(this, by, x, y, z, strength);
     }
 

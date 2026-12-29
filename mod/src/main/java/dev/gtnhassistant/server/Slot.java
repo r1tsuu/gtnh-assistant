@@ -47,7 +47,9 @@ abstract class Slot {
     }
 
     static boolean same(ItemStack a, ItemStack b) {
-        return a.getItem() == b.getItem() && a.getItemDamage() == b.getItemDamage() && ItemStack.areItemStackTagsEqual(a, b);
+        return a.getItem() == b.getItem()
+                && a.getItemDamage() == b.getItemDamage()
+                && ItemStack.areItemStackTagsEqual(a, b);
     }
 
     static ItemStack sized(ItemStack stack, int count) {

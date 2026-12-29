@@ -30,6 +30,7 @@ final class Watch {
     private static final int MOST_THINGS = 6, LONGEST_SECONDS = 30, MOST_CHANGES = 60_000, MOST_AT_ONCE = 2;
     /** With more than this a tick, it looks less often. */
     private static final long MOST_NANOS = 2_500_000;
+
     private static final List<Watch> RUNNING = new CopyOnWriteArrayList<>();
 
     private record Change(int tick, Object value) {}
@@ -67,10 +68,12 @@ final class Watch {
     static Object start(Api api, JsonObject request) throws Exception {
         int seconds = Math.clamp(request.has("seconds") ? request.get("seconds").getAsInt() : 10, 1, LONGEST_SECONDS);
         var watch = api.onGameThread(() -> {
-            if (RUNNING.size() >= MOST_AT_ONCE) throw new Api.Refused(429, "It's watching something already. Try again in a few seconds");
+            if (RUNNING.size() >= MOST_AT_ONCE)
+                throw new Api.Refused(429, "It's watching something already. Try again in a few seconds");
             var made = new Watch(seconds * 20);
             JsonArray asked = request.has("things") ? request.getAsJsonArray("things") : new JsonArray();
-            if (asked.size() == 0 || asked.size() > MOST_THINGS) throw new Api.Refused(400, "Give 1 to " + MOST_THINGS + " things to watch");
+            if (asked.size() == 0 || asked.size() > MOST_THINGS)
+                throw new Api.Refused(400, "Give 1 to " + MOST_THINGS + " things to watch");
             for (var each : asked) made.things.add(thing(each.getAsJsonObject()));
             RUNNING.add(made);
             return made;
@@ -101,25 +104,32 @@ final class Watch {
         if (!"block".equals(ServerHalf.text(request, "of"))) {
             Entity entity = Inspect.someone(request);
             String name = entity.getCommandSenderName();
-            if (entity instanceof EntityPlayer) return new Thing(name, out -> {
-                try {
-                    // After a death it's another object.
-                    return someone(World.online(name), out);
-                } catch (Api.Refused left) {
-                    return false;
-                }
-            });
-            return new Thing(name, out -> entity.worldObj.getEntityByID(entity.getEntityId()) == entity && someone(entity, out));
+            if (entity instanceof EntityPlayer)
+                return new Thing(name, out -> {
+                    try {
+                        // After a death it's another object.
+                        return someone(World.online(name), out);
+                    } catch (Api.Refused left) {
+                        return false;
+                    }
+                });
+            return new Thing(
+                    name, out -> entity.worldObj.getEntityByID(entity.getEntityId()) == entity && someone(entity, out));
         }
         var spot = Inspect.spot(request);
         String at = spot.x() + ", " + spot.y() + ", " + spot.z();
-        return new Thing(Inspect.name(spot.world(), spot.x(), spot.y(), spot.z()) + " at " + at, out -> block(spot, out));
+        return new Thing(
+                Inspect.name(spot.world(), spot.x(), spot.y(), spot.z()) + " at " + at, out -> block(spot, out));
     }
 
     private static boolean block(Inspect.Spot spot, Map<String, Object> out) {
         if (!Inspect.isLoaded(spot.world(), spot.x(), spot.z())) return false;
-        out.put("is", Block.blockRegistry.getNameForObject(spot.world().getBlock(spot.x(), spot.y(), spot.z())) + "@" + spot.world().getBlockMetadata(spot.x(), spot.y(), spot.z()));
-        if (spot.hasNeighbors()) out.put("redstonePower", spot.world().getStrongestIndirectPower(spot.x(), spot.y(), spot.z()));
+        out.put(
+                "is",
+                Block.blockRegistry.getNameForObject(spot.world().getBlock(spot.x(), spot.y(), spot.z())) + "@"
+                        + spot.world().getBlockMetadata(spot.x(), spot.y(), spot.z()));
+        if (spot.hasNeighbors())
+            out.put("redstonePower", spot.world().getStrongestIndirectPower(spot.x(), spot.y(), spot.z()));
         TileEntity tile = spot.world().getTileEntity(spot.x(), spot.y(), spot.z());
         if (tile == null) return true;
         var seen = Collections.<Object>newSetFromMap(new IdentityHashMap<>());
@@ -143,7 +153,8 @@ final class Watch {
         if (entity instanceof EntityLivingBase living) {
             out.put("health", living.getHealth());
             out.put("armor", living.getTotalArmorValue());
-            for (Object each : living.getActivePotionEffects()) out.put("effect/" + ((PotionEffect) each).getEffectName(), ((PotionEffect) each).getAmplifier() + 1);
+            for (Object each : living.getActivePotionEffects())
+                out.put("effect/" + ((PotionEffect) each).getEffectName(), ((PotionEffect) each).getAmplifier() + 1);
         }
         if (entity instanceof EntityPlayer player) {
             out.put("food", player.getFoodStats().getFoodLevel());
@@ -155,7 +166,8 @@ final class Watch {
 
     private void look() {
         var server = MinecraftServer.getServer();
-        tickMs.add(Math.round(server.tickTimeArray[server.getTickCounter() % server.tickTimeArray.length] / 10_000.0) / 100.0);
+        tickMs.add(Math.round(server.tickTimeArray[server.getTickCounter() % server.tickTimeArray.length] / 10_000.0)
+                / 100.0);
         if (ticks % every == 0) {
             long from = System.nanoTime();
             for (Thing each : things) if (each.gone == null) look(each);
@@ -188,7 +200,8 @@ final class Watch {
             var changes = thing.changes.computeIfAbsent(each.getKey(), key -> new ArrayList<>());
             // New later on, such as an effect or an item in a slot that had none.
             if (changes.isEmpty() && ticks > 0) changes.add(new Change(0, null));
-            if (!changes.isEmpty() && Objects.equals(changes.getLast().value, each.getValue()) || kept >= MOST_CHANGES) continue;
+            if (!changes.isEmpty() && Objects.equals(changes.getLast().value, each.getValue()) || kept >= MOST_CHANGES)
+                continue;
             changes.add(new Change(ticks, each.getValue()));
             kept++;
         }
@@ -207,7 +220,11 @@ final class Watch {
             row.put("name", thing.name);
             if (thing.gone != null) row.put("gone", thing.gone);
             var values = new LinkedHashMap<String, Object>();
-            thing.changes.forEach((key, changes) -> values.put(key, changes.stream().map(each -> java.util.Arrays.asList(each.tick, each.value)).toList()));
+            thing.changes.forEach((key, changes) -> values.put(
+                    key,
+                    changes.stream()
+                            .map(each -> java.util.Arrays.asList(each.tick, each.value))
+                            .toList()));
             row.put("values", values);
             all.add(row);
         }

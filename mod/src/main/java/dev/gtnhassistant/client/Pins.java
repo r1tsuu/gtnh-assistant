@@ -32,6 +32,7 @@ public final class Pins {
      * the text. GuideNH only takes real URLs, and nobody can own a name under .invalid.
      */
     static final String HOST = "at.invalid";
+
     private static final long LASTS = 5 * 60 * 1000;
     private static final int COLOR = 0xC79BFF, EDGE = 14, LINE = 13;
 
@@ -44,6 +45,7 @@ public final class Pins {
 
     /** Leaving a server clears them from the network's thread. */
     private final List<Pin> pins = new CopyOnWriteArrayList<>();
+
     private final List<Label> labels = new ArrayList<>();
     private final FloatBuffer buffer = BufferUtils.createFloatBuffer(16);
 
@@ -62,11 +64,14 @@ public final class Pins {
             var path = link.getPath().split("/");
             var spots = new ArrayList<Spot>();
             for (String spot : path[2].split(";")) {
-                var at = Arrays.stream(spot.split(",")).mapToInt(Integer::parseInt).toArray();
+                var at = Arrays.stream(spot.split(","))
+                        .mapToInt(Integer::parseInt)
+                        .toArray();
                 spots.add(new Spot(at[0], at[1], at[2]));
             }
             String name = link.getFragment();
-            return new Pin(name == null ? "Here" : name, Integer.parseInt(path[1]), spots, System.currentTimeMillis() + LASTS);
+            return new Pin(
+                    name == null ? "Here" : name, Integer.parseInt(path[1]), spots, System.currentTimeMillis() + LASTS);
         } catch (RuntimeException broken) {
             return null;
         }
@@ -78,7 +83,8 @@ public final class Pins {
         if (pin == null) return null;
         var spot = pin.spots.getFirst();
         String where = pin.spots.size() > 1 ? pin.spots.size() + " places" : spot.x + ", " + spot.y + ", " + spot.z;
-        return "Click to see it in the world\n" + where + ", " + (pin.dimension == dimension() ? blocks(distance(nearest(pin))) + " away" : world(pin.dimension));
+        return "Click to see it in the world\n" + where + ", "
+                + (pin.dimension == dimension() ? blocks(distance(nearest(pin))) + " away" : world(pin.dimension));
     }
 
     private static String world(int dimension) {
@@ -109,7 +115,9 @@ public final class Pins {
     }
 
     private static Spot nearest(Pin pin) {
-        return pin.spots.stream().min(Comparator.comparingDouble(Pins::distance)).orElseThrow();
+        return pin.spots.stream()
+                .min(Comparator.comparingDouble(Pins::distance))
+                .orElseThrow();
     }
 
     private static String blocks(double distance) {
@@ -125,7 +133,8 @@ public final class Pins {
         if (!(block instanceof BlockChest)) return box;
         for (int[] side : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
             int x = spot.x + side[0], z = spot.z + side[1];
-            if (world.getBlock(x, spot.y, z) == block) box = box.func_111270_a(AxisAlignedBB.getBoundingBox(x, spot.y, z, x + 1, spot.y + 1, z + 1));
+            if (world.getBlock(x, spot.y, z) == block)
+                box = box.func_111270_a(AxisAlignedBB.getBoundingBox(x, spot.y, z, x + 1, spot.y + 1, z + 1));
         }
         return box;
     }
@@ -153,13 +162,24 @@ public final class Pins {
         GL11.glLineWidth(4);
         // It pulses, so it doesn't pass for part of the block.
         float bright = 0.75f + 0.25f * (float) Math.sin(now / 250.0);
-        GL11.glColor4f((COLOR >> 16 & 255) / 255f * bright, (COLOR >> 8 & 255) / 255f * bright, (COLOR & 255) / 255f * bright, 1);
+        GL11.glColor4f(
+                (COLOR >> 16 & 255) / 255f * bright,
+                (COLOR >> 8 & 255) / 255f * bright,
+                (COLOR & 255) / 255f * bright,
+                1);
         for (Pin pin : pins) {
             if (pin.dimension != dimension()) continue;
-            for (Spot spot : pin.spots) RenderGlobal.drawOutlinedBoundingBox(box(game.theWorld, spot).expand(0.01, 0.01, 0.01).getOffsetBoundingBox(-x, -y, -z), -1);
+            for (Spot spot : pin.spots)
+                RenderGlobal.drawOutlinedBoundingBox(
+                        box(game.theWorld, spot).expand(0.01, 0.01, 0.01).getOffsetBoundingBox(-x, -y, -z), -1);
             var near = nearest(pin);
             var box = box(game.theWorld, near);
-            float[] at = through(lens, through(view, new float[] {(float) ((box.minX + box.maxX) / 2 - x), (float) (box.maxY + 0.35 - y), (float) ((box.minZ + box.maxZ) / 2 - z), 1}));
+            float[] at = through(lens, through(view, new float[] {
+                (float) ((box.minX + box.maxX) / 2 - x),
+                (float) (box.maxY + 0.35 - y),
+                (float) ((box.minZ + box.maxZ) / 2 - z),
+                1
+            }));
             float depth = Math.max(0.01f, Math.abs(at[3]));
             labels.add(new Label(pin.name + ", " + blocks(distance(near)), at[0] / depth, at[1] / depth, at[3] <= 0));
         }
@@ -177,7 +197,8 @@ public final class Pins {
 
     private static float[] through(float[] matrix, float[] point) {
         float[] out = new float[4];
-        for (int row = 0; row < 4; row++) for (int column = 0; column < 4; column++) out[row] += matrix[column * 4 + row] * point[column];
+        for (int row = 0; row < 4; row++)
+            for (int column = 0; column < 4; column++) out[row] += matrix[column * 4 + row] * point[column];
         return out;
     }
 
@@ -214,7 +235,8 @@ public final class Pins {
     }
 
     private static int[] covering(List<int[]> taken, int left, int right, int top) {
-        for (int[] other : taken) if (left < other[1] + 6 && right > other[0] - 6 && Math.abs(top - other[2]) < LINE) return other;
+        for (int[] other : taken)
+            if (left < other[1] + 6 && right > other[0] - 6 && Math.abs(top - other[2]) < LINE) return other;
         return null;
     }
 
@@ -222,9 +244,11 @@ public final class Pins {
     @SubscribeEvent
     public void use(PlayerInteractEvent event) {
         if (!event.world.isRemote || event.action != PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK) return;
-        for (Pin pin : pins) {
+        for (Pin pin : List.copyOf(pins)) {
             if (pin.dimension != event.entityPlayer.dimension) continue;
-            var left = pin.spots.stream().filter(spot -> !has(box(event.world, spot), event)).toList();
+            var left = pin.spots.stream()
+                    .filter(spot -> !has(box(event.world, spot), event))
+                    .toList();
             if (left.size() == pin.spots.size()) continue;
             pins.remove(pin);
             if (!left.isEmpty()) pins.add(new Pin(pin.name, pin.dimension, left, pin.until));
@@ -232,7 +256,12 @@ public final class Pins {
     }
 
     private static boolean has(AxisAlignedBB box, PlayerInteractEvent event) {
-        return event.x >= box.minX && event.x < box.maxX && event.y >= box.minY && event.y < box.maxY && event.z >= box.minZ && event.z < box.maxZ;
+        return event.x >= box.minX
+                && event.x < box.maxX
+                && event.y >= box.minY
+                && event.y < box.maxY
+                && event.z >= box.minZ
+                && event.z < box.maxZ;
     }
 
     @SubscribeEvent

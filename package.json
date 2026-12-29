@@ -8,6 +8,7 @@
   ],
   "type": "module",
   "scripts": {
+    "build": "bun tools/mod.ts build",
     "check": "bun run --parallel typecheck format:check lint lint:java test",
     "check:nei": "bun mcp/check-nei.ts",
     "dev": "bun install && bun tools/playground/run.ts --dev",

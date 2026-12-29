@@ -9,6 +9,57 @@ Ask Claude about GT New Horizons or your own world, and get the answer from the 
 
 Press `H` in the game and ask. It looks at your world, your recipes and your machines, so the numbers are yours.
 
+## Install
+
+You need GTNH 2.9.3 with Java 25, on Linux or a Mac, and a paid Claude plan or an API account.
+
+1. Download [gtnh-assistant.jar](https://github.com/r1tsuu/gtnh-assistant/releases/latest/download/gtnh-assistant.jar), or [build it yourself](#build-it-yourself).
+2. Put it in the `mods` folder:
+   - **Singleplayer:** your client's.
+   - **Your own server:** the server's and your client's. Both have to be on the same computer.
+3. Start the game, open your world or join the server, and press `H`.
+4. Click "Set up and sign in". It gets [Bun](https://bun.sh) and [Claude Code](https://claude.com/claude-code) if you don't have them (up to 350 MB), and opens Claude's sign-in page in your browser.
+
+![The first time: one button gets what's missing, then Claude's sign-in page opens, and the chat is ready](assets/setup.webp)
+
+The first time a question needs your base, it asks you which one it is.
+
+To update, delete the old jar and put the new one there. Your settings stay.
+
+### Build it yourself
+
+You need `git` and [Bun](https://bun.sh). The right Java is downloaded for you.
+
+```sh
+git clone https://github.com/r1tsuu/gtnh-assistant
+cd gtnh-assistant
+bun run build
+```
+
+It takes a few minutes the first time, and ends with where the jar is. Go on with step 2 above.
+
+### Run it from a checkout
+
+This is for changing the assistant, or asking from Claude Code in a terminal too. In the cloned folder, run one of these:
+
+```sh
+bun run setup                                  # finds your server and client
+bun run setup <server folder> <client folder>  # when it can't find them
+bun run setup <client folder>                  # for singleplayer
+```
+
+It puts the mod in for you, and has the game use this folder. If the game is running, it waits until you close it. To update, pull and run it again.
+
+You also need `curl` and `unzip` for this. The source code of the pack's mods downloads in the background, 400 MB and 1.4 GB on the disk, so the assistant can look up how they really work. Without a checkout, it asks before it gets that.
+
+### Where things go
+
+- Everything is in `gtnh-assistant` in the server's folder, or in `.minecraft` for singleplayer. Only Claude Code goes in your home folder, where its own installer puts it.
+- Some launchers keep the game in a sandbox that forgets your home folder, such as Prism from Flathub. In singleplayer, Claude Code and its login go in `gtnh-assistant` too then. So you sign in once for the game, and your other logins aren't touched.
+- The wiki is the only website the assistant's own tools open, and all it gets is the name of the page. To turn that off, add `"wiki": false` to `gtnh-assistant/config.json`.
+
+## What you can ask
+
 | Ask | What you get |
 | --- | --- |
 | "Why did this machine stop?" | The cause, from what the machine and everything it's connected to are doing |
@@ -66,36 +117,6 @@ It only changes something when you ask: NEI bookmarks, marks on ore veins, the i
 ![The assistant loads the chunks of the player's base](assets/chunks.webp)
 
 *"Keep my whole base loaded, also when I'm offline."*
-
-## Install
-
-1. Get [gtnh-assistant.jar](https://github.com/r1tsuu/gtnh-assistant/releases/latest/download/gtnh-assistant.jar).
-2. Put it in your client's `mods` folder, like any other mod. If you play on a server, put it in the server's too.
-3. Open your world or join the server, and press `H`.
-
-![The first time: one button gets what's missing, then Claude's sign-in page opens, and the chat is ready](assets/setup.webp)
-
-The first time, `H` opens the settings. The button there gets [Bun](https://bun.sh) and [Claude Code](https://claude.com/claude-code) if you don't have them (up to 350 MB), and opens Claude's sign-in page in your browser. You need a paid Claude plan or an API account. The first time a question needs your base, it asks you which one it is.
-
-It runs on GTNH 2.9.3 with Java 25, on Linux or a Mac. A server has to be on the same computer as your client. Everything goes in `gtnh-assistant` in the server's folder, or in `.minecraft` for singleplayer. Only Claude Code goes in your home folder, where its own installer puts it.
-
-Some launchers keep the game in a sandbox that forgets your home folder, such as Prism from Flathub. In singleplayer, Claude Code and its login go in `gtnh-assistant` too then. So you sign in once for the game, and your other logins aren't touched.
-
-To update, replace the jar wherever you put it. Your settings stay.
-
-The wiki is the only website the assistant's own tools open, and all it gets is the name of the page. To turn that off, add `"wiki": false` to `gtnh-assistant/config.json`.
-
-### From a checkout
-
-To change the assistant, or to ask from Claude Code in a terminal too, clone this repository and run:
-
-```sh
-bun run setup
-```
-
-It finds your server and client, or takes their folders (`bun run setup <server folder> <client folder>`), puts the mod in both and has the server use this folder. For singleplayer, give it only the client's: `bun run setup <client folder>`. If the game is running, it waits until you close it. The source code of the pack's mods downloads in the background, 400 MB and 1.4 GB on the disk, so the assistant can look up how they really work. Without a checkout, it asks before it gets that.
-
-You need `git`, `curl`, `unzip` and Bun for this. To update, pull and run it again.
 
 ## Use
 

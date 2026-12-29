@@ -5,7 +5,9 @@ Ask Claude about GT New Horizons or your own world, and get the answer from the 
 > [!WARNING]
 > This is very experimental. Expect bugs and breaking changes.
 
-![A new chat in the game, with questions to start from](assets/start.webp)
+![A click on a question, the steps while it works, the answer, and Tab for the next question](assets/ask.webp)
+
+*It suggests questions from what's going on around you. After an answer it guesses your next one, and Tab puts it in the box. The waiting is sped up here.*
 
 Press `H` in the game and ask. It looks at your world, your recipes and your machines, so the numbers are yours.
 
@@ -81,10 +83,6 @@ It also reads the pack's guides, the GTNH wiki and the mods' source code.
 It only changes something when you ask: NEI bookmarks, marks on ore veins, the items in your chests, your ServerUtilities homes and loaded chunks, JourneyMap waypoints, and land that you want generated. It never places blocks, makes items, runs commands or teleports you.
 
 ## What it looks like
-
-![A click on a question, the steps while it works, the answer, and Tab for the next question](assets/ask.webp)
-
-*It suggests questions from what's going on around you. After an answer it guesses your next one, and Tab puts it in the box. The waiting is sped up here.*
 
 ![A flowchart for four Large Combustion Engines on diesel, from the oil to the power](assets/flowchart.webp)
 

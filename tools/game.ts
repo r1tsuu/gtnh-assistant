@@ -5,14 +5,16 @@ import { cp, mkdir, mkdtemp, readdir, rename, rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
 type File = { file: string; url?: string; sha256?: string; sha1?: string; from?: string }
+/** With `off` it's there to pick in the game, but not on. */
+type Look = File & { off?: boolean }
 type Pack = {
   version: string
   world: { seed: number; type: string; radius: number }
   server: File
   client: File
   mods: File[]
-  resourcepacks: File[]
-  shader: File & { settings: Record<string, string> }
+  resourcepacks: Look[]
+  shader: Look & { settings: Record<string, string> }
 }
 
 const root = join(import.meta.dir, '..')
@@ -151,12 +153,12 @@ async function makeClient(pack: Pack, dir: string, jar: string) {
         continue
       }
       await cp(await cached(each), join(game, 'resourcepacks', each.file))
-      packs.push(each.file)
+      if (!each.off) packs.push(each.file)
     }
     await cp(await cached(pack.shader), join(game, 'shaderpacks', pack.shader.file))
     await setLines(join(game, 'shaderpacks', `${pack.shader.file}.txt`), pack.shader.settings)
     await setLines(join(game, 'config', 'shaders.properties'), {
-      enableShaders: 'true',
+      enableShaders: String(!pack.shader.off),
       shaderPack: pack.shader.file,
     })
     // What you change in the game later stays.

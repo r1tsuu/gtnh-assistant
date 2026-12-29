@@ -547,6 +547,8 @@ The jar comes from the newest release. [How to make one](development.md#releases
 
 The world is a real GTNH one, always from the same seed, so everyone gets the same land and a roguelike dungeon at the same spot, 100 blocks southeast of the base. Only its rooms differ. It's generated once, 700 blocks across, and each run starts from a copy. `--keep` continues in the last one instead. It's creative and peaceful, so spawners don't spawn. For other land, change `[world]` in `tools/pack.toml`.
 
+The shader and the Modernity textures are installed but off. Turn them on in the game's video settings and resource packs.
+
 While it runs, saving the mod's Java puts it into the game in one or two seconds, the playground's scenes too. Tools, the chat's rules and the skill never needed that, since each question starts them anew.
 
 - Java can't load a class twice, so each build gets a package of its own, such as `dev.gtnhassistant.r3`. `PlaygroundReload` stops everything of ours that listens to the game or has a port, and starts the new build the way the game starts a mod. So there's no mix of old and new code, and new classes, fields and routes work.

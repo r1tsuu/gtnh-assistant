@@ -31,7 +31,7 @@ file = "Textures_Patcher-1.0.8-release-93de93f.jar"
 url = "https://github.com/ModernityGTNH/Textures-Patcher/releases/download/1.0.8/Textures_Patcher-1.0.8-release-93de93f.jar"
 sha256 = "e8e0f23cacf190167832d9c6b8f36658e7e282dd64598995f7454aacbdb832b7"
 
-# From the bottom up. One without a url has no public download: put the file in .local/dev/downloads to have it too.
+# From the bottom up. With `off`, it's installed but not turned on. One without a url has no public download: put the file in .local/dev/downloads to have it too.
 [[resourcepacks]]
 file = "Realistic Sky GT New Horizons.zip"
 sha256 = "7d006f8603e014acdf8ec0d15717039c6f3f4caec50984bfe9911ae3a7ba7981"
@@ -41,6 +41,7 @@ from = "the GTNH Discord"
 file = "Modernity-29x-2d265ed.zip"
 url = "https://github.com/ModernityGTNH/Modernity-GTNH/releases/download/weekly-29x-2026-12-25/Modernity-29x-2d265ed.zip"
 sha256 = "af8cc4dee95ff99650d329e353abf10431c2fcf6d780d1124291c01d65f2b908"
+off = true
 
 [[resourcepacks]]
 file = "Glass.UI.v1.2.zip"
@@ -48,6 +49,7 @@ url = "https://github.com/S4mpsa/Glass-UI/releases/download/v1.2/Glass.UI.v1.2.z
 sha256 = "79a1ced6ee763cf417cbffa08dd431b0169bfb791611e5419ba1ebc256c4bdb9"
 
 [shader]
+off = true
 file = "ComplementaryReimagined_r5.10.zip"
 url = "https://cdn.modrinth.com/data/HVnmMxH1/versions/RKfUB9VC/ComplementaryReimagined_r5.10.zip"
 sha256 = "4a61c33c87a7febe7ce898c51ca233683cd1d9854dd8fb7b0d039c88dec2fca2"

@@ -56,6 +56,7 @@ import { chart, drawLine, turns } from './flowchart.js'
 import { flowsText, linesThrough, roles, together } from './flows.js'
 import { type Change, type Graphics, graphicsText } from './graphics.js'
 import { excerpt, Guides, plain as plainGuide, readGuides } from './guides.js'
+import { type Hud, hudText, POSITIONS, uncolored } from './hud.js'
 import { type Data, describe, outline, plain, saveFile, saveFiles } from './inspect.js'
 import { Items, ServerBook } from './items.js'
 import { crashes, crashText, logText, readLog, scrub } from './logs.js'
@@ -3575,6 +3576,105 @@ if (views)
         ...(left > 0
           ? [`${left} of yours ${left === 1 ? 'was' : 'were'} set that way already`]
           : []),
+      ].join('\n')
+    },
+  )
+
+tool(
+  'hud',
+  "What InGame Info XML shows over the player's game, such as FPS, coordinates, biome and light: each line at each position with its number, whether it's on and how large, and every tag a line can use. For changing, moving, adding or removing something on the HUD. Needs the client.",
+  {
+    find: z
+      .string()
+      .min(1)
+      .max(60)
+      .optional()
+      .describe(
+        'A word to look for in the tags, such as warp or light, for what they mean and what they are at now. Without it, you get only the names of all of them',
+      ),
+    xml: z
+      .array(z.string())
+      .max(10)
+      .optional()
+      .describe(
+        'Lines to get the XML of, such as topleft 3. Only needed to change a part of a line, since whole lines go by their number',
+      ),
+  },
+  async ({ find, xml }) =>
+    hudText(
+      await needClient(await context()).call<Hud>('hud', {
+        ...(find && { find }),
+        ...(xml?.length && { xml }),
+      }),
+      find,
+    ),
+)
+
+if (views)
+  tool(
+    'propose_hud',
+    "Put a card in the chat with a new layout for the player's HUD, what comes and goes, an Apply button, and a Preview button that shows it over their game first. Nothing changes before the player clicks Apply, and you can't do it for them. After that the card has Undo. Call hud first, for the numbers of the lines and the names of the tags. Give only what changes.",
+    {
+      title: z
+        .string()
+        .min(1)
+        .max(50)
+        .describe('What the card is for, such as: Only FPS on the HUD'),
+      positions: z
+        .array(
+          z.object({
+            at: z.enum(POSITIONS),
+            lines: z
+              .array(z.union([z.number().int().positive(), z.string().min(1).max(8000)]))
+              .max(40)
+              .describe(
+                `Everything that will be at this position, from top to bottom, so what you leave out goes away. Empty clears it. A number is a line that's there now. "topright 2" is a line from elsewhere, which stays there too unless you give that position without it. Anything else is the XML inside a new <line>, such as <str>{lightpurple}Warp: {white}{tcwarptotal}</str>. Its elements, one after another:
+<str> text, with {tag} for a tag's value and {gold}, {white} and so on for color. <var> one tag's value. <num> a number.
+<icon><str>minecraft:clock</str></icon> an item or block, with a <num> for its damage, or a texture such as thaumcraft:textures/aspects/aqua.png. find_items has the names. It goes first in the line, with a space at the start of the text after it.
+<if> a condition, what to show, and what to show otherwise. Conditions: <equal>, <greater> and <lesser> take two or more, <and>, <or> two or more conditions, <not> one.
+<op><str>ge</str> a value, then N limits, then N results, and one for otherwise: the first limit that fits gives its result, such as a color. Also gt, lt, le, eq, ne.
+<add>, <sub>, <mul>, <div>, <pct> take two. <round> takes a value and how many decimals. <concat> joins two or more into one, for in an <if>.
+<itemquantity><str>minecraft:torch</str></itemquantity> how many they carry, with a <num> for the damage. <formattedtime><str>HH:mm</str></formattedtime> the real time.`,
+              ),
+            why: z
+              .string()
+              .max(120)
+              .optional()
+              .describe("In a few plain words, only when the lines don't say it themselves"),
+          }),
+        )
+        .max(POSITIONS.length)
+        .optional(),
+      shown: z.boolean().optional().describe('Turn the whole HUD on or off'),
+      scale: z.number().int().min(1).max(20).optional().describe('How large its text is'),
+      offsets: z
+        .array(z.object({ at: z.enum(POSITIONS), x: z.number().int(), y: z.number().int() }))
+        .optional()
+        .describe(
+          'How far a position is moved from its corner or edge. Right and down are positive',
+        ),
+    },
+    async ({ title, positions, ...rest }) => {
+      const client = needClient(await context())
+      const { changes } = await client.call<{ changes: Change[] }>('hud/check', {
+        ...rest,
+        ...(positions && { positions: positions.map(({ at, lines }) => ({ at, lines })) }),
+      })
+      if (!changes.length) return "The HUD is this way already, so there's no card. Tell them."
+      await show(views, {
+        title,
+        changes: changes.map((change) => {
+          const reason = positions?.find(({ at }) => change.setting === `HUD/${at}`)?.why
+          return { ...change, ...(reason && { why: reason }) }
+        }),
+      })
+      return [
+        'The card is in the chat now, above what you write next. Nothing has changed yet: they have to click Apply.',
+        'It has this, with what each line shows right now. When one is wrong, such as <ERROR> or null, say so and make another card:',
+        ...changes.flatMap(({ name, from, to, lines = [] }) => [
+          `${name}: ${from} to ${to}`,
+          ...lines.map(uncolored),
+        ]),
       ].join('\n')
     },
   )

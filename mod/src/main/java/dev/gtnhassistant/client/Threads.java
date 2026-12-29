@@ -68,6 +68,10 @@ public final class Threads {
     /** A setting of the game the assistant would change. {@code from} and {@code to} are what the player reads. */
     static final class Change {
         String setting, value, name, from, to, why;
+        /** What's on the HUD at a position, with a plus or a minus in front of what comes and goes. Null for others. */
+        List<String> lines;
+        /** Which lines of the {@code value} are new, for the preview. */
+        List<Integer> added;
 
         Change() {}
 
@@ -128,6 +132,11 @@ public final class Threads {
 
         Map<String, String> assets() {
             return assets == null ? Map.of() : assets;
+        }
+
+        /** Whether it's about the HUD, which says nothing about FPS and can't be seen behind the chat. */
+        boolean isHud() {
+            return changes != null && changes.stream().allMatch(each -> each.setting.startsWith(Hud.PREFIX));
         }
     }
 

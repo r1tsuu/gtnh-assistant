@@ -251,6 +251,10 @@ export function describe({ name, input }: Call): string {
       return 'Looked at your settings and FPS'
     case 'propose_settings':
       return 'Put settings together'
+    case 'hud':
+      return 'Looked at your HUD'
+    case 'propose_hud':
+      return 'Put a HUD together'
     case 'explore_land':
       return 'Explored new land'
     case 'tinker_tools':

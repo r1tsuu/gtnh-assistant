@@ -84,6 +84,11 @@ public final class ClientHalf {
                         request -> api.onGameThread(
                                 () -> Map.of("changes", Graphics.check(request.getAsJsonArray("changes")))));
                 FMLCommonHandler.instance().bus().register(threads.tuner);
+                if (Loader.isModLoaded("InGameInfoXML")) {
+                    api.route("/v1/hud", request -> api.onGameThread(() -> Hud.describe(request)));
+                    api.route(
+                            "/v1/hud/check", request -> api.onGameThread(() -> Map.of("changes", Hud.check(request))));
+                }
             }
             FMLCommonHandler.instance().bus().register(pages);
             FMLCommonHandler.instance().bus().register(pages.pins);

@@ -48,7 +48,15 @@ export type Graphics = {
   settings: Setting[]
   /** Not there when Angelica's shaders are turned off in its config. */ shaders?: Shaders
 }
-export type Change = { setting: string; value: string; name: string; from: string; to: string }
+export type Change = {
+  setting: string
+  value: string
+  name: string
+  from: string
+  to: string
+  /** For a position on the HUD: what stays, comes and goes. */ lines?: string[]
+  /** Which lines of the value are new. */ added?: number[]
+}
 
 const LONGEST_ABOUT = 130
 const LONGEST_ALLOWED = 160

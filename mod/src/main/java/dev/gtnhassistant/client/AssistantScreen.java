@@ -130,6 +130,8 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
     private final Map<Threads.Part, Compiled> documents = new IdentityHashMap<>();
     /** The open thread's pictures. One that can't be read is null. */
     private final Map<Threads.Part, PictureScreen.Texture> pictures = new IdentityHashMap<>();
+    /** How the HUD would look with each card. Null when that can't be shown. */
+    private final Map<Threads.View, HudPreview> huds = new IdentityHashMap<>();
     /** The views that start as a button, and the steps, that got clicked. */
     private final Set<Threads.Part> opened = Collections.newSetFromMap(new IdentityHashMap<>());
     /** What's picked for each question that isn't sent yet. */
@@ -255,6 +257,7 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
         picking.clear();
         for (var picture : pictures.values()) if (picture != null) picture.delete();
         pictures.clear();
+        huds.clear();
     }
 
     /** Lets go of the mouse, and of the worlds the models are in. GuideNH makes those again when a model is drawn. */
@@ -1147,6 +1150,16 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
                 fontRendererObj.drawString(shorten(each.to, left + room - at), at, y, Skin.State.LIT.label());
             }
             y += 10;
+            var hud = each.lines == null ? null : hud(view);
+            if (hud != null) {
+                // As large as it is on the screen, and not as the chat's own text.
+                float pixel = Math.round(mc.displayHeight / (float) heightInGame) / (float) DisplayScale.scaleFactor();
+                y += hud.draw(each, left, y + 1, room, pixel, draw) + 3;
+            }
+            if (each.lines != null)
+                for (String line : each.lines)
+                    if (hud == null || line.startsWith("-") || line.endsWith(Hud.EMPTY))
+                        y = lines(line, left, room, y, line.startsWith("+") ? Skin.State.LIT.label() : DIM, draw);
             if (each.why != null) y = lines(each.why, left, room, y, DIM, draw);
             y += 5;
         }
@@ -1159,11 +1172,13 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
 
         int at = left;
         if (tuner.isApplying(view)) at = cardButton(tried == null ? "Applying..." : "Undoing...", at, y, draw, null);
-        else if (tried == null)
+        else if (tried == null) {
             at = cardButton("Apply", at, y, draw, isReady && !tuner.isBusy() ? () -> tuner.apply(talk, view) : null);
-        else {
+            if (view.isHud()) at = cardButton("Preview", at, y, draw, () -> previewHud(view));
+        } else {
             boolean isFree = !tuner.isBusy();
             at = cardButton("Undo", at, y, draw, isFree ? () -> tuner.undo(talk, view) : null);
+            if (view.isHud()) return y + 16 + INSET - top;
             if (tuner.isMeasuring(view)) at = cardButton("Stop measuring", at, y, draw, tuner::stopMeasuring);
             else
                 at = cardButton(
@@ -1176,9 +1191,34 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
         return y + 16 + INSET - top;
     }
 
+    private HudPreview hud(Threads.View view) {
+        if (!huds.containsKey(view)) huds.put(view, newHud(view));
+        var out = huds.get(view);
+        if (out != null) out.update(mc.displayWidth * heightInGame / mc.displayHeight, heightInGame);
+        return out;
+    }
+
+    private static HudPreview newHud(Threads.View view) {
+        try {
+            return new HudPreview(view.changes);
+        } catch (Api.Refused | IOException | LinkageError broken) {
+            GtnhAssistant.log(Level.WARN, "The HUD on a card can't be shown", broken);
+            return null;
+        }
+    }
+
+    /** Over the game, with what's there now around it. */
+    private void previewHud(Threads.View view) {
+        // A new one, since the rest of the HUD can be another by now.
+        var hud = newHud(view);
+        if (hud == null) view.problem = "This can't be shown with the HUD you have now. The game's log says why.";
+        else mc.displayGuiScreen(new HudPreview.Screen(this, hud));
+    }
+
     /** What's known about how the game runs with a card's settings. */
     private static String result(Threads.View view, Tuner tuner) {
         var tried = view.tried;
+        if (view.isHud() && tried.problem == null) return "Applied. Close the chat to see it.";
         if (tuner.isMeasuring(view)) return "Measuring. Keep the chat open and look at the same place" + dots();
         if (tried.after == null) return tried.problem == null ? "Applied." : "Applied, as far as it went.";
         String now = tried.after + " FPS now";

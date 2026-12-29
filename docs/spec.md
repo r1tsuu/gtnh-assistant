@@ -16,7 +16,7 @@ It should also handle "how do I make X", "what uses X", "where did I put X", "wh
 
 ### Not in v1
 
-- Placing or breaking blocks, making items, running commands, submitting quest tasks or claiming rewards. All it writes is NEI bookmarks, the assistant's pages, the depleted marks on VisualProspecting's map, where the items in your chests are, ServerUtilities' homes and loaded chunks, JourneyMap's waypoints, the video settings and shaders you click Apply for, and new land with its map when you ask for that. It never teleports you or gives up a claim.
+- Placing or breaking blocks, making items, running commands, submitting quest tasks or claiming rewards. All it writes is NEI bookmarks, the assistant's pages, the depleted marks on VisualProspecting's map, where the items in your chests are, ServerUtilities' homes and loaded chunks, JourneyMap's waypoints, the video settings, shaders and HUD you click Apply for, and new land with its map when you ask for that. It never teleports you or gives up a claim.
 - Blueprints or a web app.
 - Servers on another computer.
 
@@ -161,6 +161,8 @@ Each recipe gets an ID made from its content, so a choice stays valid across res
 | `/v1/multiblock` | A multiblock from one side, and each layer from above, with its blocks counted. StructureLib's example, or the blocks from `/v1/recipes/try` |
 | `/v1/graphics` | The computer, the FPS, Angelica's video settings, and a shader pack's presets and options |
 | `/v1/graphics/check` | Whether some settings can be changed that way, and what they're at. It changes nothing |
+| `/v1/hud` | The lines InGame Info XML shows, what each says now, and its tags |
+| `/v1/hud/check` | Whether the HUD can be changed that way, and what comes and goes. It changes nothing |
 | `/v1/view` | Tries out a model or some markdown for the chat, without showing it |
 | `/v1/page` | Keeps a page and tells the player with a note in the corner. The same ID replaces the old one |
 
@@ -209,6 +211,14 @@ Both picture endpoints use GuideNH, which GTNH ships, and draw off screen. Just 
 - Changes wait for the next tick. While the chat is drawn or clicked the GUI scale is the chat's own, and saving then would keep that one.
 - FPS are only counted while the chat is open, the window has focus, and the player looks at the same thing. So the 10 seconds before the click are there to compare with. Measure FPS waits until the land is drawn, then counts 5 seconds. When it's at the FPS limit, the card says so, since the numbers don't show the gain then.
 - `game_settings` has the last five cards that are applied, with their FPS, so the assistant can go on from there.
+
+**The HUD.** InGame Info XML draws it from an XML file, with up to nine positions. Each position is a setting on the same kind of card, with the XML of its lines as the value, so Apply, Undo and what stays work the same.
+
+- The assistant gives the lines a position will have, by number for the ones that are there. So it never has to read or write the pack's 900 lines of XML to add one.
+- The mod skips what it doesn't know without a word, so new lines are checked first: every element, how much is in it, and every tag.
+- The mod's own code draws the lines on the card, with their icons and values, as large as on the screen. Preview hides the chat and draws the whole new HUD over the game, where it'll be. Nothing is set for either.
+- The file in use can be a language's own or the second one its key switches to, so that's the one that changes. The first time, a copy stays next to it as `.bak`. When the mod can't load the new one, the old one goes back.
+- A line that shows a file can only be put in by hand, since it could show any file to the assistant.
 
 ### Chat
 
@@ -305,6 +315,8 @@ A gear and a chart at the bottom of the sidebar open these in place of the threa
 | `change_waypoints` | Add, change or delete them, clean up old death points, or take a change back |
 | `game_settings` | Your computer, FPS, video settings and shaders, and what earlier cards did to the FPS |
 | `propose_settings` | A card with settings and an Apply button. Only in the game's chat |
+| `hud` | What InGame Info XML shows over the game, line by line, and the tags a line can use |
+| `propose_hud` | A card with a new HUD and an Apply button. Only in the game's chat |
 | `explore_land` | Generate land nobody has been to, and put it on your JourneyMap |
 | `bookmark_recipes` | Send a planned chain to NEI |
 | `show_here` | A model, a flowchart or other markdown, right in the answer. Only in the game's chat |

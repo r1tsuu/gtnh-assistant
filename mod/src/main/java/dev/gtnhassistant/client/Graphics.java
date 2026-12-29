@@ -448,6 +448,13 @@ final class Graphics {
         var touched = new ArrayList<Video>();
         for (var each : asked.entrySet()) {
             if (isShaders(each.getKey())) continue;
+            if (each.getKey().startsWith(Hud.PREFIX)) {
+                var change = Hud.change(each.getKey(), each.getValue());
+                if (change == null) continue;
+                out.put(change.setting, new Set(change.setting, change.name, Hud.now(change.setting), change.value));
+                shown.add(change);
+                continue;
+            }
             var video = videos.get(each.getKey());
             if (video == null) {
                 problems.add("There's no setting " + each.getKey());
@@ -586,11 +593,12 @@ final class Graphics {
     // Setting them
 
     /** What a setting is at now, or null when there's no such setting anymore. */
-    static String now(Set one) throws IOException {
+    static String now(Set one) throws IOException, Api.Refused {
         return now(one.id, videos());
     }
 
-    private static String now(String id, Map<String, Video> videos) throws IOException {
+    private static String now(String id, Map<String, Video> videos) throws IOException, Api.Refused {
+        if (id.startsWith(Hud.PREFIX)) return Hud.now(id);
         if (id.equals(ON)) return "" + Iris.getIrisConfig().areShadersEnabled();
         if (id.equals(PACK)) return picked() == null ? "" : picked();
         if (!id.startsWith(OPTION))
@@ -630,6 +638,9 @@ final class Graphics {
         } else if (flags.contains(OptionFlag.REQUIRES_RENDERER_RELOAD)) game.renderGlobal.loadRenderers();
         for (var each : stores) each.save();
         String problem = setShaders(all);
+        if (problem != null) return problem;
+        var hud = all.stream().filter(each -> each.id.startsWith(Hud.PREFIX)).toList();
+        if (!hud.isEmpty()) problem = Hud.set(hud);
         if (problem != null) return problem;
         var after = videos();
         var stuck = new ArrayList<String>();

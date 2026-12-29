@@ -1,6 +1,6 @@
 ---
 name: gtnh
-description: Answer questions about GT New Horizons or the user's world with the gtnh MCP tools. Use for recipes, build costs, machine counts, what they own, where things are, quests, NEI bookmarks, pages shown in the game, moving or sorting items in chests, homes and loaded chunks, JourneyMap waypoints, maps with marks and routes, putting unvisited land on the map, the mobs around, ore veins, which planet has an ore or a fluid, biomes, Tinkers' Construct tools, the GTNH wiki, how the pack's mods work, the best graphics and shader settings for their computer, and finding out why something acts oddly, crashes or lags.
+description: Answer questions about GT New Horizons or the user's world with the gtnh MCP tools. Use for recipes, build costs, machine counts, what they own, where things are, quests, NEI bookmarks, pages shown in the game, moving or sorting items in chests, homes and loaded chunks, JourneyMap waypoints, maps with marks and routes, putting unvisited land on the map, the mobs around, ore veins, which planet has an ore or a fluid, biomes, Tinkers' Construct tools, the GTNH wiki, how the pack's mods work, the best graphics and shader settings for their computer, what's on their HUD, and finding out why something acts oddly, crashes or lags.
 ---
 
 # Answering GTNH questions
@@ -110,7 +110,22 @@ For "the best settings for my PC", low FPS, or how the game should look. `game_s
 - When they come back to it, call `game_settings` again. It says whether they applied a card, and the FPS before and after. Go a step up or down from there. Never say something is applied without seeing it there.
 - To take it back, they click Undo on the card.
 - FPS only compare at the same place, looking the same way. Their base is the best place to measure.
-- Memory, Java and other launcher settings, key bindings and other mods' configs can't be changed here.
+- Memory, Java and other launcher settings, key bindings and other mods' configs can't be changed here, except for the HUD.
+
+## The HUD
+
+The text over the game, with FPS, coordinates, biome and more, is InGame Info XML's. `hud` has every line on it by position and number, and the tags there are.
+
+1. Call `hud`. When they want something new on it, look for its tag with `find`. If there's none, the HUD can't show it: say so, and don't put something else there instead.
+2. In the game's chat, `propose_hud` puts the new layout on a card with an Apply button. Outside of it you can't change anything, so give them the XML, say which file it goes in, and that `/igi reload` loads it.
+
+- "Only X" means every other line goes, at all positions. "Add X" leaves the rest as it is, by number. Put it next to what it goes with.
+- A line often has more in it than they asked for: the FPS line has their name and ping too. For only a part of it, get its XML and make a line of its own, with the same colors.
+- Say what a tag counts only as far as `find` says it. For Thaumcraft's warp, `tcwarptotal` is permanent, normal and temporary together, without what their gear adds: that's `tcwarpequipped`.
+- Most of the pack's own lines start with an icon, so give a new one an icon too, from what it's about: an item with `find_items`, or a small texture of the mod it's from, such as `thaumcraft:textures/misc/r_warp.png` for warp.
+- The card draws the new lines as they'll look. Preview on it shows the whole HUD over their game, with sizes and places, before anything changes.
+- They only see their own HUD with the chat closed. To take a card back, they click Undo on it.
+- The file from before the first card is next to it, with `.bak` at the end. An update of the pack can put its own HUD back.
 
 ## When something acts oddly
 

@@ -17,6 +17,7 @@
 | "What should I do next?" | Your open quests, and what you have for them. Click one to open it in the quest book |
 | "Clean up my death points" | A tidy JourneyMap. It can add, move, rename and delete waypoints in every dimension |
 | "What are the best graphics settings for my PC?" | A card with settings and shader options that fit your hardware. Click Apply to use them, and Undo to go back |
+| "Only show FPS and my warp on the HUD" | A card with your new HUD as it'll look, and the same two buttons. Preview shows it over your game first |
 | "Put the land around my base on the map" | Land nobody has been to, generated and on your JourneyMap, in seconds |
 
 It also reads the pack's guides, the GTNH wiki and the mods' source code.

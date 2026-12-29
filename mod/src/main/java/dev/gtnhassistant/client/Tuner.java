@@ -230,6 +230,7 @@ public final class Tuner {
     /** The cards that were applied and weren't taken back, the last one first. For the assistant, which can't see it. */
     List<Map<String, Object>> tried() {
         return threads.applied().stream()
+                .filter(part -> !part.view.isHud())
                 .sorted(Comparator.comparingLong((Threads.Part part) -> -part.view.tried.at))
                 .limit(MOST_TRIED)
                 .map(part -> {

@@ -213,6 +213,13 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
         toEnd();
     }
 
+    /** Shows what belongs to the world that's open now, and not what was there in the last one. */
+    void arrive() {
+        show(threads.all().stream().findFirst().orElse(null));
+        composer.set("");
+        sideScroll = 0;
+    }
+
     /** @param next null for the open thread */
     private void show(Panel next) {
         if (next == panel) return;
@@ -489,7 +496,7 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
         // Behind the clip, so rows scrolled out of the well can't be clicked.
         int over = mouseY >= top && mouseY < bottom ? mouseY : Integer.MIN_VALUE;
         at = label("Threads", left, at);
-        var all = List.copyOf(threads.all());
+        var all = threads.all();
         if (all.isEmpty()) {
             fontRendererObj.drawString("None yet", left + 5, at + 3, DIM);
             at += ROW;

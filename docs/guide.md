@@ -47,6 +47,6 @@ It also reads the pack's guides, the GTNH wiki and the mods' source code.
 - Click a quest to open it in the quest book.
 - Changes to your waypoints can be undone until you close the game. New land can't: the world keeps it and gets larger. A square of 500 by 500 blocks is about 1000 chunks.
 - Ask for a page if you want to keep something. It stays in the sidebar.
-- In singleplayer, each world has its own bases. While the game is paused, answers come from the last save, and nothing can be changed. The chat itself doesn't pause it.
+- In singleplayer, each world has its own chats, pages and bases. While the game is paused, answers come from the last save, and nothing can be changed. The chat itself doesn't pause it.
 - Homes and loaded chunks need ServerUtilities, with `home` and `chunk_claiming` turned on in `serverutilities/serverutilities.cfg`, in the server's folder or your `.minecraft`. The pack ships with both off.
 - Stay near your chests while it sorts or moves things. Moves can be undone, sorting can't.

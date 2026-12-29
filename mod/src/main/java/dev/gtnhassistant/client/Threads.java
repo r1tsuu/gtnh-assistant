@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
@@ -145,6 +146,8 @@ public final class Threads {
         String id, title;
         /** Claude Code's ID for the conversation, once there is one. */
         String session;
+        /** The singleplayer world it's about, by its folder in {@code saves}. Null for a server. */
+        String world;
 
         long updated;
         List<Turn> turns = new ArrayList<>();
@@ -202,10 +205,22 @@ public final class Threads {
         }
     }
 
-    /** Newest first. */
+    /** The ones about the world that's open, newest first. */
     List<Talk> all() {
-        talks.sort(Comparator.comparingLong((Talk talk) -> talk.updated).reversed());
-        return talks;
+        return talks.stream()
+                .filter(Threads::isHere)
+                .sorted(Comparator.comparingLong((Talk talk) -> talk.updated).reversed())
+                .toList();
+    }
+
+    static boolean isHere(Talk talk) {
+        return Objects.equals(talk.world, world());
+    }
+
+    /** The singleplayer world that's open, by its folder in {@code saves}. Null on a server. */
+    static String world() {
+        var own = Minecraft.getMinecraft().getIntegratedServer();
+        return own == null ? null : own.getFolderName();
     }
 
     Talk byId(String id) {
@@ -218,6 +233,7 @@ public final class Threads {
         if (untitled) {
             talk = new Talk();
             talk.id = UUID.randomUUID().toString();
+            talk.world = world();
             String line = question.strip().replaceAll("\\s+", " ");
             talk.title = line.length() > LONGEST_TITLE ? line.substring(0, LONGEST_TITLE - 3) + "..." : line;
             talks.add(talk);
@@ -336,8 +352,8 @@ public final class Threads {
 
     /** Which server or singleplayer world answers. Each can have its own login, and is about something else. */
     String place() {
-        var own = Minecraft.getMinecraft().getIntegratedServer();
-        return serverPort.getAsInt() + (own == null ? "" : " " + own.getFolderName());
+        String world = world();
+        return serverPort.getAsInt() + (world == null ? "" : " " + world);
     }
 
     /** Has it look again, for when it couldn't before. */

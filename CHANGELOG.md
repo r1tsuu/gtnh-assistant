@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.2
+
+- Each singleplayer world has its own chats and pages now. The ones you already have are shown on servers.
+- When the sign-in page doesn't open, there's a button to copy its link.
+
 ## 0.1.0-alpha.1
 
 **First alpha.** Press `H` in GT New Horizons and ask Claude about the game or your own world.

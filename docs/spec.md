@@ -68,7 +68,7 @@ The client runs the world, so it runs the server half too, from when a world ope
 - **Ports.** A server on the same computer may have 25590. Then the singleplayer half takes a free one. The client asks for the port each time, and `config.json` gets it with the next question.
 - **Worlds.** Without a `server.properties`, the world is the one in `saves` that was opened last. Each question also says which one is open, so that wins. Its map is in JourneyMap's `sp` folder, by the world's folder name.
 - **Pausing.** The game's thread stands still while the menu is open, so requests end after 1.5 seconds with an error that says so. The game saves when it pauses, and the tools that can read the save do that then. The chat's screens don't pause it.
-- **Threads.** Claude Code keeps a conversation where it ran. A thread that goes on in a world whose program is elsewhere starts a new one, with what was said before in front.
+- **Threads.** Claude Code keeps a conversation where it ran. A thread that goes on with a program that's elsewhere, such as after changing where the server runs, starts a new one, with what was said before in front.
 - **Sandboxes.** Prism's Flatpak gives the game a home folder in memory, which is gone when it closes. When the home folder is on `tmpfs`, and the player hasn't let the launcher into their `~/.claude`, `Program` starts everything with `gtnh-assistant/.local/home` as its home and without the `XDG_*_HOME` variables, which point elsewhere. Claude Code gets installed and signed in there, and the settings say that this login is only for the game.
 - There's no `git` in there. Sources come as archives of the same commits, and plain `grep` searches them.
 
@@ -227,7 +227,7 @@ The client sends each question to the server half's `/v1/chat`, with its own tok
 - `chat.ts` splits the answer into parts and holds back markdown that isn't finished. The mod compiles each part as a GuideNH document of its own, so finished ones never change. A part GuideNH can't read is shown as plain text.
 - Only someone who can read files of the player's own has a token, so other players can't use the owner's account.
 - Places are links. Claude writes `[Armor and tools](at:100,64,200)`, `reply.ts` turns that into a URL on `at.invalid`, a name nobody can own, and the mod's `Pins` takes it from there. It outlines the blocks through walls, like FindIt's `T`, with the link's text and the distance over them, or at the screen's edge when they're out of view. A pin goes once the player uses the block, leaves the server, or after five minutes. Nothing is sent to the server.
-- Threads are JSON files in the client's config folder.
+- Threads are JSON files in the client's config folder. One from a singleplayer world has that world's folder name in it, and only shows up there. The ones without are from servers, which share a list, as they do with bases. Pages are the same, with a folder for each world.
 - When Claude can't answer, the chat says why in words that make sense in the game, with a button to try again. `explain` in `claude.ts` goes by the kind of error Claude Code gives. A spent limit says when it's over. While Claude Code tries again by itself, the chat says so.
 
 ### Settings and usage

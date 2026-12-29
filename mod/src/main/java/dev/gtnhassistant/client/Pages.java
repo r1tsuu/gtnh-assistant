@@ -33,6 +33,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
@@ -61,6 +62,8 @@ public final class Pages {
     private final Path folder;
     /** The last one sent or opened. Only the game's thread touches these. */
     private AssistantGuide guide;
+    /** That one's file, since two worlds can have a page with the same ID. */
+    private Path guideFile;
     /** The ID of the page to open next tick. */
     private String opening;
 
@@ -72,6 +75,8 @@ public final class Pages {
     final Pins pins;
 
     private AssistantScreen chat;
+    /** The {@link Threads#world} it was last open in. */
+    private String chatWorld;
     /** Opens the chat. Players change it in the game's controls. */
     private final KeyBinding key =
             new KeyBinding("key.gtnhassistant.chat", Keyboard.KEY_H, "key.categories.gtnhassistant");
@@ -100,6 +105,7 @@ public final class Pages {
         return api.onGameThread(() -> {
             save(page);
             guide = made;
+            guideFile = file(page.id);
             var game = Minecraft.getMinecraft();
             boolean open = game.currentScreen instanceof PageScreen screen && screen.page.id.equals(page.id);
             if (open) game.displayGuiScreen(screen());
@@ -279,7 +285,10 @@ public final class Pages {
         String id = opening;
         opening = null;
         try {
-            if (guide == null || !guide.page.id.equals(id)) guide = new AssistantGuide(load(id));
+            if (!file(id).equals(guideFile)) {
+                guide = new AssistantGuide(load(id));
+                guideFile = file(id);
+            }
             Minecraft.getMinecraft().displayGuiScreen(screen());
         } catch (Exception | LinkageError broken) {
             // GuideNH's insides change between versions, and that mustn't take the game down.
@@ -291,7 +300,11 @@ public final class Pages {
     /** @param thread the one to show, or null for the one that was open last */
     private void chat(Threads.Talk thread) {
         if (chat == null) chat = new AssistantScreen(threads, this, settings, sounds);
-        if (thread != null) chat.show(thread);
+        String world = Threads.world();
+        if (!Objects.equals(world, chatWorld)) chat.arrive();
+        chatWorld = world;
+        // It can be from the world they just left.
+        if (thread != null && Threads.isHere(thread)) chat.show(thread);
         Minecraft.getMinecraft().displayGuiScreen(chat);
     }
 
@@ -314,19 +327,26 @@ public final class Pages {
         return new PageScreen(guide, from, this::openSoon);
     }
 
+    /** Each singleplayer world has its own pages. */
+    private Path folder() {
+        String world = Threads.world();
+        return world == null ? folder : folder.resolve("saves").resolve(world);
+    }
+
     private Path file(String id) {
-        return folder.resolve(id + ".json");
+        return folder().resolve(id + ".json");
     }
 
     private void save(Page page) throws IOException {
-        Files.createDirectories(folder);
-        Path half = folder.resolve(page.id + ".part");
+        Files.createDirectories(folder());
+        Path half = folder().resolve(page.id + ".part");
         Files.writeString(half, GSON.toJson(page));
         Files.move(half, file(page.id), StandardCopyOption.REPLACE_EXISTING);
     }
 
     /** Newest first. */
     private List<String> ids() throws IOException {
+        Path folder = folder();
         if (!Files.isDirectory(folder)) return List.of();
         var changed = new HashMap<String, FileTime>();
         try (var files = Files.newDirectoryStream(folder, "*.json")) {

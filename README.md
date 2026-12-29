@@ -47,6 +47,10 @@ It only changes something when you ask: NEI bookmarks, marks on ore veins, the i
 
 *Click a machine or a chest in an answer to see where it is.*
 
+![A mining trip on a map, with three numbered stops and arrows between them](assets/trip.webp)
+
+*"Plan a mining trip to 3 good veins for LV, on a map." Maps can have item icons, routes, areas and notes on them.*
+
 [More of what it can do, and how the chat works](docs/guide.md)
 
 ## Good to know

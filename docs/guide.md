@@ -18,10 +18,6 @@
 
 It also reads the pack's guides, the GTNH wiki and the mods' source code.
 
-![A mining trip on a map, with three numbered stops and arrows between them](../assets/trip.webp)
-
-*"Plan a mining trip to 3 good veins for LV, on a map." Maps can have item icons, routes, areas and notes on them.*
-
 ![A click on a quest in an answer opens it in the quest book, and Back returns to the chat](../assets/quest.webp)
 
 *Click a quest to open it in the quest book.*

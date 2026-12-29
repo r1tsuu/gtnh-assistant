@@ -1,4 +1,4 @@
-# gtnh-assistant
+# GTNH Assistant
 
 Ask Claude about GT New Horizons or your own world, and get the answer from the running game.
 

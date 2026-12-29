@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0-alpha.1
+
+**First alpha.** Press `H` in GT New Horizons and ask Claude about the game or your own world.
+
+- Works in singleplayer, and on your own server when it's on the same computer as your client.
+- Needs GTNH 2.9.3 with Java 25, and a paid Claude plan or an API account.
+- Expect bugs and breaking changes.
+- Only tested on Linux. Mac and Windows should work, but nobody has tried them. On Windows it can't look things up in the mods' source code yet.
+
+**To install:** put the jar in your client's `mods` folder, and in the server's if you have one. Then press `H` and click "Set up and sign in".

@@ -24,13 +24,13 @@ The version comes from git, as in GTNH's own mods. It's the last tag, and a buil
 
 It's at the bottom of the chat's settings, in orange when it isn't a release.
 
-To make a release, push what goes in it, then:
+To make a release, write what's new for players in [CHANGELOG.md](../CHANGELOG.md), under a heading with the version. Two to five lines is enough: what's new, what's fixed, and what they have to do. Push that, then:
 
 ```sh
 gh workflow run mod.yml -f version=0.1.0-alpha.2
 ```
 
-The Actions page has a button for it too. That builds the jar, and makes the tag and the release with the commits since the last one. It stops if that version is already out.
+The Actions page has a button for it too. That builds the jar, and makes the tag and the release, with that text and the commits since the last one. It stops if that version is already out, or isn't in the changelog.
 
 The numbers are [semantic](https://semver.org). It's `alpha.2` and so on for as long as this is experimental. After `0.1.0`, a fix is `0.1.1`, and a new feature or something that breaks is `0.2.0`.
 

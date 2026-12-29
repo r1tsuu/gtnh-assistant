@@ -1,4 +1,4 @@
-# Makes a release: the jar, the tag and what changed. It only runs when somebody starts it, on the Actions page or with
+# Makes a release: the jar, the tag and the version's part of CHANGELOG.md. It only runs when somebody starts it, on the Actions page or with
 # `gh workflow run mod.yml -f version=0.1.0-alpha.2`.
 name: Mod
 
@@ -36,6 +36,11 @@ jobs:
             echo "::error::$VERSION is already out"
             exit 1
           fi
+          awk -v title="## $VERSION" '$0 == title { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::CHANGELOG.md has nothing under ## $VERSION. Write what's new there first"
+            exit 1
+          fi
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
@@ -44,12 +49,13 @@ jobs:
         run: bun tools/mod.ts build
       - name: Release
         run: |
-          {
-            echo 'Put the jar in the `mods` folder of your client, and of the server if you play on your own. Delete the old one first.'
-            if last=$(git describe --tags --abbrev=0 2> /dev/null); then
-              printf '\n## Since %s\n\n' "$last"
+          if last=$(git describe --tags --abbrev=0 2> /dev/null); then
+            {
+              printf '\n**To update:** delete the old jar from `mods` and put this one there. Your settings stay.\n'
+              printf '\n<details><summary>Every commit since %s</summary>\n\n' "$last"
               git log --no-merges --format='- %s' "$last..HEAD"
-            fi
-          } > notes.md
+              printf '\n</details>\n'
+            } >> notes.md
+          fi
           gh release create "$VERSION" "mod/build/libs/gtnh-assistant-$VERSION.jar" \
             --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md --latest

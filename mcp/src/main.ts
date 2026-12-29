@@ -49,7 +49,7 @@ import {
   nearSpawn,
   patchesText,
 } from './claims.js'
-import { type Base, changeConfig, type Config, ownWorld, readConfig, version } from './config.js'
+import { type Base, changeConfig, type Config, ownWorld, readConfig } from './config.js'
 import { buildRows, drawMultiblock, drawPlan, pictures, type Structure } from './diagrams.js'
 import { findDungeons } from './dungeons.js'
 import { chart, drawLine, turns } from './flowchart.js'
@@ -177,10 +177,8 @@ const needClient = ({ client }: Context): Half => {
   return client
 }
 
-const mcp = new McpServer(
-  { name: 'gtnh-assistant', version: version() },
-  { instructions: INSTRUCTIONS },
-)
+// It has to have a version, and the real one is the mod's.
+const mcp = new McpServer({ name: 'gtnh-assistant', version: '0' }, { instructions: INSTRUCTIONS })
 
 type Drawn = { title: string; picture: Picture; text: string; onlyYou?: boolean }
 

@@ -14,10 +14,25 @@ Save a change to the mod's Java while it runs, and it's in the game a second or 
 
 ## Releases
 
-The version is in `mod/build.gradle` and nowhere else. It's [semantic](https://semver.org): `0.1.0-alpha.1`, then `alpha.2` and so on for as long as this is experimental. After `0.1.0`, a fix is `0.1.1`, and a new feature or something that breaks is `0.2.0`.
+The version comes from git, as in GTNH's own mods. It's the last tag, and a build of anything newer says so:
 
-1. Raise the version, commit and push.
-2. Start the build with `gh workflow run mod.yml`, or on the Actions page. It makes the release `v` and the version, with the jar and the commits since the one before. It stops if that version is already out.
+| Version | What it is |
+| --- | --- |
+| `0.1.0-alpha.1` | The release |
+| `0.1.0-alpha.1-main.3+81838df123` | Three commits after it, on `main` |
+| `0.1.0-alpha.1-main.3+81838df123-dirty` | That, with changes that aren't committed |
+
+It's at the bottom of the chat's settings, in orange when it isn't a release.
+
+To make a release, push what goes in it, then:
+
+```sh
+gh workflow run mod.yml -f version=0.1.0-alpha.2
+```
+
+The Actions page has a button for it too. That builds the jar, and makes the tag and the release with the commits since the last one. It stops if that version is already out.
+
+The numbers are [semantic](https://semver.org). It's `alpha.2` and so on for as long as this is experimental. After `0.1.0`, a fix is `0.1.1`, and a new feature or something that breaks is `0.2.0`.
 
 GitHub leaves pre-releases out of its link to the latest release, so the alphas aren't marked as one.
 

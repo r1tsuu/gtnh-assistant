@@ -30,7 +30,7 @@ import { World } from '../../mcp/src/world.js'
 import { game, once, PLAYER, PORT, PORTS, startClient, withLines } from '../game.js'
 import { isRunning } from '../games.js'
 import { jdk } from '../jdk.js'
-import { built, NAME, OUR_JAR } from '../mod.js'
+import { NAME, newest, OUR_JAR } from '../mod.js'
 
 const WORLD = 'GTNHAssistantPlayground'
 const MOD = 'gtnh-assistant-playground.jar'
@@ -88,7 +88,7 @@ const same = (a: unknown, b: unknown) => Bun.deepEquals(a, b)
 
 const copy = join(here, 'mod')
 /** Both mods in one, which is how a new build gets into a running game. */
-const together = join(copy, 'build/libs', basename(built()))
+const together = () => newest(join(copy, 'build/libs'))
 
 /** Builds the mod along with the playground's classes, which use its insides. */
 async function buildTogether(task: string) {
@@ -127,7 +127,7 @@ async function buildMods() {
   await rm(classes, { recursive: true, force: true })
   await mkdir(classes, { recursive: true })
   const jar = join(here, MOD)
-  await $`${join(home, 'bin', 'jar')} xf ${together}`.cwd(classes)
+  await $`${join(home, 'bin', 'jar')} xf ${await together()}`.cwd(classes)
   await rm(jar, { force: true })
   const mine = (await readdir(classes, { recursive: true })).filter((name) =>
     /(playground\/.*|Playground[^/]*)\.class$/.test(name),
@@ -142,7 +142,7 @@ async function install(): Promise<boolean> {
     for (const old of (await readdir(mods)).filter((name) => OUR_JAR.test(name)))
       await rm(join(mods, old))
     for (const [from, name] of [
-      [built(), NAME],
+      [await newest(), NAME],
       [join(here, MOD), MOD],
     ] as const)
       await cp(from, join(mods, name))
@@ -349,11 +349,12 @@ async function reloading(
       ([name]) =>
         parts.has('both') || parts.has(name) || (name === 'server' && parts.has('playground')),
     )
+    const jar = await together()
     const results = await Promise.all(
       halves.map(async ([name, tools, half]) => {
         try {
           const { build } = await tools.call<{ build: number }>('play/reload', {
-            jar: together,
+            jar,
             folder: join(hot, name),
           })
           for (let i = 0; i < 100; i++) {

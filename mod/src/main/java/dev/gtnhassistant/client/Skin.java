@@ -20,6 +20,7 @@ final class Skin {
             SOFT = 0xFFBDBDBD,
             DIM = 0xFF8C8C8C,
             BLUE = 0xFF62A8F8,
+            ORANGE = 0xFFE8A34C,
             RED = 0xFFF08A8A,
             LINE = 0x40FFFFFF;
     /** What Minecraft writes on its buttons, and on one with the mouse over it. */

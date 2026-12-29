@@ -12,7 +12,7 @@ cd gtnh-assistant
 bun run build
 ```
 
-It takes a few minutes the first time, and ends with where the jar is. Go on with [step 2](../README.md#install). To update, pull and build again, and delete the old jar first: this one has another name than the download.
+It takes a few minutes the first time, and ends with where the jar is. Go on with [step 2](../README.md#install). To update, pull and build again, and delete the old jar first, since the new one has another name.
 
 ## Run it from a checkout
 

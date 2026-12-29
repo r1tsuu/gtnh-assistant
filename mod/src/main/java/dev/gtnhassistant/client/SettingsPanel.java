@@ -52,7 +52,10 @@ final class SettingsPanel extends Panel {
                 wide,
                 y,
                 draw);
-        return text("GTNH Assistant " + Tags.VERSION, x, wide, y + 8, Skin.DIM, draw) + 4;
+        // A release is only a number. With more after it, somebody built it from newer code.
+        boolean isReleased = Tags.VERSION.matches("[\\d.]+(-(alpha|beta|rc)\\.\\d+)?");
+        String version = "GTNH Assistant " + Tags.VERSION + (isReleased ? "" : ", a development build");
+        return text(version, x, wide, y + 8, isReleased ? Skin.DIM : Skin.ORANGE, draw) + 4;
     }
 
     private int account(int x, int wide, int y, boolean draw) {

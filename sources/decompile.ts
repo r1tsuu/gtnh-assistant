@@ -145,7 +145,8 @@ async function minecraftJar({ minecraft }: Tools): Promise<string> {
       console.log(`running the mod's ${minecraft.task}`)
       await $`sh gradlew --console=plain --quiet --no-daemon ${minecraft.task}`
         .cwd(mod)
-        .env({ ...process.env, JAVA_HOME: await jdk() })
+        // Without git, it can't tell which version this is. That makes no difference here.
+        .env({ ...process.env, JAVA_HOME: await jdk(), VERSION: '0' })
         .quiet()
     }
     await reflink(built, part)

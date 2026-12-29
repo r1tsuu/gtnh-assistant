@@ -3,9 +3,7 @@ plugins {
 }
 
 group = 'dev.gtnhassistant'
-// The only place that has it. The rest reads it here, and a release gets it as its tag.
-version = '0.1.0-alpha.1'
-ext.modVersion = version
+// The version comes from git, as in GTNH's own mods: the last tag, and what was built after that.
 
 // What answers the chat, for the server half to unpack. The playground builds a copy of this folder, which hasn't got the
 // rest of the project next to it, and uses the checkout.

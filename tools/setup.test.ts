@@ -70,7 +70,8 @@ test('the jar replaces an older one, and nothing is done when it is there', () =
     const [game, jar] = [join(dir, 'game'), join(dir, 'gtnh-assistant-1a2b.jar')]
     await Bun.write(jar, 'new')
     await Bun.write(join(game, 'mods', 'gtnh-assistant-0.1.0.jar'), 'old')
-    await Bun.write(join(game, 'mods', 'gtnh-assistant-0.1.0-alpha.1.jar'), 'old too')
+    for (const version of ['0.1.0-alpha.1', '0.1.0-alpha.1-main.3+81838df123-dirty', 'da0a962'])
+      await Bun.write(join(game, 'mods', `gtnh-assistant-${version}.jar`), 'old too')
     await Bun.write(join(game, 'mods', 'gtnh-assistant-addon-1.jar'), 'not ours')
     const change = (text: string) => withChatSetting(text, 'folder', '/here')
     await (await installer(game, jar, change))!()
@@ -96,11 +97,11 @@ test('the built mod for this checkout is downloaded once', () =>
       hostname: '127.0.0.1',
       fetch: ({ url }) => (asked.push(new URL(url).pathname), new Response('a jar')),
     })
-    const tree = async () => '1a2b'
-    const jar = await modJar(site.url.origin, dir, tree)
-    expect(jar).toBe(join(dir, 'gtnh-assistant-1a2b.jar'))
-    expect(await modJar(site.url.origin, dir, tree)).toBe(jar)
-    expect(asked).toEqual(['/gtnh-assistant-1a2b.jar'])
+    const release = async () => '0.1.0'
+    const jar = await modJar(site.url.origin, dir, release)
+    expect(jar).toBe(join(dir, 'gtnh-assistant-0.1.0.jar'))
+    expect(await modJar(site.url.origin, dir, release)).toBe(jar)
+    expect(asked).toEqual(['/0.1.0/gtnh-assistant-0.1.0.jar'])
     expect(await Bun.file(jar).text()).toBe('a jar')
   }))
 

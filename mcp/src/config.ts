@@ -1,15 +1,10 @@
 // Where the game is. Read from `config.json` in the repository, or the file GTNH_ASSISTANT_CONFIG names.
-import { readFileSync } from 'node:fs'
 import { readdir, realpath, rename, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { z } from 'zod'
 
 export const root = resolve(import.meta.dir, '..', '..')
-
-/** The mod's, which is the version of all of it. */
-export const version = (): string =>
-  /^version = '([^']+)'/m.exec(readFileSync(join(root, 'mod', 'build.gradle'), 'utf8'))![1]!
 
 const base = z.object({
   name: z.string(),

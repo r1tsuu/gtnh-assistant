@@ -476,12 +476,12 @@ XP is part of every answer. A new pickaxe or hammer head starts one mining level
 
 Installing is putting the jar in the client's `mods` folder, and in the server's when there is one. The rest happens in [the chat's settings](#settings-and-usage), and `config.json` fills itself in: with each question the server half says where both halves are and who asks.
 
-The jar comes from the newest release. [How to make one](development.md#releases) is in the development docs. In a checkout with other Java than the release of its version, `bun run setup` builds the mod itself.
+The jar comes from the newest release. [How to make one](development.md#releases) is in the development docs. In a checkout with changes to `mod/` since then, `bun run setup` builds the mod itself.
 
 `bun run setup` is for a checkout. It never touches a running game.
 
 1. It finds the server and the client among the games that are running and Prism's instances, or asks for the folder. What's in `config.json` goes first. With only a client's folder, it's for singleplayer.
-2. It downloads the mod that was built from the same source, going by git's hash of `mod/`. When there's none, such as after a change, it builds it, with the JDK 25 pinned in `tools/jdk.toml`.
+2. It downloads the mod from the last release when `mod/` is still the same as in there. When it isn't, it builds it, with the JDK 25 pinned in `tools/jdk.toml`.
 3. If the game is running, it waits until it's closed. Then it replaces the jar in both `mods` folders, and sets `folder` in the server's `gtnhassistant.cfg`. For singleplayer that's the client's, unless it's in a Flatpak, which can't see the checkout. The rest of that file stays.
 4. The source code of the pack's mods comes in the background, at the lowest priority and one decompiler at a time. `status` says how far it is.
 

@@ -1,11 +1,13 @@
-# Makes a release of the version in mod/build.gradle. It only runs when somebody starts it: on the Actions page, or with
-# `gh workflow run mod.yml`.
-# The jar is in there twice. The one with git's hash of `mod/` in its name is for `bun run setup`, which looks for the one
-# that fits a checkout.
+# Makes a release: the jar, the tag and what changed. It only runs when somebody starts it, on the Actions page or with
+# `gh workflow run mod.yml -f version=0.1.0-alpha.2`.
 name: Mod
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: The new version, such as 0.1.0-alpha.2
+        required: true
 
 permissions:
   contents: write
@@ -17,36 +19,37 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
+      # GTNH's Gradle plugin takes this one over git's.
+      VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
           # For the tags, and the commits since the last one.
           fetch-depth: 0
+      - name: Version
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]; then
+            echo "::error::That has to look like 0.1.0 or 0.1.0-alpha.2"
+            exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/$VERSION" > /dev/null; then
+            echo "::error::$VERSION is already out"
+            exit 1
+          fi
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
-      - name: Version
-        run: |
-          tag="v$(bun tools/mod.ts version)"
-          if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
-            echo "::error::$tag is already out. Raise the version in mod/build.gradle first"
-            exit 1
-          fi
-          echo "tag=$tag" >> "$GITHUB_ENV"
       - name: Build
-        run: |
-          jar=$(bun tools/mod.ts build | tail -1)
-          mkdir out
-          cp "$jar" out/gtnh-assistant.jar
-          cp "$jar" "out/gtnh-assistant-$(git rev-parse HEAD:mod).jar"
+        run: bun tools/mod.ts build
       - name: Release
         run: |
           {
-            echo 'Put `gtnh-assistant.jar` in the `mods` folder of your client, and of the server if you play on your own. The other jar is the same one, for `bun run setup`.'
-            if last=$(git describe --tags --abbrev=0 --match 'v*' 2> /dev/null); then
+            echo 'Put the jar in the `mods` folder of your client, and of the server if you play on your own. Delete the old one first.'
+            if last=$(git describe --tags --abbrev=0 2> /dev/null); then
               printf '\n## Since %s\n\n' "$last"
               git log --no-merges --format='- %s' "$last..HEAD"
             fi
           } > notes.md
-          gh release create "$tag" out/*.jar --target "$GITHUB_SHA" --title "$tag" --notes-file notes.md --latest
+          gh release create "$VERSION" "mod/build/libs/gtnh-assistant-$VERSION.jar" \
+            --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md --latest

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.4
+
+- Change your HUD by asking, such as "only show FPS and my warp". It can add, move and remove lines, give them icons, and change the size.
+- The card shows the new lines as they'll look, and Preview shows the whole HUD over your game. Nothing changes until you click Apply, and Undo puts the old one back.
+
 ## 0.1.0-alpha.3
 
 - Ask what mobs are around you. It knows which ones are on the surface and which are in a cave below you, so it doesn't warn you about those anymore.

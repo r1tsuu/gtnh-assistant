@@ -134,6 +134,49 @@ export async function icons(
   return { images }
 }
 
+export type MobIcon = {
+  image?: Image
+  /** The mob that it really shows, when this one has none. */ of?: string
+}
+
+/** JourneyMap's icons for some mobs, in the same order. Which one a mob has, only the running client knows. */
+export async function mobIcons(
+  mobs: { type: string; id?: number }[],
+  client: Half | undefined,
+  dir: string,
+): Promise<{ icons: MobIcon[]; note?: string }> {
+  if (!mobs.length) return { icons: [] }
+  const none = (why: string) => ({
+    icons: mobs.map(() => ({})),
+    note: `The mobs have no icons: ${why}.`,
+  })
+  if (!client) return none('no client folder is set in config.json')
+  try {
+    const { folder, icons: found } = await client.call<{
+      folder: string
+      icons: { file?: string; of?: string }[]
+    }>('map/mobs', { mobs })
+    const files = [...new Set(found.flatMap(({ file }) => file ?? []))]
+    const images = new Map(
+      await Promise.all(
+        files.map(
+          async (file) =>
+            [file, await loadImage(join(dir, folder, file)).catch(() => undefined)] as const,
+        ),
+      ),
+    )
+    return {
+      icons: found.map(({ file, of }) => {
+        const image = file && images.get(file)
+        return image ? { image, ...(of && { of }) } : {}
+      }),
+    }
+  } catch (error) {
+    if (!(error instanceof Offline || error instanceof Refused)) throw error
+    return none(error.message)
+  }
+}
+
 /** An item in its slot, or the first letters of its name when there's no icon. */
 /** Power has no item to show. */
 export function bolt(): Canvas {

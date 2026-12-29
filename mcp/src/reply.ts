@@ -261,6 +261,8 @@ export function describe({ name, input }: Call): string {
           : "Looked at your Tinkers' tools"
     case 'get_player':
       return 'Checked where you are'
+    case 'mobs':
+      return said(input.type) ? `Looked for ${said(input.type)}` : 'Looked for mobs'
     case 'inspect':
       return (
         {

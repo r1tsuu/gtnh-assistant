@@ -71,9 +71,20 @@ import {
   mappedChunks,
   type Mark,
   type Route,
+  scaleOf,
 } from './map.js'
+import {
+  herds,
+  type Mob,
+  mobCounts,
+  type Mobs,
+  mobsText,
+  surfaceFirst,
+  type Where,
+  whereCounts,
+} from './mobs.js'
 import { readNbt } from './nbt.js'
-import { COLOR, icons, type Picture, preview, save, saveCopy } from './pictures.js'
+import { COLOR, icons, mobIcons, type Picture, preview, save, saveCopy } from './pictures.js'
 import { type Group, type Line, loops, planBuild, planRate, ranked, shortMap } from './planner.js'
 import { COMFORT, isNearlyGone, type Prospect, Prospector, veinLine, veinText } from './prospect.js'
 import { describePart, type Quest, Quests } from './quests.js'
@@ -1827,8 +1838,8 @@ tool(
 
 tool(
   'inspect',
-  `Look at anything in the world as the game itself keeps it. Read only. Use it for whatever the other tools don't cover: weather, time, game rules, health, food, effects, a mod's data on the player, what a machine or block is doing, mobs and dropped items, server lag, deaths, statistics.
-of world: difficulty, time, weather (raining, rainTime, thundering), rules, spawn, loaded dimensions and lag. of player: all of a player's data, with what they look at and their biome. of block: a block and everything its machine or container keeps, the one they look at when position is left out. of entities: loaded mobs, animals, vehicles and dropped items around a place, or all about one by id. of file: a file in the save, where mods keep the rest (stats, death inventories, teams, power networks). Without file, it lists them.
+  `Look at anything in the world as the game itself keeps it. Read only. Use it for whatever the other tools don't cover: weather, time, game rules, health, food, effects, a mod's data on the player, what a machine or block is doing, dropped items, server lag, deaths, statistics.
+of world: difficulty, time, weather (raining, rainTime, thundering), rules, spawn, loaded dimensions and lag. of player: all of a player's data, with what they look at and their biome. of block: a block and everything its machine or container keeps, the one they look at when position is left out. of entities: dropped items, vehicles and mobs around a place, or all about one by id. To find mobs, use the mobs tool. of file: a file in the save, where mods keep the rest (stats, death inventories, teams, power networks). Without file, it lists them.
 Times are in ticks, 20 a second. Big answers are cut to an outline: go deeper with path, or search with find.`,
   {
     of: z.enum(['world', 'player', 'block', 'entities', 'file']),
@@ -1887,11 +1898,61 @@ Times are in ticks, 20 a second. Big answers are cut to an outline: go deeper wi
   },
 )
 
+tool(
+  'mobs',
+  "The loaded mobs around the player or a place, nearest first: monsters, animals and villagers, each with whether it's on the surface, under a roof or underground, its distance and direction, and whether it's hurt, a baby, tame or after a player. Of the ones underground it only says how many, unless where asks for them: somebody who walks on the surface never meets them. draw_map can show them all on a map.",
+  {
+    kind: z
+      .enum(['all', 'monsters', 'animals', 'villagers'])
+      .default('all')
+      .describe('Some monsters only fight back, such as Endermen'),
+    type: z
+      .string()
+      .optional()
+      .describe('Only mobs with this in their name or type, such as creeper'),
+    where: z
+      .enum(['any', 'surface', 'underground'])
+      .default('any')
+      .describe(
+        'surface has the ones under a roof too. underground gives the places of those in caves',
+      ),
+    near: z
+      .tuple([z.number().int(), z.number().int()])
+      .optional()
+      .describe('x and z. The player, when left out'),
+    dimension: z.number().int().optional().describe('Where the player is, when left out'),
+    radius: z.number().int().min(1).max(512).default(64).describe('Blocks to each side'),
+  },
+  async ({ kind, type, where, near, dimension, radius }) => {
+    const { config, server, world } = await context()
+    const offline = await world.notLive()
+    if (offline) throw new Error(`${offline}, and only the running game knows where mobs are`)
+    const all = await server.call<Mobs>('mobs', {
+      radius,
+      ...(near && { position: near }),
+      ...(dimension !== undefined && { dimension }),
+      ...(config.player && { name: config.player.name }),
+    })
+    const search = type?.toLowerCase()
+    const mobs = all.mobs.filter(
+      (mob) =>
+        (kind === 'all' || `${mob.kind}s` === kind) &&
+        (!search || `${mob.name} ${mob.type} ${mob.called ?? ''}`.toLowerCase().includes(search)) &&
+        (where === 'any' ||
+          !mob.where ||
+          (mob.where === 'underground') === (where === 'underground')),
+    )
+    return mobsText({ ...all, mobs }, where === 'underground')
+  },
+)
+
 type Entity = {
   id: number
   type: string
   name: string
   position: [number, number, number]
+  /** Only for mobs. */
+  where?: Where
   health?: string
   item?: string
   count?: number
@@ -1909,7 +1970,7 @@ function entityText({
 }): string {
   const kinds = new Map<string, Entity[]>()
   const far = ({ position }: Entity) => Math.hypot(position[0] - x, position[2] - z)
-  for (const each of entities.sort((a, b) => far(a) - far(b))) {
+  for (const each of surfaceFirst(entities.toSorted((a, b) => far(a) - far(b)))) {
     const kind = each.item ? `Dropped ${each.name}` : each.type
     kinds.set(kind, [...(kinds.get(kind) ?? []), each])
   }
@@ -1921,12 +1982,13 @@ function entityText({
         .slice(0, 4)
         .map(
           (each) =>
-            `${each.name === each.type || each.item ? '' : `${each.name} `}at ${each.position.join(', ')} (id ${each.id}${each.health ? `, health ${each.health}` : ''}${(each.count ?? 1) > 1 ? `, ${each.count} of them` : ''})`,
+            `${each.name === each.type || each.item ? '' : `${each.name} `}at ${each.position.join(', ')} (id ${each.id}${each.where ? `, ${whereCounts([each]).slice(2)}` : ''}${each.health ? `, health ${each.health}` : ''}${(each.count ?? 1) > 1 ? `, ${each.count} of them` : ''})`,
         )
-      return `${all.length} ${kind}: ${some.join('; ')}${all.length > some.length ? '; ...' : ''}`
+      const counts = whereCounts(all)
+      return `${all.length} ${kind}${counts && ` (${counts})`}: ${some.join('; ')}${all.length > some.length ? '; ...' : ''}`
     })
   return [
-    `${entities.length} loaded entities within ${radius} blocks of ${x}, ${z}, nearest first:`,
+    `${entities.length} loaded entities within ${radius} blocks of ${x}, ${z}, nearest first, and mobs on the surface before the ones underground:`,
     ...lines,
     ...(kinds.size > 60 ? [`${kinds.size - 60} more kinds. Use find or a smaller radius`] : []),
   ].join('\n')
@@ -2850,13 +2912,13 @@ const color = z
 
 tool(
   'draw_map',
-  "Draw a map of the world from what JourneyMap has mapped, as a picture for the user, with your own marks, arrows and boxes on it when they help: a route, where a build fits, what's wrong where. None of that changes JourneyMap itself. Works with the game closed. Without center and radius, it fits what it shows, which can be very far apart with veins or waypoints, and with the biomes layer all of the mapped ground. It never shows less than 256 blocks that way, so give both for a base. Only show dungeons when the user asks about them: they're spoilers.",
+  "Draw a map of the world from what JourneyMap has mapped, as a picture for the user, with your own marks, arrows and boxes on it when they help: a route, where a build fits, what's wrong where. None of that changes JourneyMap itself. Works with the game closed. Without center and radius, it fits what it shows, which can be very far apart with veins or waypoints, and with the biomes layer all of the mapped ground. It never shows less than 256 blocks that way, so give both for a base or for mobs. Only show dungeons when the user asks about them: they're spoilers.",
   {
     show: z
-      .array(z.enum(['bases', 'player', 'machines', 'dungeons', 'veins', 'waypoints']))
+      .array(z.enum(['bases', 'player', 'machines', 'mobs', 'dungeons', 'veins', 'waypoints']))
       .default(['bases', 'player'])
       .describe(
-        "waypoints are the player's own from JourneyMap in their colors, with a skull for where they died. machines are the GregTech ones in the bases. veins are the ore veins the player has found, each as its ore's icon, and faded when marked as depleted. Those need the client in the world",
+        "waypoints are the player's own from JourneyMap in their colors, with a skull for where they died. machines are the GregTech ones in the bases. veins are the ore veins the player has found, each as its ore's icon, and faded when marked as depleted. mobs are all loaded ones in view by themselves, each with JourneyMap's icon of its face and a count when several are together: monsters with a red edge, animals green, villagers blue. The ones underground are dark with a dashed edge, and the ones under a roof have a roof on top. Veins and the faces need the client in the world",
       ),
     ore: z.string().optional().describe('Only veins with this ore'),
     marks: z
@@ -2869,7 +2931,13 @@ tool(
             .string()
             .optional()
             .describe(
-              "An item, block or fluid to show there, as its key or a name only one has, such as the machine that goes there. Without it, it's a dot",
+              "An item, block or fluid to show there, as its key or a name only one has, such as the machine that goes there. Without it or a mob, it's a dot",
+            ),
+          mob: z
+            .string()
+            .optional()
+            .describe(
+              'A mob to show there by its face, as the type that the mobs tool gives, such as Sheep or SpecialMobs.JumpingCreeper. Never use an item for a mob. For the mobs that are there now, show has mobs',
             ),
           color: color
             .optional()
@@ -3084,7 +3152,7 @@ tool(
     }
     if (asked.length) {
       const bare = asked.findIndex(
-        (mark) => !mark.label && (mark.text || (!mark.icon && !mark.number)),
+        (mark) => !mark.label && (mark.text || (!mark.icon && !mark.mob && !mark.number)),
       )
       if (bare >= 0)
         throw new Error(`Mark ${bare + 1} has nothing to show. Give it a label or an icon`)
@@ -3097,8 +3165,13 @@ tool(
         client,
         config.client.dir,
       )
-      asked.forEach(({ x, z, label, color: tone, size, number, text }, i) => {
+      const faces = asked.flatMap(({ mob, text }) => (mob && !text ? { type: mob } : []))
+      const heads = await mobIcons(faces, client, config.client.dir)
+      const without: string[] = []
+      asked.forEach(({ x, z, label, color: tone, size, number, text, mob }, i) => {
         const icon = keys[i] && drawn.images.get(keys[i])
+        const face = mob && !text ? heads.icons.shift()?.image : undefined
+        if (mob && !text && !face) without.push(mob)
         marks.push({
           x,
           z,
@@ -3108,9 +3181,15 @@ tool(
           ...(number && { number }),
           ...(text && { plain: true }),
           ...(icon && { icon, fluid: keys[i]!.startsWith('fluid:') }),
+          ...(face && { icon: face, mob: true }),
         })
       })
       if (drawn.note) notes.push(drawn.note)
+      if (heads.note) notes.push(heads.note)
+      else if (without.length)
+        notes.push(
+          `No icon, so a dot: ${[...new Set(without)].join(', ')}. Check the type with mobs`,
+        )
     }
     const lines = routes.map((line): Route => ({ ...line, color: colorOf(line.color ?? 'yellow') }))
     const zones = boxes.map((box) => ({ ...box, color: colorOf(box.color ?? 'blue') }))
@@ -3126,6 +3205,12 @@ tool(
       ...lines.flatMap((line) => line.through),
       ...zones.flatMap((zone) => [zone.from, zone.to]),
     ].map(([x, z]) => ({ x, z }))
+    if (show.includes('mobs') && !center) {
+      // The loaded ones are around the player.
+      const player = await wherePlayer()
+      if (player?.dimension === dimension)
+        for (const by of [-64, 64]) drawnOn.push({ x: player.at[0] + by, z: player.at[1] + by })
+    }
     const land = layer === 'biomes' ? await mappedGround(dimension) : undefined
     if (!center && !marks.length && !drawnOn.length && !land)
       throw new Error("There's nothing to show in that dimension. Give a center and a radius")
@@ -3153,6 +3238,11 @@ tool(
     if (colored) {
       marks.push(...colored.names)
       notes.push(...colored.notes)
+    }
+    if (show.includes('mobs')) {
+      const seen = await mobMarks(dimension, area)
+      marks.push(...seen.marks)
+      notes.push(...seen.notes)
     }
     const outside = asked.filter(
       ({ x, z }) =>
@@ -3782,6 +3872,71 @@ async function mappedGround(
 const share = (part: number, all: number) =>
   part / all < 0.001 ? 'under 0.1%' : `${Math.round((part / all) * 1000) / 10}%`
 const blocksText = (count: number) => count.toLocaleString('en-US')
+
+const EDGES = { monster: 'red', animal: 'green', villager: 'blue', other: 'gray' }
+
+/** The loaded mobs in an area, for draw_map. */
+async function mobMarks(
+  dimension: number,
+  area: Area,
+): Promise<{ marks: Mark[]; notes: string[] }> {
+  const { config, server, client } = await context()
+  const all = await server
+    .call<Mobs>('mobs', {
+      dimension,
+      position: [area.x + area.width / 2, area.z + area.height / 2],
+      radius: Math.ceil(Math.max(area.width, area.height) / 2),
+    })
+    .catch((error: Error) => error)
+  if (all instanceof Error) return { marks: [], notes: [`No mobs on it: ${all.message}`] }
+  const mobs = all.mobs.filter(
+    ({ position: [x, , z] }) =>
+      x >= area.x && x < area.x + area.width && z >= area.z && z < area.z + area.height,
+  )
+  // Twice as wide as an icon, so a crowd stays a few icons.
+  const groups = herds(mobs, 72 / scaleOf(area, views ? CHAT_ZOOM : 1))
+  const { icons: faces, note } = await mobIcons(
+    groups.map(({ mobs: [first] }) => ({ type: first!.type, id: first!.id })),
+    client,
+    config.client!.dir,
+  )
+  const without = new Set<string>()
+  const marks = groups.map(({ x, z, mobs: herd }, i): Mark => {
+    const { kind, name, where } = herd[0]!
+    const { image } = faces[i]!
+    if (!image) without.add(name)
+    return {
+      x,
+      z,
+      size: 'small',
+      where: where ?? 'anywhere',
+      color: colorOf(EDGES[kind]),
+      count: herd.length,
+      ...(image ? { icon: image, mob: true } : { label: name }),
+    }
+  })
+  const of = (where?: Where) => mobs.filter((mob: Mob) => mob.where === where)
+  const parts = [
+    ['on the surface', of('surface')],
+    ['under a roof', of('roof')],
+    ['underground, drawn darker', of('underground')],
+    ['in a dimension without a sky', of()],
+  ] as const
+  return {
+    marks,
+    notes: [
+      `Loaded mobs in view: ${
+        parts
+          .flatMap(([where, list]) =>
+            list.length ? `${list.length} ${where} (${mobCounts(list)})` : [],
+          )
+          .join('; ') || 'none'
+      }${all.left ? `. ${all.left} more were left out` : ''}`,
+      ...(mobs.length ? ['Edges: red for monsters, green for animals, blue for villagers'] : []),
+      ...(note ? [note] : without.size ? [`No icon, so dots: ${[...without].join(', ')}`] : []),
+    ],
+  }
+}
 
 /** Colors for draw_map, with a name on each patch that has room for one. */
 async function biomeCover(

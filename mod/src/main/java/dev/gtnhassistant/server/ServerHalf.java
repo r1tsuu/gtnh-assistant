@@ -50,6 +50,7 @@ public final class ServerHalf {
         api.route("/v1/player", request -> api.onGameThread(() -> World.player(request)));
         api.route("/v1/rules", request -> api.onGameThread(() -> Rules.read(request)));
         api.route("/v1/inspect", request -> api.onGameThread(() -> Inspect.answer(request)));
+        api.route("/v1/mobs", request -> api.onGameThread(() -> Mobs.near(request)));
         api.route("/v1/live", request -> api.onGameThread(() -> Fields.live(request)));
         api.route("/v1/watch", request -> Watch.start(api, request));
         api.route("/v1/containers", request -> api.onGameThread(() -> World.containers(request)));

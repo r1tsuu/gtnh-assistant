@@ -9,6 +9,8 @@
 | "Sort my chests" | Sorted chests, and a hint when something should be in a barrel |
 | "Where's the most copper left?" | The veins you've found, how much is left in them and how nice they are to mine |
 | "Plan a trip to 3 good veins" | A map with the stops, the way between them and what's at each |
+| "Anything dangerous around me?" | The mobs near you that are on the surface, how far and which way. Ones in caves only when you ask |
+| "Show me the animals around here" | A map with JourneyMap's mob icons |
 | "Which planet has tungsten?" | Every planet that has it, how deep and how likely |
 | "Do my machines run while I'm away?" | Which ones are outside of your loaded chunks. It can load those for you |
 | "What should I change on my pickaxe?" | The best parts and modifiers, from what you own |

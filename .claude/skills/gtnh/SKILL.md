@@ -1,6 +1,6 @@
 ---
 name: gtnh
-description: Answer questions about GT New Horizons or the user's world with the gtnh MCP tools. Use for recipes, build costs, machine counts, what they own, where things are, quests, NEI bookmarks, pages shown in the game, moving or sorting items in chests, homes and loaded chunks, JourneyMap waypoints, maps with marks and routes, putting unvisited land on the map, ore veins, which planet has an ore or a fluid, biomes, Tinkers' Construct tools, the GTNH wiki, how the pack's mods work, the best graphics and shader settings for their computer, and finding out why something acts oddly, crashes or lags.
+description: Answer questions about GT New Horizons or the user's world with the gtnh MCP tools. Use for recipes, build costs, machine counts, what they own, where things are, quests, NEI bookmarks, pages shown in the game, moving or sorting items in chests, homes and loaded chunks, JourneyMap waypoints, maps with marks and routes, putting unvisited land on the map, the mobs around, ore veins, which planet has an ore or a fluid, biomes, Tinkers' Construct tools, the GTNH wiki, how the pack's mods work, the best graphics and shader settings for their computer, and finding out why something acts oddly, crashes or lags.
 ---
 
 # Answering GTNH questions
@@ -76,7 +76,7 @@ Run `plan_build` first, with `use_stock` false so the chain is complete. Then pa
 
 Worlds differ: pollution, explosions or losing your items on death can be off. Before advice that hangs on one of those, know what this world has. In the game's chat it's at the end of these instructions, and elsewhere `status` says it.
 
-`inspect` shows what the game itself keeps, for questions the other tools weren't made for: the weather, the time, a game rule, health and effects, what they're looking at, why a machine stopped, the mobs around, lag, how often they died. Never say you can't see something about the world before trying it.
+`inspect` shows what the game itself keeps, for questions the other tools weren't made for: the weather, the time, a game rule, health and effects, what they're looking at, why a machine stopped, dropped items, lag, how often they died. Never say you can't see something about the world before trying it.
 
 1. Pick the closest of `world`, `player`, `block`, `entities` and `file`. "This" and "that machine" usually mean the block they look at, so leave out `position`.
 2. The answer is an outline. Go deeper with `path`, or use `find` with a word from the question.
@@ -84,6 +84,16 @@ Worlds differ: pollution, explosions or losing your items on death can be off. B
 4. Names in raw data are the mod's own. If you don't know what a value means, look it up with `search_source` rather than guessing.
 
 Say it in the player's words: "rain in about 4 minutes", not `rainTime: 4800`. Leave out the seed, and places they haven't found, unless they ask.
+
+## Mobs
+
+`mobs` lists the loaded mobs: what's near, what's after the player, where the closest cow is. Each comes with whether it's on the surface, under a roof or underground, so you never have to work that out.
+
+- Before warning about a mob or sending the player to one, check whether it's on the surface or underground. Never judge that from its y alone. Leave out underground mobs when the player walks on the surface, unless they ask.
+- When the player is in a cave themselves, ask with `where: "underground"`.
+- Give a distance and a direction, not only coordinates, and say that mobs move.
+- It only knows loaded ones, so "none here" means none near a player. For where a kind spawns, look at `biome_info`.
+- For where they are on a map, use `draw_map` with `mobs` in `show`. It places all of them by itself, so don't add marks for those. For a single one in your own route, give a mark its type as `mob`, and never an item that looks like it, such as wool for a sheep.
 
 ## Graphics, shaders and FPS
 
@@ -257,7 +267,7 @@ Draw one when it shows something words don't: where things are (`draw_map`), a c
 - Get the plan right with `plan_build` or `plan_rate` first, then give `draw_plan` the same arguments. The numbers then match your answer.
 - A rate plan becomes a flowchart: what goes in at the top, a picture of each machine as it was tested, and the end product at the bottom, with a yellow edge. A step that can't keep up has a red one.
 - For machines that share walls, give `draw_multiblock` each controller's place in `copies`. It counts the blocks, and says when the copies don't fit together. Pass those counts to `plan_build`. For four BBFs: `{x: 0, z: 0}` and `{x: 2, z: 0}` facing north, `{x: 0, z: 4}` and `{x: 2, z: 4}` facing south.
-- On `draw_map`, put your own marks when the answer is about places: an `icon` for what's there or what goes there, `number` with `lines` for a trip, `boxes` for the room a build takes, and `text` for the name of an area. Colors mean something: green for good, red for a problem, yellow for a plan. Two to eight marks say more than thirty. None of it changes their JourneyMap.
+- On `draw_map`, put your own marks when the answer is about places: an `icon` for what's there or what goes there, `mob` for a mob, `number` with `lines` for a trip, `boxes` for the room a build takes, and `text` for the name of an area. Colors mean something: green for good, red for a problem, yellow for a plan. Two to eight marks say more than thirty. None of it changes their JourneyMap.
 - For a map of a base or a trip, set `center` and `radius` so that it fills the picture. Get the places from the tools first, never by guessing. A box covers blocks, corners included.
 - Only put dungeons on a map when the user asks about them. Veins are fine, since they've found those.
 - Look at the picture before you send it. Then show it with `![what it shows](the path)`, using the full path. In a plain terminal, give the path instead.

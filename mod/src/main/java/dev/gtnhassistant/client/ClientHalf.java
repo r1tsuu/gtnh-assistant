@@ -59,6 +59,7 @@ public final class ClientHalf {
             api.route("/v1/waypoints/change", request -> api.onGameThread(() -> Waypoints.change(request)));
             api.route("/v1/waypoints/undo", request -> api.onGameThread(() -> Waypoints.undo(request)));
             api.route("/v1/map/draw", request -> Mapper.draw(api, request));
+            api.route("/v1/map/mobs", request -> api.onGameThread(() -> MobIcons.find(request)));
         }
         if (Loader.isModLoaded("NotEnoughItems")) {
             api.route("/v1/nei/query", request -> api.onGameThread(() -> Nei.query(request)));

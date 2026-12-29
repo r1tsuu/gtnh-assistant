@@ -8,6 +8,7 @@ import {
 } from '@napi-rs/canvas'
 import { readdir, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import type { Where } from './mobs.js'
 import { ownWorld } from './config.js'
 import { COLOR, fit, font, sheet } from './pictures.js'
 
@@ -33,6 +34,11 @@ export type Mark = {
   number?: number
   /** The icon is a fluid's, which fills its whole square. */ fluid?: boolean
   shape?: 'diamond' | 'skull'
+  /** The icon is a mob's face. */ mob?: boolean
+  /** For mobs that are placed by themselves. One underground is darker, and they move apart when they'd cover each other. */ where?:
+    | 'anywhere'
+    | Where
+  /** How many it stands for. */ count?: number
   /** The label's color, when it isn't the mark's. */ ink?: string
 }
 /** From one block to another, both included. */
@@ -166,6 +172,55 @@ type Box = { x: number; y: number; width: number; height: number }
 const overlap = (a: Box, b: Box) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 
+/** How much of a box is over others. */
+const covered = (box: Box, others: Box[]) =>
+  others.reduce(
+    (sum, other) =>
+      sum +
+      Math.max(0, Math.min(box.x + box.width, other.x + other.width) - Math.max(box.x, other.x)) *
+        Math.max(
+          0,
+          Math.min(box.y + box.height, other.y + other.height) - Math.max(box.y, other.y),
+        ),
+    0,
+  )
+
+/** The same spot when it's free, or else the closest free one around it. Without any, it stays. */
+function apart(spot: Spot, half: number, taken: Box[]): Spot {
+  const isFree = ([x, y]: Spot) => {
+    const box = { x: x - half, y: y - half, width: half * 2, height: half * 2 }
+    return !taken.some((other) => overlap(box, other))
+  }
+  if (isFree(spot)) return spot
+  for (let away = half; away <= half * 6; away += half / 2)
+    for (let turn = 0; turn < 16; turn++) {
+      const to: Spot = [
+        spot[0] + Math.cos((turn * Math.PI) / 8) * away,
+        spot[1] + Math.sin((turn * Math.PI) / 8) * away,
+      ]
+      if (isFree(to)) return to
+    }
+  return spot
+}
+
+/** From where something is to where it's drawn. */
+function leader(draw: SKRSContext2D, from: Spot, to: Spot, color: string) {
+  for (const [shade, thick, dot] of [
+    [DARK, 5, 5],
+    [color, 2, 3.5],
+  ] as const) {
+    draw.strokeStyle = draw.fillStyle = shade
+    draw.lineWidth = thick
+    draw.beginPath()
+    draw.moveTo(...from)
+    draw.lineTo(...to)
+    draw.stroke()
+    draw.beginPath()
+    draw.arc(...from, dot, 0, Math.PI * 2)
+    draw.fill()
+  }
+}
+
 /** The color an ore's icon has most of besides stone, or undefined when that's gray too. Several look alike at this size. */
 export function tint(icon: Image): string | undefined {
   const draw = createCanvas(16, 16).getContext('2d')
@@ -192,6 +247,13 @@ export function tint(icon: Image): string | undefined {
   return weight / Math.max(1, seen) < 200
     ? undefined
     : `rgb(${sum.map((value) => Math.round(value / weight)).join(',')})`
+}
+
+/** How many pixels a block gets, before the zoom. */
+export const scaleOf = ({ width, height }: Area, zoom = 1): number => {
+  const exact = EDGE / Math.max(width, height)
+  // Zoomed, the picture stays as large, and all that's written and marked on the map gets larger.
+  return (exact >= 1 ? Math.floor(exact) : exact) / zoom
 }
 
 const sizeOf = (mark: Mark) => SIZES[mark.size ?? 'normal']
@@ -248,13 +310,50 @@ function skull(draw: SKRSContext2D, x: number, y: number, size: number, color: s
   }
 }
 
+/** Over a mob that has one. */
+function roof(draw: SKRSContext2D, x: number, y: number, size: number, color: string) {
+  for (const [shade, thick] of [
+    [DARK, 8],
+    [color, 4],
+  ] as const) {
+    draw.strokeStyle = shade
+    draw.lineWidth = thick
+    draw.lineJoin = 'round'
+    draw.beginPath()
+    draw.moveTo(x - size * 0.6, y + 1)
+    draw.lineTo(x, y - size * 0.32)
+    draw.lineTo(x + size * 0.6, y + 1)
+    draw.stroke()
+    draw.lineJoin = 'miter'
+  }
+}
+
+/** How many there are, on the bottom right corner. */
+function tally(draw: SKRSContext2D, x: number, y: number, { count, where }: Mark) {
+  draw.font = font(13, 600)
+  const text = String(count)
+  const wide = Math.max(17, draw.measureText(text).width + 8)
+  draw.fillStyle = where === 'underground' ? COLOR.dim : COLOR.text
+  draw.strokeStyle = DARK
+  draw.lineWidth = 3
+  draw.beginPath()
+  draw.roundRect(x - wide + 5, y - 11, wide, 17, 6)
+  draw.stroke()
+  draw.fill()
+  draw.fillStyle = DARK
+  draw.textAlign = 'center'
+  draw.fillText(text, x + 5 - wide / 2, y - 2)
+  draw.textAlign = 'left'
+}
+
 /** One of the marks with a size, all but its label. */
 function stamp(draw: SKRSContext2D, x: number, y: number, mark: Mark) {
   const { plate, dot } = sizeOf(mark)
   if (mark.shape === 'skull') skull(draw, x, y, plate * 0.7, mark.color)
   else if (mark.icon) {
-    const color = !mark.fluid && tint(mark.icon)
-    draw.fillStyle = '#4a5160'
+    const deep = mark.where === 'underground'
+    const color = !mark.fluid && !mark.mob && tint(mark.icon)
+    draw.fillStyle = deep ? '#14161b' : mark.where ? '#dfe3ea' : '#4a5160'
     draw.strokeStyle = DARK
     draw.lineWidth = 8
     draw.beginPath()
@@ -268,11 +367,19 @@ function stamp(draw: SKRSContext2D, x: number, y: number, mark: Mark) {
       draw.globalAlpha = 1
     }
     draw.strokeStyle = mark.color
-    draw.lineWidth = 4
+    draw.lineWidth = deep ? 2 : 4
+    if (deep) draw.setLineDash([4, 3])
     draw.stroke()
-    const side = plate * 0.84
-    draw.imageSmoothingEnabled = true
+    draw.setLineDash([])
+    const side = plate * (mark.mob ? 0.76 : 0.84)
+    // Faces are 16 pixels wide, and not all of them are square.
+    draw.imageSmoothingEnabled = !mark.mob
+    const most = Math.max(mark.icon.width, mark.icon.height)
+    const [wide, tall] = mark.mob
+      ? [(side * mark.icon.width) / most, (side * mark.icon.height) / most]
+      : [side, side]
     draw.save()
+    if (deep) draw.globalAlpha = 0.55
     if (mark.fluid) {
       drop(draw, x, y, side)
       draw.strokeStyle = 'rgba(255,255,255,0.75)'
@@ -280,11 +387,12 @@ function stamp(draw: SKRSContext2D, x: number, y: number, mark: Mark) {
       draw.stroke()
       draw.clip()
     }
-    draw.drawImage(mark.icon, x - side / 2, y - side / 2, side, side)
+    draw.drawImage(mark.icon, x - wide / 2, y - tall / 2, wide, tall)
     draw.restore()
   } else {
-    draw.fillStyle = mark.color
-    draw.strokeStyle = DARK
+    const deep = mark.where === 'underground'
+    draw.fillStyle = deep ? '#14161b' : mark.color
+    draw.strokeStyle = deep ? mark.color : DARK
     draw.lineWidth = 4
     draw.beginPath()
     if (mark.shape === 'diamond')
@@ -300,6 +408,11 @@ function stamp(draw: SKRSContext2D, x: number, y: number, mark: Mark) {
     draw.stroke()
     draw.fill()
   }
+  if (mark.where === 'roof') {
+    const half = reach(mark)
+    roof(draw, x, y - half, half * 2, mark.color)
+  }
+  if ((mark.count ?? 1) > 1) tally(draw, x + reach(mark), y + reach(mark), mark)
   if (mark.number === undefined) return
   const [cx, cy] = mark.icon ? [x - plate / 2, y - plate / 2] : [x, y]
   if (mark.icon) {
@@ -377,14 +490,19 @@ export async function drawMap(options: {
   } = options
   const longest = Math.max(area.width, area.height)
   if (longest > 16384) throw new Error(`That's ${longest} blocks across, and a map can show 16384`)
-  const exact = EDGE / longest
-  // Zoomed, the picture stays as large, and all that's written and marked on the map gets larger.
-  const scale = (exact >= 1 ? Math.floor(exact) : exact) / zoom
+  const scale = scaleOf(area, zoom)
   const [left, top] = [64, 56]
   const [width, height] = [area.width * scale, area.height * scale]
+  const legend = (
+    [
+      ['surface', 'on the surface'],
+      ['roof', 'under a roof'],
+      ['underground', 'underground'],
+    ] as const
+  ).filter(([where]) => marks.some((mark) => mark.where === where))
   const { canvas, draw } = sheet(
     (left + width + 16 + (cover ? LIST : 0)) * zoom,
-    (top + height + 36) * zoom,
+    (top + height + 36 + (legend.length ? 30 : 0)) * zoom,
   )
   draw.scale(zoom, zoom)
   const at = (x: number, z: number): [number, number] => [
@@ -413,7 +531,7 @@ export async function drawMap(options: {
   draw.stroke()
 
   const have = await tiles(folder, dimension, layer)
-  draw.imageSmoothingEnabled = exact < 1
+  draw.imageSmoothingEnabled = longest > EDGE
   draw.imageSmoothingQuality = 'high'
   let mapped = 0
   for (let tx = Math.floor(area.x / TILE); tx * TILE < area.x + area.width; tx++) {
@@ -541,20 +659,37 @@ export async function drawMap(options: {
       mark.z >= area.z &&
       mark.z < area.z + area.height,
   )
-  for (const mark of inside) {
-    const [x, y] = at(mark.x + 0.5, mark.z + 0.5)
+  const spotOf = new Map<Mark, Spot>()
+  const middle = (mark: Mark): Spot => spotOf.get(mark) ?? at(mark.x + 0.5, mark.z + 0.5)
+  const take = (mark: Mark) => {
+    const [x, y] = middle(mark)
+    const half = mark.size ? reach(mark) + 3 : 9
+    // The number sticks out at the top left.
+    const more = mark.number ? 12 : 0
+    taken.push({
+      x: x - half - more,
+      y: y - half - more,
+      width: half * 2 + more,
+      height: half * 2 + more,
+    })
+  }
+  const isDot = (mark: Mark) => !mark.radius && !mark.icon
+  for (const mark of inside)
+    if (!mark.plain && !mark.where && (mark.size || isDot(mark))) take(mark)
+  // The mobs go around everything else, and their lines go under every icon.
+  const mobs = inside.filter((mark) => mark.where)
+  for (const mark of mobs) {
+    const from = middle(mark)
+    const to = apart(from, reach(mark) + 4, taken)
+    spotOf.set(mark, to)
+    take(mark)
+    if (from !== to) leader(draw, from, to, mark.color)
+  }
+  for (const mark of [...inside.filter((mark) => !mark.where), ...mobs]) {
+    const [x, y] = middle(mark)
     if (mark.plain) continue
     if (mark.size) {
       stamp(draw, x, y, mark)
-      const half = reach(mark) + 3
-      // The number sticks out at the top left.
-      const more = mark.number ? 12 : 0
-      taken.push({
-        x: x - half - more,
-        y: y - half - more,
-        width: half * 2 + more,
-        height: half * 2 + more,
-      })
       continue
     }
     if (mark.radius) {
@@ -590,7 +725,6 @@ export async function drawMap(options: {
     draw.arc(x, y, mark.label ? 8 : 4, 0, Math.PI * 2)
     draw.stroke()
     draw.fill()
-    taken.push({ x: x - 9, y: y - 9, width: 18, height: 18 })
   }
   /** Where a label of this size goes, moved to stay on the map. */
   const place = (
@@ -610,7 +744,8 @@ export async function drawMap(options: {
     const spot =
       free.find((each) => !under.some((other) => overlap(each, other))) ??
       free[0] ??
-      (must ? all[0] : undefined)
+      // Partly over something, and still next to what it names.
+      (must ? all.toSorted((a, b) => covered(a, taken) - covered(b, taken))[0] : undefined)
     if (spot) taken.push(spot)
     return spot
   }
@@ -641,7 +776,7 @@ export async function drawMap(options: {
   }
   for (const mark of inside) {
     if (!mark.label || (mark.plain && mark.size)) continue
-    const [x, y] = at(mark.x + 0.5, mark.z + 0.5)
+    const [x, y] = middle(mark)
     const size = mark.size ? sizeOf(mark).text : 15
     const tall = size + 9
     draw.font = font(size, 600)
@@ -649,7 +784,6 @@ export async function drawMap(options: {
     const off = mark.radius
       ? mark.radius * scale + 16
       : (mark.size ? reach(mark) : mark.plate ? plate / 2 : 8) + 6
-    const row = tall + 2
     const spot = place(
       mark.label,
       size,
@@ -664,9 +798,10 @@ export async function drawMap(options: {
                 ]),
             { x: x - wide / 2, y: y - off - tall },
             { x: x - wide / 2, y: y + off },
-            ...[1, 2, 3, 4, 5].flatMap((down) => [
-              { x: x + off, y: y - tall / 2 + down * row },
-              { x: x + off, y: y - tall / 2 - down * row },
+            // Still at its side, only higher or lower.
+            ...[0.5, -0.5, 1, -1].flatMap((down) => [
+              { x: x + off, y: y - tall / 2 + down * (off + tall / 2) },
+              { x: x - off - wide, y: y - tall / 2 + down * (off + tall / 2) },
             ]),
           ],
       !mark.plain,
@@ -690,6 +825,14 @@ export async function drawMap(options: {
   for (const z of lines(area.z, area.height)) draw.fillText(String(z), left - 8, at(0, z)[1])
   draw.fillText('x across, z down, north is up', left + width, 28)
   draw.textAlign = 'left'
+  legend.reduce((x, [where, text]) => {
+    const y = top + height + 46
+    stamp(draw, x + 9, y, { x: 0, z: 0, color: COLOR.dim, size: 'small', where })
+    draw.fillStyle = COLOR.dim
+    draw.font = font(13)
+    draw.fillText(text, x + 24, y)
+    return x + draw.measureText(text).width + 52
+  }, left)
   const rows = Math.max(1, Math.floor(height / 24))
   const list = cover?.list ?? []
   // The last row says how many didn't fit.

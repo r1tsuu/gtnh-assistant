@@ -16,6 +16,7 @@ import java.util.Map;
 import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
+import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
@@ -61,7 +62,7 @@ final class Inspect {
     }
 
     /** {@code dimension}, or where the player is. */
-    private static WorldServer dimension(JsonObject request) throws Api.Refused {
+    static WorldServer dimension(JsonObject request) throws Api.Refused {
         if (!request.has("dimension"))
             return World.online(ServerHalf.text(request, "name")).getServerForPlayer();
         int dimension = request.get("dimension").getAsInt();
@@ -350,14 +351,11 @@ final class Inspect {
     private static Map<String, Object> entity(Entity entity) {
         var out = new LinkedHashMap<String, Object>();
         out.put("id", entity.getEntityId());
-        String type = EntityList.getEntityString(entity);
-        out.put(
-                "type",
-                entity instanceof EntityPlayer
-                        ? "Player"
-                        : type == null ? entity.getClass().getSimpleName() : type);
+        out.put("type", type(entity));
         out.put("name", entity.getCommandSenderName());
         out.put("position", position(entity));
+        String where = entity instanceof EntityLiving ? Mobs.where(entity) : null;
+        if (where != null) out.put("where", where);
         if (entity instanceof EntityLivingBase living)
             out.put("health", living.getHealth() + " of " + living.getMaxHealth());
         if (entity instanceof EntityItem dropped && Stacks.isReal(dropped.getEntityItem())) {
@@ -368,7 +366,14 @@ final class Inspect {
         return out;
     }
 
-    private static List<Integer> position(Entity entity) {
+    /** What the game calls its kind, such as {@code Sheep} or {@code SpecialMobs.JumpingCreeper}. */
+    static String type(Entity entity) {
+        if (entity instanceof EntityPlayer) return "Player";
+        String type = EntityList.getEntityString(entity);
+        return type == null ? entity.getClass().getSimpleName() : type;
+    }
+
+    static List<Integer> position(Entity entity) {
         return List.of(floor(entity.posX), floor(entity.posY), floor(entity.posZ));
     }
 

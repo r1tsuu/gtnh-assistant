@@ -89,6 +89,7 @@ Everything is a `POST` with a JSON body. The mod hands over whole lists, and the
 | `/v1/rules` | What the world plays by: difficulty, game rules, pollution and the other GregTech settings that change advice |
 | `/v1/player` | Position, dimension and inventory |
 | `/v1/inspect` | Everything the game keeps about the world, a player, a block or the entities around a place, as NBT, with what saves don't have |
+| `/v1/mobs` | The loaded mobs in a square: kind, place, health, owner, who they're after, and whether they're on the surface, under a roof or underground |
 | `/v1/watch` | What changed in some blocks, players or mobs each tick, for up to 30 seconds, and how long each tick took |
 | `/v1/live` | The fields of a mod's object or class as they are in memory. Read only |
 | `/v1/containers` | Loaded containers and machines in a square, with progress, and which chunks are loaded |
@@ -154,6 +155,7 @@ Each recipe gets an ID made from its content, so a choice stays valid across res
 | `/v1/waypoints/change` | Adds, changes and deletes JourneyMap waypoints, all of them or none |
 | `/v1/waypoints/undo` | Takes back the last change to them |
 | `/v1/map/draw` | Puts chunks from `/v1/explore` on JourneyMap's map |
+| `/v1/map/mobs` | Which of JourneyMap's icons each mob has, as a file in its folder |
 | `/v1/blocks` | What some blocks are called, how hard they are, and whether they're stone, fluid or falling |
 | `/v1/icons` | Item and fluid icons as PNGs, up to 256 at once |
 | `/v1/multiblock` | A multiblock from one side, and each layer from above, with its blocks counted. StructureLib's example, or the blocks from `/v1/recipes/try` |
@@ -293,6 +295,7 @@ A gear and a chart at the bottom of the sidebar open these in place of the threa
 | `set_base` | Save where your base is, or forget one |
 | `fetch_sources` | Get the source code of the pack's mods, once you said yes |
 | `get_player` | Where you are and what you're carrying |
+| `mobs` | The loaded mobs around the player or a place, and which of them are on the surface |
 | `inspect` | Anything else: the raw data of the world, a player, a block, entities, or a file in the save |
 | `watch` | What a block, a player or a mob does over some seconds, and what changed right before what |
 | `live_values` | What a mod has in memory: a machine's own fields, or the settings it really runs with |
@@ -307,7 +310,7 @@ A gear and a chart at the bottom of the sidebar open these in place of the threa
 | `show_here` | A model, a flowchart or other markdown, right in the answer. Only in the game's chat |
 | `ask_user` | A question with a button for each option. Only in the game's chat |
 | `show_page` | A page inside the game, with recipes, models and flowcharts |
-| `draw_map` | A map with bases, machines, dungeons, ore veins, waypoints and the player, with marks, routes and areas of its own, or with the ground colored by biome |
+| `draw_map` | A map with bases, machines, mobs, dungeons, ore veins, waypoints and the player, with marks, routes and areas of its own, or with the ground colored by biome |
 | `draw_plan` | A build plan with item icons, or a whole line as a flowchart |
 | `draw_multiblock` | A multiblock, its layers, and several of them sharing walls, or one with the hatches and coils of a plan. Not in the game's chat, which has `show_here` |
 | `search_source`, `read_source` | Look up how something works in the 2.9.3 code |
@@ -391,6 +394,8 @@ When they disagree, the running game wins, then the source code and configs, the
 
 ### Finding out why
 
+`mobs` says where each mob is from the sky light that the game keeps for its block, which is the same at night. With 8 or more it's on the surface, and with less too when only a tree is over it. In the dark, it's under a roof when it stands as high as the land 16 to 32 blocks around it, with at most six blocks on top of each other above. Everything else is underground. An overhang can count as a roof. Dimensions without a sky, such as the Nether, have no surface to tell apart.
+
 For odd behavior there's `inspect`, then `watch`, `logs`, the source code for the cause, and `live_values` to confirm it. Without that last step it says it's guessing.
 
 - **`watch`** compares every value each tick, and only keeps changes. It can look at up to 6 things for up to 30 seconds. If that takes more than 2.5 ms a tick, it looks less often. `watch.ts` turns thousands of changes into a few lines: what happened when, and for values that never stop, their pace, range and rhythm.
@@ -402,7 +407,8 @@ For odd behavior there's `inspect`, then `watch`, `logs`, the source code for th
 
 The assistant picks what to show, and code places every icon and number. Each tool saves a PNG in `.local/images` and returns its path, along with a copy for the assistant to look at.
 
-- **Maps** are JourneyMap's own tiles from the client's folder, stitched together. The right world is the one with the ID in the server's `config/JourneyMapServer/<world>.cfg`. If JourneyMap has no map with that ID, the tool says so and doesn't use another world's. Ground without a tile is hatched. The assistant can add marks with an item's icon, numbers, arrows, text and boxes. Those are only in the picture. Ores have their own color behind them and fluids are drops, since their icons look alike at that size. Names are placed where they cover the least.
+- **Maps** are JourneyMap's own tiles from the client's folder, stitched together. The right world is the one with the ID in the server's `config/JourneyMapServer/<world>.cfg`. If JourneyMap has no map with that ID, the tool says so and doesn't use another world's. Ground without a tile is hatched. The assistant can add marks with an item's icon, numbers, arrows, text and boxes. Those are only in the picture. Ores have their own color behind them and fluids are drops, since their icons look alike at that size. Names are placed next to their icon, where they cover the least.
+- **Mobs on a map** have JourneyMap's own faces, from `journeymap/icon/entity/2D` in the client's folder. Those files are named after the texture a mob is drawn with, such as `specialmobs/textures/entity/creeper/jumping.png` for a Jumping Creeper, so the client looks up the texture the way JourneyMap does. A mob without a file gets the face of the closest mob its class is based on, or else a dot with its name. The same kind close together is one face with a count, and different ones on the same spot move apart, with a line to where they are.
 - **Plans** come from the same planner as `plan_build` and `plan_rate`. A rate plan is a flowchart, laid out by [dagre](https://github.com/dagrejs/dagre), with each step and each ingredient in it once. Machines with a setup get a picture of the one that was tested. One that several steps share is drawn once, with the hatches of all of them, and its other steps get a small dashed card that points to it. Without the client, it's the plan without those. An item without an icon shows its initials, and the answer says why. Icons are kept in `.local/icons`, so delete that folder after changing the resource pack.
 - **Multiblocks** are built by StructureLib, the way the game's own preview does it. Controllers and hatches show their icons in the layer views, since their faces are on the side. Copies are placed by their controllers. The tool reports spots where two copies need different blocks, and where one fills a gap another leaves.
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-alpha.3
+
+- Ask what mobs are around you. It knows which ones are on the surface and which are in a cave below you, so it doesn't warn you about those anymore.
+- Maps can show the mobs around you, with JourneyMap's icons.
+- Labels on crowded maps stay next to their icons.
+
 ## 0.1.0-alpha.2
 
 - Ask for the best graphics and shader settings for your PC. You get a card with what it would change and why, and nothing changes until you click Apply. Undo puts it all back, and Measure FPS shows what it did.

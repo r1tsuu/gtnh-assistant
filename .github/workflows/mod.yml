@@ -1,11 +1,9 @@
-# Builds the mod after every push to main, and puts the jar in the `latest` release. That's the one people download.
+# Builds the mod and puts the jar in the `latest` release, which is the one people download. It only runs when somebody
+# starts it: on the Actions page, or with `gh workflow run mod.yml`.
 # The same jar is there under git's hash of `mod/` too, where `bun run setup` looks for the one that fits a checkout.
 name: Mod
 
 on:
-  push:
-    branches: [main]
-    paths-ignore: [assets/**, docs/**, '*.md']
   workflow_dispatch:
 
 permissions:
@@ -33,5 +31,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view latest > /dev/null 2>&1 ||
-            gh release create latest --title 'Latest build' --notes 'The mod, built from the newest code on main. Put gtnh-assistant.jar in the mods folder of both the server and the client. The other jars are for bun run setup.'
+            gh release create latest --title 'Latest build' --notes 'The mod, built from main. Put gtnh-assistant.jar in the mods folder of the client, and of the server if you play on one. The other jars are for bun run setup.'
           gh release upload latest out/*.jar --clobber

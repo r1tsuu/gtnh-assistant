@@ -12,7 +12,7 @@ import { changeConfig, configFile, root } from '../mcp/src/config.js'
 import { sha256 } from '../sources/decompile.js'
 import { fetchLog, startFetching } from '../sources/fetch.js'
 import { exists } from '../sources/pins.js'
-import { findGames, type Game, gameFolder, isRunning, Problem } from './games.js'
+import { findGames, type Game, gameFolder, isRunning, isSandboxed, Problem } from './games.js'
 import { modJar, NAME, OUR_JAR } from './mod.js'
 
 /** As the release has it. An older one has its version in the name. */
@@ -114,9 +114,9 @@ async function main() {
     )
   const alone = server === client
   // A Flatpak doesn't let the game see this folder.
-  const isSandboxed = alone && client.includes('/.var/app/')
+  const isBoxed = alone && (await isSandboxed(client))
   console.log(alone ? `Singleplayer: ${client}` : `Server: ${server}\nClient: ${client}`)
-  if (isSandboxed)
+  if (isBoxed)
     console.log(
       "The launcher keeps the game in a sandbox, so the chat in it uses the program in the mod. This folder's is for the terminal",
     )
@@ -134,7 +134,11 @@ async function main() {
   })
 
   const jar = await modJar()
-  const useThis = (text: string) => (isSandboxed ? text : withChatSetting(text, 'folder', root))
+  const useThis = (text: string) => {
+    if (!isBoxed) return withChatSetting(text, 'folder', root)
+    // Setup once didn't notice every sandbox.
+    return text.includes(`S:folder=${root}\n`) ? withChatSetting(text, 'folder', '') : text
+  }
   const sides = [
     {
       what: alone ? 'the game' : 'the server',

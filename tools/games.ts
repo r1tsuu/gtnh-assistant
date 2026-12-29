@@ -61,27 +61,40 @@ export async function isRunning(dir: string): Promise<boolean> {
   return (await running()).some(({ id }) => id === own)
 }
 
-/** Where Prism Launcher keeps its instances, for each way to install it. */
+const FLATPAK = '.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher'
+
+/** Where a Prism Launcher keeps its instances, by the folder with its settings. */
+async function instancesOf(dir: string): Promise<string> {
+  const settings = await Bun.file(join(dir, 'prismlauncher.cfg'))
+    .text()
+    .catch(() => '')
+  return resolve(dir, /^InstanceDir=(.+)$/m.exec(settings)?.[1]?.trim() ?? 'instances')
+}
+
+/** The same, for each way to install it. */
 async function prism(home = homedir()): Promise<string[]> {
   const places =
     process.platform === 'darwin'
       ? [join(home, 'Library/Application Support/PrismLauncher')]
       : [
           join(process.env.XDG_DATA_HOME ?? join(home, '.local/share'), 'PrismLauncher'),
-          join(home, '.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher'),
+          join(home, FLATPAK),
         ]
-  return Promise.all(
-    places.map(async (dir) => {
-      const settings = await Bun.file(join(dir, 'prismlauncher.cfg'))
-        .text()
-        .catch(() => '')
-      return resolve(dir, /^InstanceDir=(.+)$/m.exec(settings)?.[1]?.trim() ?? 'instances')
-    }),
-  )
+  return Promise.all(places.map(instancesOf))
 }
 
 const inside = async (dir: string) =>
   (await readdir(dir).catch(() => [])).map((name) => join(dir, name))
+
+/** Whether it's a game of Prism's Flatpak, which can't see this project. An instance can be a link to anywhere. */
+export async function isSandboxed(game: string, launcher = join(homedir(), FLATPAK)) {
+  const own = await idOf(game)
+  for (const instance of await inside(await instancesOf(launcher))) {
+    const dir = await gameFolder(instance).catch(() => undefined)
+    if (dir && (await idOf(dir)) === own) return true
+  }
+  return false
+}
 
 /** The servers and clients of the pack's version that can be found. `places` are folders with instances in them. */
 export async function findGames(places?: string[]): Promise<Game[]> {

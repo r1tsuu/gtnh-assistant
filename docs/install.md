@@ -24,7 +24,7 @@ bun run setup <server folder> <client folder>  # when it can't find them
 bun run setup <client folder>                  # for singleplayer
 ```
 
-It puts the mod in for you, and has the game use this folder. If the game is running, it waits until you close it. To update, pull and run it again.
+It puts the mod in for you, and has the game use this folder. If the game is running, it waits until you close it. In Prism's Flatpak the game can't see this folder, so there it uses what's in the mod. To update, pull and run it again.
 
 You also need `curl` and `unzip` for this. The source code of the pack's mods downloads in the background, 400 MB and 1.4 GB on the disk, so the assistant can look up how they really work. Without a checkout, it asks before it gets that.
 

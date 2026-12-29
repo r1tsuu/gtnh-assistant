@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readdir, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readPins } from '../sources/pins.js'
-import { findGames, gameFolder, isRunning } from './games.js'
+import { findGames, gameFolder, isRunning, isSandboxed } from './games.js'
 import { jdk } from './jdk.js'
 import { modJar } from './mod.js'
 import { clearly, installer, withChatSetting } from './setup.js'
@@ -54,6 +54,19 @@ test('games are found in a launcher, and the pack has to be the right version', 
       ]),
     )
     expect(found).toHaveLength(2)
+  }))
+
+test("a game of the launcher's Flatpak is known, also behind a link", () =>
+  temporary(async (dir) => {
+    const [launcher, linked, other] = ['launcher', 'linked', 'other'].map((name) => join(dir, name))
+    for (const game of [linked!, other!, join(launcher!, 'instances', 'own')])
+      await mkdir(join(game, '.minecraft', 'mods'), { recursive: true })
+    await symlink(linked!, join(launcher!, 'instances', 'linked'))
+    const boxed = (game: string) => isSandboxed(join(game, '.minecraft'), launcher)
+    expect(await boxed(linked!)).toBe(true)
+    expect(await boxed(join(launcher!, 'instances', 'own'))).toBe(true)
+    expect(await boxed(other!)).toBe(false)
+    expect(await isSandboxed(other!, join(dir, 'nowhere'))).toBe(false)
   }))
 
 test('one that runs is the one, and otherwise the only one', () => {

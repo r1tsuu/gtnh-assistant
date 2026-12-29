@@ -1,0 +1,8 @@
+# Commits that git blame skips. GitHub reads this by itself, and here it takes
+# git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format with oxfmt
+5eb13518fe73d01e6f288a2760294e983bb91a7b
+
+# Format the mod with palantir-java-format
+2a032ad0de5a94f0fc2009eacc811b6a4868e7ec

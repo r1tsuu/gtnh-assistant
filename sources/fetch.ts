@@ -3,12 +3,14 @@
 //   bun run sources:fetch                       fetch and decompile what's missing
 //   bun run sources:fetch --from <mods folder>  take jars from there, and only download the packs for the rest
 //   bun run sources:fetch --decompile IC2       decompile that one again
+//   bun run sources:fetch --gently              next to a running game: slower, and only with memory to spare
 import { $ } from 'bun'
-import { mkdir, rename, rm } from 'node:fs/promises'
+import { mkdir, open, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { setPriority } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { decompileAll, type Options } from './decompile.js'
-import { exists, type Pin, readPins, sourcesDir } from './pins.js'
+import { exists, type Pin, readPins, root, sourcesDir } from './pins.js'
 
 const head = async (dir: string) =>
   (await exists(join(dir, '.git')))
@@ -80,14 +82,65 @@ export async function fetchSources(options: Options): Promise<string[]> {
   ]
 }
 
+const lock = join(sourcesDir, '.fetching')
+
+/** Whether a fetch runs now. */
+export async function fetching(): Promise<boolean> {
+  const pid = Number(await readFile(lock, 'utf8').catch(() => ''))
+  if (!pid) return false
+  // After a restart of the computer, another program can have its number.
+  const command = await $`ps -o args= -p ${pid}`.quiet().nothrow().text()
+  return command.includes('fetch.ts')
+}
+
+/** Where a fetch in the background says how it's going. */
+export const fetchLog = join(root, '.local', 'sources.log')
+
+/** Starts a fetch that goes on after this program is done. The jars to decompile come from the server and the client. */
+export async function startFetching(server: string, client?: string): Promise<void> {
+  if (await fetching()) return
+  // Forge's own jar is next to the server's folders. With its types, what's decompiled reads better.
+  const from = (await readdir(server))
+    .filter((name) => name.endsWith('.jar'))
+    .map((name) => join(server, name))
+  for (const folder of [
+    join(server, 'mods'),
+    join(server, 'libraries'),
+    ...(client ? [join(client, 'mods')] : []),
+  ])
+    if (await exists(folder)) from.push(folder)
+  await mkdir(join(root, '.local'), { recursive: true })
+  const log = await open(fetchLog, 'w')
+  Bun.spawn(
+    [process.execPath, import.meta.path, '--gently', ...from.flatMap((path) => ['--from', path])],
+    { cwd: root, stdin: 'ignore', stdout: log.fd, stderr: log.fd, detached: true },
+  ).unref()
+  await log.close()
+}
+
+/** A game may be running, so it comes first in everything, and stays when memory runs out. */
+async function stepBack() {
+  setPriority(19)
+  if (process.platform === 'linux') await writeFile('/proc/self/oom_score_adj', '1000')
+}
+
 if (import.meta.main) {
   const { values } = parseArgs({
     options: {
       from: { type: 'string', multiple: true, default: [] },
       decompile: { type: 'string', multiple: true, default: [] },
+      gently: { type: 'boolean', default: false },
     },
   })
-  const failed = await fetchSources({ from: values.from, only: values.decompile })
+  if (await fetching()) throw new Error(`Another fetch is running. ${fetchLog} says how it's going`)
+  await mkdir(sourcesDir, { recursive: true })
+  await writeFile(lock, String(process.pid))
+  if (values.gently) await stepBack()
+  const failed = await fetchSources({
+    from: values.from,
+    only: values.decompile,
+    gently: values.gently,
+  }).finally(() => rm(lock, { force: true }))
   if (failed.length) {
     console.error(`${failed.length} failed:\n  ${failed.join('\n  ')}`)
     process.exit(1)

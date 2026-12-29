@@ -7,4 +7,26 @@ group = 'dev.gtnhassistant'
 version = '0.1.0'
 ext.modVersion = version
 
+// What answers the chat, for the server half to unpack. The playground builds a copy of this folder, which hasn't got the
+// rest of the project next to it, and uses the checkout.
+if (file('../mcp/src/chat.ts').exists()) {
+    def program = tasks.register('program', Zip) {
+        destinationDirectory = layout.buildDirectory.dir('program')
+        archiveFileName = 'program.zip'
+        preserveFileTimestamps = false
+        reproducibleFileOrder = true
+        from('..') { include 'package.json', 'bun.lock', '.mcp.json' }
+        from('../mcp') { include 'package.json', 'src/**'; into 'mcp' }
+        from('../sources') { include '*.ts', '*.toml'; exclude '*.test.ts', 'pin.ts'; into 'sources' }
+        from('../tools') { include 'jdk.*'; into 'tools' }
+        from('../.claude/skills') { into '.claude/skills' }
+        // Its Gradle makes the Minecraft jar that the decompiler reads.
+        from('.') { include 'gradlew', '*.gradle', 'gradle.properties'; exclude '.gradle'; into 'mod' }
+        from('gradle') { into 'mod/gradle' }
+    }
+    tasks.named('processResources') {
+        from(program) { into 'assets/gtnhassistant' }
+    }
+}
+
 apply from: 'gradle/lint.gradle'

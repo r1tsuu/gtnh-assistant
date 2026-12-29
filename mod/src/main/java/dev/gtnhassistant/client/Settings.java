@@ -34,7 +34,7 @@ public final class Settings {
     /** Like the game's GUI scale, but only for the chat. 0 fits it to the screen. */
     private int textSize;
 
-    private final boolean sounds, suggestions;
+    private boolean sounds, suggestions;
     private final List<String> models;
     /** Empty for Claude Code's own default. */
     private String model, reasoning;
@@ -79,6 +79,18 @@ public final class Settings {
 
     boolean suggestions() {
         return suggestions;
+    }
+
+    void useSounds(boolean on) {
+        sounds = on;
+        config.get("chat", "sounds", true).set(on);
+        config.save();
+    }
+
+    void useSuggestions(boolean on) {
+        suggestions = on;
+        config.get("chat", "suggestions", true).set(on);
+        config.save();
     }
 
     List<String> models() {

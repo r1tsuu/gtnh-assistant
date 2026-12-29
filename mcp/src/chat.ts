@@ -2,11 +2,26 @@
 // question as a line of JSON on stdin, and passes stdout on to the client, a line of JSON for each change to the reply.
 // Closing stdin stops it. Claude Code gets nothing but the gtnh tools.
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { Half } from './api.js'
 import { type Claims, claimsText } from './claims.js'
-import { type Config, readConfig, root } from './config.js'
+import {
+  type Account,
+  account,
+  explain,
+  findClaude,
+  install,
+  type Limit,
+  limits,
+  lines,
+  type Progress,
+  signIn,
+  signOut,
+  stopAll,
+  tracked,
+} from './claude.js'
+import { type Asking, type Config, configFile, learn, readConfig, root } from './config.js'
 import { pageIds } from './guides.js'
 import {
   exchange,
@@ -20,11 +35,12 @@ import {
 import { mapFolder } from './map.js'
 import { type Part, Reply } from './reply.js'
 import { type Rules, rulesText } from './rules.js'
+import { note, type Purpose, readRuns, type Usage, usage } from './usage.js'
 import { placesText, readWaypoints } from './waypoints.js'
 
 /**
  * `session` is the Claude Code conversation to go on with. `model` and `effort` are what the player picked, if they did.
- * With `guess`, the player's likely next message comes after the end.
+ * With `guess`, the player's likely next message comes after the end. `game` is from the mod's server half.
  */
 type Question = {
   text: string
@@ -33,9 +49,17 @@ type Question = {
   model?: string
   effort?: string
   guess?: boolean
+  game?: Asking
 }
 /** A new chat asks for questions to start with. `asked` is what the player asked lately. */
-type Wish = { ideas: true; asked?: string[] }
+type Wish = { ideas: true; asked?: string[]; game?: Asking }
+/** What the chat used, for its usage page. */
+type Tally = { usage: true; game?: Asking }
+/**
+ * From the chat's settings. `sign in` installs Claude Code first when it isn't there, and does nothing for who's signed
+ * in already. `switch` is for another account.
+ */
+type Access = { account: 'look' | 'sign in' | 'sign out' | 'switch'; api?: boolean; game?: Asking }
 /** What's new since the last line. `size` is how many parts there are now, and `at` is a part's place among them. */
 type Change = {
   size?: number
@@ -45,6 +69,15 @@ type Change = {
   title?: string
   ideas?: string[]
   next?: string
+  usage?: Usage
+  limits?: Limit[]
+  account?: Account
+  /** How far the download is that the last step is about. */
+  progress?: Progress
+  /** Claude's sign-in page, for the player's browser. */
+  link?: string
+  /** Why nothing comes for now, or empty when it goes on. */
+  waiting?: string
   error?: string
   end?: true
 }
@@ -52,8 +85,9 @@ type Change = {
 const SEND_EVERY = 80
 // Claude Code keeps conversations by folder. An empty one of its own keeps these apart from work on the code.
 const home = join(root, '.local', 'chat')
-// The server may have been started without the shell's PATH.
-const claude = Bun.which('claude') ?? join(homedir(), '.local', 'bin', 'claude')
+let claude = findClaude()
+/** What each run of Claude Code used. */
+const used = join(dirname(configFile), '.local', 'usage.jsonl')
 const { GTNH_ASSISTANT_CONFIG } = process.env
 /** The tools leave what to show in the chat here. */
 const views = mkdtempSync(join(tmpdir(), 'gtnh-chat-'))
@@ -67,7 +101,6 @@ const mcp = JSON.stringify({
     },
   },
 })
-const children = new Set<Bun.Subprocess>()
 
 const RULES = `You are the assistant inside the user's GT New Horizons game. They type in a chat window in Minecraft and read your answer there, so it has to fit a small screen.
 
@@ -117,6 +150,20 @@ const world = async ({ server, player, client, world: save }: Config) => {
     .join('')
 }
 
+/** With no base, nothing in a chest is theirs. They only have to say once. */
+const NO_BASE = `
+
+## Their base isn't set yet
+
+Nobody has said where their base is, so you can't see what they own or what their machines do. When the question needs that, such as what to do next, what they still need or why something stopped:
+
+1. Call suggest_base.
+2. Ask with ask_user which one is their base, the likeliest first. Say in about how far it is from them and what's there, and make the last option the place where they stand now. End your answer there.
+3. Once they've picked, call set_base, then answer the question they asked at first. They shouldn't have to ask it again.
+
+When the question doesn't need it, just answer.
+`
+
 const prompt = async () =>
   RULES +
   (await Bun.file(join(root, '.claude', 'skills', 'gtnh', 'SKILL.md')).text()).replace(
@@ -135,13 +182,37 @@ const same = (part: Part, other?: Part) =>
 const send = (change: Change) => process.stdout.write(`${JSON.stringify(change)}\n`)
 
 function run(input: string, args: string[]) {
-  const child = Bun.spawn(
-    [claude, '--print', '--tools', '', '--strict-mcp-config', '--setting-sources', '', ...args],
-    { cwd: home, stdin: new Blob([input]), stdout: 'pipe', stderr: 'pipe' },
+  return tracked(
+    Bun.spawn(
+      [claude!, '--print', '--tools', '', '--strict-mcp-config', '--setting-sources', '', ...args],
+      { cwd: home, stdin: new Blob([input]), stdout: 'pipe', stderr: 'pipe' },
+    ),
   )
-  children.add(child)
-  void child.exited.then(() => children.delete(child))
-  return child
+}
+
+const doing = (text: string) =>
+  send({
+    size: 1,
+    parts: [{ at: 0, kind: 'tool', text, steps: [{ text, since: Date.now() }] }],
+  })
+
+/** What a button in the chat's settings does. The first time, that's all of the setup. */
+async function change({ account: what, api }: Access) {
+  if (what === 'sign out' && claude) await signOut(claude)
+  if (what === 'sign in' && !claude) {
+    doing('Getting Claude Code')
+    claude = await install((progress) => send({ progress }))
+  }
+  if (claude && (what === 'switch' || (what === 'sign in' && !(await account(claude)).signedIn))) {
+    doing('Opening the sign-in page')
+    await signIn(claude, (link) => send({ link }), { api })
+  }
+  send({ account: await account(claude) })
+}
+
+async function tally() {
+  send({ usage: usage(await readRuns(used)) })
+  if (claude) send({ limits: await limits(claude).catch(() => []) })
 }
 
 async function answer({ text, session, model, effort }: Question) {
@@ -156,7 +227,7 @@ async function answer({ text, session, model, effort }: Question) {
     '--verbose',
     '--include-partial-messages',
     '--system-prompt',
-    (await prompt()) + (await world(config)),
+    (await prompt()) + (await world(config)) + (config.bases.length ? '' : NO_BASE),
     '--mcp-config',
     mcp,
     '--permission-mode',
@@ -172,6 +243,8 @@ async function answer({ text, session, model, effort }: Question) {
   const reply = new Reply(await pages)
   let sent: Part[] = []
   let error: string | undefined
+  let kind: string | undefined
+  let isWaiting = false
   const update = () => {
     const parts = reply.parts()
     const changed = parts.flatMap((part, at) => (same(part, sent[at]) ? [] : [{ at, ...part }]))
@@ -184,12 +257,20 @@ async function answer({ text, session, model, effort }: Question) {
     if (event.parent_tool_use_id) continue
     if (event.type === 'system' && event.subtype === 'init')
       send({ session: event.session_id, model: event.model })
-    else if (event.type === 'stream_event') {
+    else if (event.type === 'system' && event.subtype === 'api_retry') {
+      isWaiting = true
+      send({
+        waiting: `${event.error_status ? 'Claude is busy' : "Claude can't be reached"}, trying again (${event.attempt} of ${event.max_retries})`,
+      })
+    } else if (event.type === 'stream_event') {
+      if (isWaiting) send({ waiting: '' })
+      isWaiting = false
       const { type, delta, content_block } = event.event
       if (type === 'content_block_start' && content_block.type === 'text') reply.start()
       else if (type === 'content_block_delta' && delta.type === 'text_delta')
         reply.write(delta.text)
     } else if (event.type === 'assistant') {
+      kind = event.error
       for (const block of event.message.content)
         if (block.type === 'tool_use') reply.call(block.id, block)
     } else if (event.type === 'user') {
@@ -207,11 +288,19 @@ async function answer({ text, session, model, effort }: Question) {
         rmSync(file)
       }
     } else if (event.type === 'result' && event.is_error)
-      error = event.result || event.errors?.join('\n') || 'Claude stopped with an error'
+      error = explain({
+        kind,
+        status: event.api_error_status,
+        reason: event.terminal_reason,
+        text: event.result || event.errors?.join('\n') || 'Claude stopped with an error',
+      })
+    if (event.type === 'result') note(used, 'answer', event)
   }
   const code = await child.exited
   if (code && !error)
     error = (await errors).trim().split('\n').at(-1) || `Claude Code stopped with code ${code}`
+  if (kind === 'authentication_failed')
+    send({ account: { installed: true, signedIn: false, expired: true } })
   clearInterval(timer)
   reply.finish()
   update()
@@ -234,39 +323,44 @@ async function answer({ text, session, model, effort }: Question) {
 const shown = (view: object, title: string) =>
   `${'picture' in view ? 'a picture' : 'a model or chart'}${title ? ` called ${title}` : ''}`
 
-/** A short name for a new thread, from its first question. The question's own words stay when this fails. */
-async function title(text: string) {
-  const child = run(text, [
-    '--model',
-    'haiku',
-    '--no-session-persistence',
-    '--system-prompt',
-    "Give the chat that starts with this message a title of 2 to 5 words, in sentence case. Answer with the title alone, without quotes or a period. Don't answer the message itself.",
-  ])
-  const made = (await new Response(child.stdout).text()).trim()
-  if ((await child.exited) === 0 && made && made.length <= 60 && !made.includes('\n'))
-    send({ title: made })
-}
-
-/** A quick answer without tools, from the small model. */
-async function small(input: string, system: string): Promise<string> {
+/** An answer without tools or a conversation, from the small model. */
+async function small(input: string, system: string, purpose: Purpose, args: string[] = []) {
   const child = run(input, [
     '--model',
     'haiku',
-    '--effort',
-    'low',
     '--no-session-persistence',
+    '--output-format',
+    'json',
     '--system-prompt',
     system,
+    ...args,
   ])
-  const made = await new Response(child.stdout).text()
-  if (await child.exited) throw new Error("The small model didn't answer")
-  return made
+  const said = await new Response(child.stdout).text()
+  const failed = await child.exited
+  const result = said.trim() ? JSON.parse(said) : {}
+  note(used, purpose, result)
+  if (failed || result.is_error) throw new Error("The small model didn't answer")
+  return String(result.result)
 }
+
+/** A short name for a new thread, from its first question. The question's own words stay when this fails. */
+async function title(text: string) {
+  const made = (
+    await small(
+      text,
+      "Give the chat that starts with this message a title of 2 to 5 words, in sentence case. Answer with the title alone, without quotes or a period. Don't answer the message itself.",
+      'title',
+    )
+  ).trim()
+  if (made && made.length <= 60 && !made.includes('\n')) send({ title: made })
+}
+
+const guessing = (input: string, system: string) =>
+  small(input, system, 'suggestions', ['--effort', 'low'])
 
 /** What the player likely types next, for the empty box. */
 async function guess(question: string, said: string) {
-  const next = readNext(await small(exchange(question, said), NEXT_PROMPT), said)
+  const next = readNext(await guessing(exchange(question, said), NEXT_PROMPT), said)
   if (next) send({ next })
 }
 
@@ -278,33 +372,29 @@ async function ideas(asked: string[]) {
     new Half('server', config.server.dir, config.server.port),
     asked,
   )
-  const made = readIdeas(await small(facts, IDEAS_PROMPT))
+  const made = readIdeas(await guessing(facts, IDEAS_PROMPT))
   if (!made.length) throw new Error('There are no ideas')
   send({ ideas: made })
 }
 
-async function* lines(stream: ReadableStream<Uint8Array>) {
-  const decoder = new TextDecoder()
-  let rest = ''
-  for await (const chunk of stream) {
-    const whole = (rest + decoder.decode(chunk, { stream: true })).split('\n')
-    rest = whole.pop()!
-    yield* whole.filter(Boolean)
-  }
-  if (rest.trim()) yield rest
-}
-
-function stop(): never {
-  for (const child of children) child.kill()
-  process.exit(1)
+let isStopping = false
+function stop() {
+  if (isStopping) return
+  isStopping = true
+  void stopAll().then(() => process.exit(1))
 }
 process.on('SIGTERM', stop)
 process.on('SIGINT', stop)
 process.stdout.on('error', stop)
 
 const input = lines(Bun.stdin.stream())
-const question = JSON.parse((await input.next()).value ?? 'null') as null | Question | Wish
-if (!question || !('ideas' in question || question.text))
+const question = JSON.parse((await input.next()).value ?? 'null') as
+  | Access
+  | null
+  | Question
+  | Tally
+  | Wish
+if (!question || !['text', 'ideas', 'usage', 'account'].some((key) => key in question))
   throw new Error('Needs a question as a line of JSON on stdin')
 // The mod stops this when the player stops the answer. If the server is gone, stdin closes.
 void input.next().then(stop)
@@ -312,15 +402,34 @@ void input.next().then(stop)
 setInterval(() => process.stdout.write('\n'), 1000)
 mkdirSync(home, { recursive: true })
 const end = (error?: string) => send({ end: true, ...(error && { error }) })
-if ('ideas' in question) end(await ideas(question.asked ?? []).then(() => undefined, String))
-else {
+
+async function reply(question: Access | Question | Tally | Wish) {
+  if (question.game) await learn(question.game)
+  if ('usage' in question) return end(await tally().then(() => undefined, String))
+  if ('account' in question) {
+    await change(question)
+    return end()
+  }
+  if ('ideas' in question)
+    return end(await ideas(question.asked ?? []).then(() => undefined, String))
+  const now = await account(claude)
+  if (!now.signedIn) {
+    // The client opens its settings when it hears this.
+    send({ account: now })
+    return end('Claude Code has to be signed in for this. You can do that in the settings.')
+  }
   const naming = question.untitled ? title(question.text).catch(() => {}) : undefined
   const { error, said } = await answer(question).catch((broken) => ({
     error: String(broken),
     said: '',
   }))
   await naming
+  if (isStopping) return
   end(error)
   if (question.guess && !error && said) await guess(question.text, said).catch(() => {})
 }
-process.exit(0)
+
+await reply(question).catch((broken) =>
+  end(broken instanceof Error ? broken.message : String(broken)),
+)
+if (!isStopping) process.exit(0)

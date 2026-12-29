@@ -112,6 +112,15 @@ final class World {
         return out;
     }
 
+    /** {@code {"name"}}: who that is. */
+    static JsonObject identity(JsonObject request) throws Api.Refused {
+        EntityPlayerMP player = online(ServerHalf.text(request, "name"));
+        var out = new JsonObject();
+        out.addProperty("name", player.getCommandSenderName());
+        out.addProperty("uuid", player.getUniqueID().toString());
+        return out;
+    }
+
     /**
      * {@code {"dimension", "x", "z", "radius"}}: every loaded inventory and machine in the square, and the chunks in it
      * that are loaded, so the caller knows what this doesn't cover.

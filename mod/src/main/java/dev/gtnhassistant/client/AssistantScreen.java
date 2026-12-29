@@ -25,7 +25,6 @@ import com.hfstudio.guidenh.guide.scene.SceneTagCompiler;
 import com.hfstudio.guidenh.guide.ui.GuideUiHost;
 import dev.gtnhassistant.Api;
 import dev.gtnhassistant.GtnhAssistant;
-import java.awt.Desktop;
 import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
@@ -35,9 +34,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.GuiConfirmOpenLink;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiYesNoCallback;
@@ -45,7 +44,6 @@ import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.Util;
 import org.apache.logging.log4j.Level;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -78,6 +76,31 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
     private static final int STEP = 12, LIVE_STEPS = 6;
     /** With no text for this many milliseconds, the assistant is on to something else. */
     private static final int QUIET = 900;
+
+    private static final String[] GEAR = {
+        "....##....",
+        ".##.##.##.",
+        ".########.",
+        "..##..##..",
+        "###....###",
+        "###....###",
+        "..##..##..",
+        ".########.",
+        ".##.##.##.",
+        "....##....",
+    };
+    private static final String[] BARS = {
+        "....##....",
+        "....##....",
+        "....##....",
+        "....##..##",
+        "....##..##",
+        "....##..##",
+        "##..##..##",
+        "##..##..##",
+        "##..##..##",
+        "##..##..##",
+    };
     /** The only website a link can go to. */
     private static final String WIKI = "wiki.gtnewhorizons.com";
     /** Something to click, where it was last drawn. */
@@ -157,11 +180,20 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
     /** What to say about the button under the mouse. */
     private String hint;
 
+    private final Account account;
+    private final SettingsPanel settingsPanel;
+    private final UsagePanel usagePanel;
+    /** What's there instead of the thread, or null. */
+    private Panel panel;
+
     AssistantScreen(Threads threads, Pages pages, Settings settings, Sounds sounds) {
         this.threads = threads;
         this.pages = pages;
         this.settings = settings;
         this.sounds = sounds;
+        account = threads.account;
+        settingsPanel = new SettingsPanel(this, account, settings);
+        usagePanel = new UsagePanel(this, account);
         skin.read();
         talk = threads.all().stream().findFirst().orElse(null);
         ((IReloadableResourceManager) Minecraft.getMinecraft().getResourceManager())
@@ -169,15 +201,44 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
     }
 
     boolean shows(Threads.Talk one) {
-        return talk == one;
+        return talk == one && panel == null;
     }
 
     void show(Threads.Talk next) {
+        show((Panel) null);
         if (next == talk) return;
         talk = next;
         forget();
         deleting = null;
         toEnd();
+    }
+
+    /** @param next null for the open thread */
+    private void show(Panel next) {
+        if (next == panel) return;
+        panel = next;
+        choosingModel = false;
+        letGo();
+        if (next == null) {
+            toEnd();
+            return;
+        }
+        following = false;
+        scroll = 0;
+        scrolled = 0;
+        if (next == settingsPanel) settingsPanel.open();
+        else usagePanel.open();
+    }
+
+    /** The first time, the chat opens on its settings, and goes on by itself once it works. */
+    private void followAccount() {
+        if (account.takeNeeded() && panel != settingsPanel) {
+            // What they just asked goes back in the box, to send again after.
+            String refused = account.takeRefused();
+            if (refused != null && composer.text().isBlank()) composer.set(refused);
+            show(settingsPanel);
+        }
+        if (account.takeReady() && panel == settingsPanel) show((Panel) null);
     }
 
     private void forget() {
@@ -242,6 +303,7 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
     public void initGui() {
         Keyboard.enableRepeatEvents(true);
         readPages();
+        if (account.state() == null || account.isMissing()) account.look();
     }
 
     @Override
@@ -302,7 +364,8 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
         }
         stale = false;
         if (turning != null) turning.pollDrag();
-        if (talk != null && threads.byId(talk.id) == null) show(null);
+        if (talk != null && threads.byId(talk.id) == null) forgetTalk();
+        followAccount();
         long now = System.nanoTime();
         float passed = Math.min(0.1f, (now - frame) / 1e9f);
         frame = now;
@@ -317,16 +380,17 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
         wellX = windowX + EDGE + (side ? sideWidth + BETWEEN : 0);
         wellWidth = windowX + windowWidth - EDGE - wellX;
         layoutComposer(bottom);
+        int wellBottom = panel == null ? composerY - BETWEEN : bottom;
         viewTop = top + Skin.BORDER;
-        viewHeight = Math.max(10, composerY - BETWEEN - Skin.BORDER - viewTop);
+        viewHeight = Math.max(10, wellBottom - Skin.BORDER - viewTop);
         int column = Math.min(WIDEST, wellWidth - 32);
 
         skin.window(windowX, windowY, windowWidth, windowHeight);
-        skin.well(wellX, top, wellWidth, composerY - BETWEEN - top);
+        skin.well(wellX, top, wellWidth, wellBottom - top);
         drawThread(wellX + (wellWidth - column) / 2, column, passed);
         drawThumb();
         drawTitle(mouseX, mouseY);
-        drawComposer(mouseX, mouseY);
+        if (panel == null) drawComposer(mouseX, mouseY);
         if (side) drawSide(windowX + EDGE, top, sideWidth, bottom - top, mouseX, mouseY);
         hover(turning != null ? turning : scene(mouseX, mouseY), mouseX, mouseY);
         if (hint != null) drawHoveringText(List.of(hint), mouseX, mouseY, fontRendererObj);
@@ -334,6 +398,14 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glColor4f(1, 1, 1, 1);
+    }
+
+    FontRenderer font() {
+        return fontRendererObj;
+    }
+
+    void hint(String about) {
+        hint = about;
     }
 
     private void drawTitle(int mouseX, int mouseY) {
@@ -378,7 +450,10 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
             fontRendererObj.drawString(
                     shorten("GTNH Assistant", wellX - windowX - EDGE - 22), windowX + EDGE + 19, text, skin.title());
         fontRendererObj.drawString(
-                shorten(talk == null ? "New chat" : talk.title, right - 38 - from), from, text, skin.title());
+                shorten(panel != null ? panel.title() : talk == null ? "New chat" : talk.title, right - 38 - from),
+                from,
+                text,
+                skin.title());
     }
 
     private void titleButton(
@@ -399,12 +474,16 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
     private void drawSide(int x, int y, int wide, int tall, int mouseX, int mouseY) {
         skin.well(x, y, wide, tall);
         int left = x + Skin.BORDER + 1, room = wide - 2 * Skin.BORDER - 2;
-        boolean fresh = button(left, y + 5, room, 16, mouseX, mouseY, () -> show(null));
+        boolean fresh = button(left, y + 5, room, 16, mouseX, mouseY, () -> show((Threads.Talk) null));
         var state = fresh ? Skin.State.LIT : Skin.State.NORMAL;
         Skin.button(left, y + 5, room, 16, state);
         fontRendererObj.drawStringWithShadow("+ New chat", left + 5, y + 9, state.label());
 
-        int top = y + 24, bottom = y + tall - Skin.BORDER;
+        int foot = y + tall - Skin.BORDER - 17;
+        icon(GEAR, "Settings", settingsPanel, left, foot, mouseX, mouseY);
+        icon(BARS, "Usage", usagePanel, left + 18, foot, mouseX, mouseY);
+
+        int top = y + 24, bottom = foot - 2;
         clip(x, top, wide, bottom - top);
         int at = top - sideScroll;
         // Behind the clip, so rows scrolled out of the well can't be clicked.
@@ -434,6 +513,18 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
         sideScroll = Math.clamp(sideScroll, 0, sideFurthest);
     }
 
+    /** A button for a panel. It goes back to the thread when that's open already. */
+    private void icon(String[] shape, String about, Panel to, int x, int y, int mouseX, int mouseY) {
+        boolean open = panel == to, over = button(x, y, 16, 16, mouseX, mouseY, () -> show(open ? null : to));
+        if (over || open) Skin.button(x, y, 16, 16, Skin.State.LIT);
+        if (over) hint = about;
+        int color = over || open ? Skin.State.LIT.label() : SOFT;
+        int left = x + (16 - shape[0].length()) / 2, top = y + (16 - shape.length) / 2;
+        for (int row = 0; row < shape.length; row++)
+            for (int at = 0; at < shape[row].length(); at++)
+                if (shape[row].charAt(at) == '#') drawRect(left + at, top + row, left + at + 1, top + row + 1, color);
+    }
+
     private int label(String text, int x, int y) {
         fontRendererObj.drawString(text, x + 5, y + 3, DIM);
         return y + 14;
@@ -449,7 +540,7 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
     }
 
     private void thread(Threads.Talk each, int x, int y, int wide, int mouseX, int mouseY) {
-        int text = row(x, y, wide, each == talk, mouseX, mouseY, () -> show(each));
+        int text = row(x, y, wide, each == talk && panel == null, mouseX, mouseY, () -> show(each));
         boolean over = mouseX >= x && mouseX < x + wide && mouseY >= y && mouseY < y + ROW - 1;
         if (!over && each.id.equals(deleting)) deleting = null;
         String note =
@@ -472,7 +563,14 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
         }
         deleting = null;
         threads.delete(each);
-        if (each == talk) show(null);
+        if (each == talk) forgetTalk();
+    }
+
+    /** For when the open thread is gone. A panel stays open. */
+    private void forgetTalk() {
+        talk = null;
+        forget();
+        if (panel == null) toEnd();
     }
 
     private static String ago(long then) {
@@ -600,7 +698,7 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
     }
 
     /** claude-opus-5-6 as Opus 5.6. */
-    private static String name(String model) {
+    static String name(String model) {
         var parts = model.split("-");
         if (parts.length < 4) return model;
         return Character.toUpperCase(parts[1].charAt(0)) + parts[1].substring(1) + " " + parts[2] + "." + parts[3];
@@ -608,24 +706,28 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
 
     private void drawThread(int x, int wide, float passed) {
         clipThread();
-        if (talk == null) {
+        if (panel == null && talk == null) {
             drawIdeas(x, wide);
             unclip();
             return;
         }
         // Heights first: the scroll depends on them.
-        int end = drawTurns(x, wide, 0, false);
+        int end = drawContent(x, wide, 0, false);
         furthest = Math.max(0, end - viewHeight);
-        if (following || scroll >= furthest) {
+        if (following || panel == null && scroll >= furthest) {
             following = true;
             scroll = furthest;
         }
-        scroll = Math.max(0, scroll);
+        scroll = Math.clamp(scroll, 0, furthest);
         if (scrolled < 0) scrolled = scroll;
         scrolled += (scroll - scrolled) * (1 - (float) Math.exp(-22 * passed));
         if (Math.abs(scroll - scrolled) < 0.5f) scrolled = scroll;
-        drawTurns(x, wide, viewTop - Math.round(scrolled), true);
+        drawContent(x, wide, viewTop - Math.round(scrolled), true);
         unclip();
+    }
+
+    private int drawContent(int x, int wide, int y, boolean draw) {
+        return panel == null ? drawTurns(x, wide, y, draw) : panel.draw(x, wide, y, draw) + 10;
     }
 
     /** Questions to start with, about what the player is up to. A click puts one in the box, to change it first. */
@@ -688,7 +790,7 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
                 y += Math.max(0, tall - 2 * PADDING) + GAP;
             }
             if (working && isThinking(turn)) {
-                if (draw && visible(y, 9)) tool("Thinking" + dots(), x, y, DIM);
+                if (draw && visible(y, 9)) tool((turn.waiting == null ? "Thinking" : turn.waiting) + dots(), x, y, DIM);
                 y += 9 + GAP;
             }
             if (turn.error != null) {
@@ -698,22 +800,40 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
                     y += 10;
                 }
                 y += GAP;
+                if (turn == talk.turns.getLast() && !turn.error.equals("Stopped."))
+                    y = drawRetry(turn, x, y, draw) + GAP;
             }
             y += 10;
         }
         return y;
     }
 
-    private boolean visible(int y, int tall) {
+    /** Asks the same again. @return where it ends */
+    private int drawRetry(Threads.Turn turn, int x, int y, boolean draw) {
+        if (!draw || !visible(y, 16)) return y + 16;
+        String label = "Try again";
+        int room = fontRendererObj.getStringWidth(label) + 16;
+        boolean over = buttonInside(x, y, room, 16, true, mouse(), () -> {
+            threads.ask(talk, turn.question);
+            sounds.sent();
+            toEnd();
+        });
+        var state = over ? Skin.State.LIT : Skin.State.NORMAL;
+        Skin.button(x, y, room, 16, state);
+        fontRendererObj.drawStringWithShadow(label, x + 8, y + 4, state.label());
+        return y + 16;
+    }
+
+    boolean visible(int y, int tall) {
         return y + tall > viewTop && y < viewTop + viewHeight;
     }
 
-    private void tool(String text, int x, int y, int color) {
+    void tool(String text, int x, int y, int color) {
         drawRect(x + 2, y + 2, x + 5, y + 5, color);
         fontRendererObj.drawString(text, x + 12, y, color);
     }
 
-    private static String dots() {
+    static String dots() {
         return ".".repeat((int) (System.currentTimeMillis() / 400 % 4));
     }
 
@@ -982,7 +1102,7 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
     }
 
     /** A button in the thread, as far as it isn't scrolled out of view. */
-    private boolean buttonInside(int x, int y, int wide, int tall, boolean quiet, int[] mouse, Runnable click) {
+    boolean buttonInside(int x, int y, int wide, int tall, boolean quiet, int[] mouse, Runnable click) {
         int top = Math.max(y, viewTop), bottom = Math.min(y + tall, viewTop + viewHeight);
         return bottom > top && button(x, top, wide, bottom - top, quiet, mouse[0], mouse[1], click);
     }
@@ -1070,7 +1190,7 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
 
     private void drawThumb() {
         thumbHeight = 0;
-        if (talk == null || furthest <= 0) return;
+        if (panel == null && talk == null || furthest <= 0) return;
         thumbHeight = Math.max(14, viewHeight * viewHeight / (viewHeight + furthest));
         thumbTop = viewTop + Math.round((viewHeight - thumbHeight) * Math.min(1, scrolled / furthest));
         // As in the game's own lists.
@@ -1084,7 +1204,7 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
         return wellX + wellWidth - Skin.BORDER - 6;
     }
 
-    private boolean inThread(int x, int y) {
+    boolean inThread(int x, int y) {
         return y >= viewTop && y < viewTop + viewHeight && x >= wellX && x < wellX + wellWidth;
     }
 
@@ -1192,7 +1312,7 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
     }
 
     /** Where the mouse is, for everything but the list of models. That covers the rest while it's open. */
-    private int[] mouse() {
+    int[] mouse() {
         return choosingModel ? new int[] {-1, -1} : pointer();
     }
 
@@ -1229,21 +1349,24 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
     @Override
     protected void keyTyped(char typed, int code) {
         if (code == Keyboard.KEY_ESCAPE && choosingModel) choosingModel = false;
+        else if (code == Keyboard.KEY_ESCAPE && panel != null && !account.isMissing()) show((Panel) null);
         else if (code == Keyboard.KEY_ESCAPE) mc.displayGuiScreen(null);
-        else if ((code == Keyboard.KEY_RETURN || code == Keyboard.KEY_NUMPADENTER) && !isShiftKeyDown())
-            send(composer.text());
+        else if (panel == null
+                && (code == Keyboard.KEY_RETURN || code == Keyboard.KEY_NUMPADENTER)
+                && !isShiftKeyDown()) send(composer.text());
         else if (isCtrlKeyDown() && (code == Keyboard.KEY_EQUALS || code == Keyboard.KEY_ADD)) resize(1);
         else if (isCtrlKeyDown() && (code == Keyboard.KEY_MINUS || code == Keyboard.KEY_SUBTRACT)) resize(-1);
         else if (isCtrlKeyDown() && (code == Keyboard.KEY_0 || code == Keyboard.KEY_NUMPAD0)) resize(0);
         else if (code == Keyboard.KEY_PRIOR) scrollBy(-viewHeight + 20);
         else if (code == Keyboard.KEY_NEXT) scrollBy(viewHeight - 20);
+        else if (panel != null) return;
         else if (code == Keyboard.KEY_TAB) composer.take(suggestion());
         else composer.key(typed, code);
     }
 
     private void scrollBy(int by) {
         scroll = Math.clamp(scroll + by, 0, furthest);
-        following = scroll >= furthest;
+        following = panel == null && scroll >= furthest;
     }
 
     @Override
@@ -1280,7 +1403,8 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
             spots.get(i).click.run();
             return;
         }
-        if (mouseX >= composerX
+        if (panel == null
+                && mouseX >= composerX
                 && mouseX < composerX + composerWidth
                 && mouseY >= composerY
                 && mouseY < composerY + composerHeight) {
@@ -1348,8 +1472,11 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
                     .filter(each -> each.document == draggingIn)
                     .findFirst()
                     .ifPresent(each -> dragging.dragTo(mouseX - each.x, mouseY - each.y));
-        else if (button == 0 && mouseX >= composerX && mouseX < composerX + composerWidth && mouseY >= composerY)
-            composer.click(mouseX - composerX - 10, mouseY - composerY - 8, true);
+        else if (panel == null
+                && button == 0
+                && mouseX >= composerX
+                && mouseX < composerX + composerWidth
+                && mouseY >= composerY) composer.click(mouseX - composerX - 10, mouseY - composerY - 8, true);
     }
 
     @Override
@@ -1367,7 +1494,7 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
                 0,
                 furthest);
         scrolled = scroll;
-        following = scroll >= furthest;
+        following = panel == null && scroll >= furthest;
     }
 
     // What GuideNH's elements ask of their screen
@@ -1408,34 +1535,7 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
         URI link = asked;
         asked = null;
         mc.displayGuiScreen(this);
-        if (!yes || link == null) return;
-        Thread.ofVirtual().start(() -> {
-            if (browse(link)) return;
-            var _ = mc.func_152344_a(() -> {
-                setClipboardString(link.toString());
-                unopened = System.currentTimeMillis();
-            });
-        });
-    }
-
-    /** Can take a moment, so not on the game's thread. */
-    private static boolean browse(URI link) {
-        try {
-            if (Util.getOSType() != Util.EnumOS.LINUX) {
-                Desktop.getDesktop().browse(link);
-                return true;
-            }
-            // Java only knows GNOME's way there.
-            var opening = new ProcessBuilder("xdg-open", link.toString())
-                    .redirectErrorStream(true)
-                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                    .start();
-            // On some desktops it stays around as long as the browser.
-            return !opening.waitFor(8, TimeUnit.SECONDS) || opening.exitValue() == 0;
-        } catch (IOException | InterruptedException | RuntimeException | LinkageError broken) {
-            GtnhAssistant.LOG.warn("Opening " + link + " in the browser failed", broken);
-            return false;
-        }
+        if (yes && link != null) Browser.open(link, () -> unopened = System.currentTimeMillis());
     }
 
     @Override

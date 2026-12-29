@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import dev.gtnhassistant.Api;
 import dev.gtnhassistant.GtnhAssistant;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -130,6 +131,8 @@ public final class Threads {
         String next;
         /** When the last bit of it came in. */
         transient long heard;
+        /** Why nothing comes for now, such as Claude being too busy. Null otherwise. */
+        transient String waiting;
 
         /** Whether the reply ends with something to choose. */
         boolean asks() {
@@ -153,8 +156,8 @@ public final class Threads {
     }
 
     private final Path folder;
-    private final int port;
-    private final String server;
+    private final Path token;
+    private final int port, serverPort;
     private final Settings settings;
     private final Sounds sounds;
     private final Toasts toasts;
@@ -162,12 +165,14 @@ public final class Threads {
     private List<String> ideas = List.of();
     private long ideasSince;
     private final ConcurrentLinkedQueue<Runnable> arrived = new ConcurrentLinkedQueue<>();
+    final Account account = new Account(this);
 
-    /** @param server the server's folder, for its token. Empty when it isn't set. */
-    Threads(Path folder, int port, String server, Settings settings, Sounds sounds, Toasts toasts) {
+    /** @param token the client's own, which shows the server that this is its owner's game */
+    Threads(Path folder, Path token, int port, int serverPort, Settings settings, Sounds sounds, Toasts toasts) {
         this.folder = folder;
+        this.token = token;
         this.port = port;
-        this.server = server;
+        this.serverPort = serverPort;
         this.settings = settings;
         this.sounds = sounds;
         this.toasts = toasts;
@@ -283,38 +288,65 @@ public final class Threads {
                 .limit(5)
                 .forEach(talk -> asked.add(new JsonPrimitive(talk.turns.getLast().question)));
         wish.add("asked", asked);
+        send(
+                wish,
+                change -> {
+                    if (!change.has("ideas")) return;
+                    var made = new ArrayList<String>();
+                    for (JsonElement each : change.getAsJsonArray("ideas")) made.add(each.getAsString());
+                    ideas = made;
+                },
+                failure -> {
+                    if (ideas.isEmpty()) ideas = USUAL_IDEAS;
+                });
+        return ideas;
+    }
+
+    /** Has it look again, for when it couldn't before. */
+    void forgetIdeas() {
+        ideasSince = 0;
+    }
+
+    /**
+     * Sends something that isn't a message in a thread. Both run on the game's thread.
+     *
+     * @param done gets what went wrong, or null
+     * @return interrupting it hangs up, and then the server stops what it does
+     */
+    Thread send(JsonObject question, Consumer<JsonObject> changes, Consumer<String> done) {
         var work = new Thread(
                 () -> {
-                    read(wish, change -> {
-                        if (!change.has("ideas")) return;
-                        var made = new ArrayList<String>();
-                        for (JsonElement each : change.getAsJsonArray("ideas")) made.add(each.getAsString());
-                        arrived.add(() -> ideas = made);
+                    var error = new String[1];
+                    boolean[] ended = {false};
+                    String failure = read(question, change -> {
+                        if (change.has("end")) {
+                            ended[0] = true;
+                            error[0] = change.has("error") ? change.get("error").getAsString() : null;
+                        }
+                        arrived.add(() -> changes.accept(change));
                     });
-                    arrived.add(() -> {
-                        if (ideas.isEmpty()) ideas = USUAL_IDEAS;
-                    });
+                    arrived.add(() -> done.accept(ended[0] ? error[0] : failure));
                 },
-                "GTNH Assistant ideas");
+                "GTNH Assistant request");
         work.setDaemon(true);
         work.start();
-        return ideas;
+        return work;
     }
 
     /** @return what went wrong, for when the reply never got to its end */
     private String read(JsonObject question, Consumer<JsonObject> changes) {
-        if (server.isBlank())
-            return "Set server in config/gtnhassistant.cfg to the server's folder, then restart the game.";
-        Path token = Path.of(server, "config", "gtnh-assistant.token");
         String bearer;
         try {
             bearer = "Bearer " + Files.readString(token).strip();
         } catch (IOException broken) {
-            GtnhAssistant.log(Level.ERROR, "The server's token can't be read", broken);
-            return "The game can't read " + token + ". Is server right in config/gtnhassistant.cfg?";
+            GtnhAssistant.log(Level.ERROR, "The token can't be read", broken);
+            return "The game can't read " + token + ". Restart it to get a new one.";
         }
-        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/v1/chat"))
+        question.addProperty("port", port);
+        question.addProperty("player", Minecraft.getMinecraft().getSession().getUsername());
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + serverPort + "/v1/chat"))
                 .header("Authorization", bearer)
+                .header(Api.CLIENT, Api.header(token))
                 .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(question)))
                 .build();
         try {
@@ -354,12 +386,17 @@ public final class Threads {
         if (change.has("title")) talk.title = change.get("title").getAsString();
         if (change.has("session")) talk.session = change.get("session").getAsString();
         if (change.has("model")) turn.model = change.get("model").getAsString();
+        if (change.has("account")) account.refused(change.getAsJsonObject("account"), turn.question);
         if (change.has("next") && turn.error == null) {
             turn.next = change.get("next").getAsString();
             save(talk);
         }
         // Stopped, with a line still on its way.
         if (turn.ended != 0) return;
+        if (change.has("waiting")) {
+            String why = change.get("waiting").getAsString();
+            turn.waiting = why.isEmpty() ? null : why;
+        }
         if (change.has("size")) {
             turn.heard = System.currentTimeMillis();
             int size = change.get("size").getAsInt();

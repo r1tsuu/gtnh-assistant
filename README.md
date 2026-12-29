@@ -69,25 +69,39 @@ It only changes something when you ask: NEI bookmarks, marks on ore veins, the i
 
 ## Install
 
-You need GTNH 2.9.3 on Java 25, with the server and client on the same Linux machine or Mac, plus `git`, `curl`, `unzip`, [Bun](https://bun.sh) and [Claude Code](https://claude.com/claude-code), signed in.
+1. Get [gtnh-assistant.jar](https://github.com/r1tsuu/gtnh-assistant/releases/latest/download/gtnh-assistant.jar).
+2. Put it in the `mods` folder of your server and of your client, like any other mod.
+3. Start both, join, and press `H`.
 
-Stop the server and the game, then run this in the project's folder:
+![The first time: one button gets what's missing, then Claude's sign-in page opens, and the chat is ready](assets/setup.webp)
+
+The first time, `H` opens the settings. The button there gets [Bun](https://bun.sh) and [Claude Code](https://claude.com/claude-code) if you don't have them (up to 350 MB), and opens Claude's sign-in page in your browser. You need a paid Claude plan or an API account. The first time a question needs your base, it asks you which one it is.
+
+It runs on GTNH 2.9.3 with Java 25, with the server and client on the same Linux machine or Mac. Everything goes in `gtnh-assistant` in the server's folder, except Claude Code, which its own installer puts in your home folder.
+
+To update, replace the jar in both folders. Your settings stay.
+
+The wiki is the only website the assistant's own tools open, and all it gets is the name of the page. To turn that off, add `"wiki": false` to `gtnh-assistant/config.json` in the server's folder.
+
+### From a checkout
+
+To change the assistant, or to ask from Claude Code in a terminal too, clone this repository and run:
 
 ```sh
-bun run setup <server folder> <client folder>
+bun run setup
 ```
 
-It asks where your base is, builds the mod, installs it on both sides, and gets the source code of the pack's mods, so the assistant can look up how they really work. The first time that takes a few minutes, a 400 MB download and 1.4 GB on the disk. Start them again and press `H`.
+It finds your server and client, or takes their folders (`bun run setup <server folder> <client folder>`), puts the mod in both and has the server use this folder. If the game is running, it waits until you close it. The source code of the pack's mods downloads in the background, 400 MB and 1.4 GB on the disk, so the assistant can look up how they really work. Without a checkout, it asks before it gets that.
 
-To update, pull and run `bun run setup` again. Your settings in `config.json` stay.
-
-The wiki is the only website the assistant's own tools open, and all it gets is the name of the page. To turn that off, add `"wiki": false` to `config.json`.
+You need `git`, `curl`, `unzip` and Bun for this. To update, pull and run it again.
 
 ## Use
 
-Press `H` in the game, or ask from Claude Code in this folder.
+Press `H` in the game.
 
-- A new chat suggests four questions, and after an answer there's a guess at your next one. Press Tab to take it. Both use a little of your Claude plan. To turn them off, set `suggestions=false` in the client's `config/gtnhassistant.cfg`.
+- A new chat suggests four questions, and after an answer there's a guess at your next one. Press Tab to take it. Both use a little of your Claude plan, and you can turn them off in the settings.
+- The gear at the bottom left has your Claude account, to sign out or switch, and the chat's settings.
+- The bars next to it show what the chat used, in tokens and in what those cost on the API, and how much of your plan is left.
 - Pick the model and how long it thinks next to Send. The - and + at the top change the text size.
 - Drag a 3D model to turn it, or click Expand to see it on the whole screen.
 - Click a chest, machine or ore vein in an answer to see it outlined through walls.

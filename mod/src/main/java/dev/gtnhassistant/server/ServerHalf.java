@@ -25,9 +25,12 @@ public final class ServerHalf {
     private volatile Recipes recipes;
     private volatile String indexFailure;
 
-    /** @param folder this project's folder, for the program that answers the chat. Empty when it isn't set. */
-    public ServerHalf(int port, Path token, String folder) throws IOException {
+    /** @param checkout this project's folder, for the program that answers the chat. Empty for the one in the jar. */
+    public ServerHalf(int port, Path token, String checkout) throws IOException {
         api = new Api(port, token);
+        // The token is in the server's config folder.
+        Path folder = token.toAbsolutePath().normalize().getParent().getParent();
+        var chat = new Chat(api, checkout, folder, port);
         api.route("/v1/health", request -> health());
         api.route("/v1/items", request -> index().items());
         api.route("/v1/recipes/maps", request -> index().maps());
@@ -51,7 +54,7 @@ public final class ServerHalf {
         api.route("/v1/storage/kinds", request -> api.onGameThread(() -> Storage.kinds(request)));
         api.route("/v1/storage/sort", request -> api.onGameThread(() -> Storage.sort(request)));
         api.route("/v1/explore", request -> Explore.chunks(api, request));
-        api.route("/v1/chat", request -> Chat.answer(folder, request));
+        api.routeForClient("/v1/chat", chat::answer);
         if (Loader.isModLoaded("betterquesting")) {
             api.route("/v1/quests", request -> api.onGameThread(Quests::all));
             api.route("/v1/quests/progress", request -> api.onGameThread(() -> Quests.progress(request)));

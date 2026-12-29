@@ -120,7 +120,7 @@ async function setLines(path: string, set: Record<string, string>, between?: str
 }
 
 /** The mod's settings on one side. */
-const settings = (chat: string) =>
+const settings = (chat = '') =>
   `ports {\n    I:clientPort=${PORTS.client}\n    I:serverPort=${PORTS.server}\n}\n\nchat {\n    ${chat}\n}\n`
 
 async function makeServer(pack: Pack, dir: string, jar: string) {
@@ -170,10 +170,7 @@ async function makeClient(pack: Pack, dir: string, jar: string) {
       },
       ':',
     )
-    await Bun.write(
-      join(game, 'config/gtnhassistant.cfg'),
-      settings(`S:server=${gameDirs(pack).server}`),
-    )
+    await Bun.write(join(game, 'config/gtnhassistant.cfg'), settings())
   })
 }
 

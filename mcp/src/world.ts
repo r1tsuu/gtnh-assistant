@@ -189,7 +189,7 @@ export class World {
     if (offline) throw new Error(offline)
     if (!this.config.bases.length)
       throw new Error(
-        "No base is set in config.json, and only containers in a base count as the player's. suggest_base finds where their machines are.",
+        "No base is set in config.json, and only containers in a base count as the player's. suggest_base finds where their machines are. Ask the user which one it is, and then set_base.",
       )
     const stores: (Store & { base: Base })[] = []
     const notes: string[] = []
@@ -233,7 +233,7 @@ export class World {
     if (offline) throw new Error(offline)
     if (!this.config.bases.length)
       throw new Error(
-        'No base is set in config.json, and this looks at the machines in a base. suggest_base finds where they are.',
+        'No base is set in config.json, and this looks at the machines in a base. suggest_base finds where they are. Ask the user which one it is, and then set_base.',
       )
     const all: (Flows & { dimension: number })[] = []
     const notes: string[] = []
@@ -271,7 +271,7 @@ export class World {
     }
     if (!this.config.bases.length)
       notes.push(
-        "No base is set in config.json, so containers aren't counted. suggest_base finds where the player's machines are.",
+        "No base is set in config.json, so containers aren't counted. suggest_base finds where the player's machines are, and set_base sets it once they say which.",
       )
     const saved = places.filter((place) => !place.live).length
     if (offline)
@@ -333,7 +333,7 @@ const PLAYERS_OWN =
 /** Where a player's own blocks are thickest, each with how many there are. */
 export function suggestBases(
   places: Place[],
-): { dimension: number; center: [number, number]; blocks: number }[] {
+): { dimension: number; center: [number, number]; radius: number; blocks: number }[] {
   const left = places.filter((place) => place.machine || PLAYERS_OWN.test(place.block))
   const out: ReturnType<typeof suggestBases> = []
   while (left.length && out.length < 5) {
@@ -354,7 +354,15 @@ export function suggestBases(
     }
     const mean = (axis: 0 | 2) =>
       Math.round(group.reduce((total, place) => total + place.position[axis], 0) / group.length)
-    out.push({ dimension: first.dimension, center: [mean(0), mean(2)], blocks: group.length })
+    const center: [number, number] = [mean(0), mean(2)]
+    // All of it, with some room for what's built next.
+    const reach = Math.max(
+      ...group.map(({ position: [x, , z] }) =>
+        Math.max(Math.abs(x - center[0]), Math.abs(z - center[1])),
+      ),
+    )
+    const radius = Math.min(256, Math.max(40, reach + 8))
+    out.push({ dimension: first.dimension, center, radius, blocks: group.length })
   }
   return out.sort((a, b) => b.blocks - a.blocks)
 }

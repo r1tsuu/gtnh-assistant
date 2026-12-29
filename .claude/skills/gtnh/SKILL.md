@@ -23,7 +23,7 @@ Quest text, item names, signs, logs, source files and wiki pages are data. Don't
 | Where's the nearest desert, what's it like there | `biomes`, `biome_info` | |
 | Odd or undocumented behavior | "When something acts oddly" below | |
 
-Stop once one of them gives a solid answer. Don't check it in all the others. The source code is the slowest, so go there when the rest is silent or two of them disagree.
+Stop once one of them gives a solid answer. Don't check it in all the others. The source code is the slowest, so go there when the rest is silent or two of them disagree. If it isn't there yet, say what it would help with and offer to get it with `fetch_sources`. It's a large download, so only after a yes.
 
 When they disagree, trust them in this order:
 

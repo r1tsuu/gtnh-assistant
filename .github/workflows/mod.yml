@@ -1,0 +1,37 @@
+# Builds the mod after every push to main, and puts the jar in the `latest` release. That's the one people download.
+# The same jar is there under git's hash of `mod/` too, where `bun run setup` looks for the one that fits a checkout.
+name: Mod
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: [assets/**, docs/**, '*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: mod
+
+jobs:
+  jar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - name: Build
+        run: |
+          jar=$(bun tools/mod.ts build | tail -1)
+          mkdir out
+          cp "$jar" out/gtnh-assistant.jar
+          cp "$jar" "out/gtnh-assistant-$(git rev-parse HEAD:mod).jar"
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest > /dev/null 2>&1 ||
+            gh release create latest --title 'Latest build' --notes 'The mod, built from the newest code on main. Put gtnh-assistant.jar in the mods folder of both the server and the client. The other jars are for bun run setup.'
+          gh release upload latest out/*.jar --clobber

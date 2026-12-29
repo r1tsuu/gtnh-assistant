@@ -21,9 +21,7 @@ public final class ClientHalf {
         this.api = api;
     }
 
-    /** @param server the server's folder, for the chat. Empty when it isn't set. */
-    public static void start(int port, Path token, int serverPort, String server, Settings settings)
-            throws IOException {
+    public static void start(int port, Path token, int serverPort, Settings settings) throws IOException {
         var api = new Api(port, token);
         api.route(
                 "/v1/health",
@@ -61,7 +59,7 @@ public final class ClientHalf {
             var sounds = new Sounds(settings);
             var toasts = new Toasts();
             var threads = new Threads(
-                    token.resolveSibling("gtnh-assistant-threads"), serverPort, server, settings, sounds, toasts);
+                    token.resolveSibling("gtnh-assistant-threads"), token, port, serverPort, settings, sounds, toasts);
             var pages = new Pages(token.resolveSibling("gtnh-assistant-pages"), threads, settings, sounds, toasts);
             api.route("/v1/page", request -> pages.show(api, request));
             api.route("/v1/view", request -> pages.view(api, request));

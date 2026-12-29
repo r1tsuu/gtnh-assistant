@@ -57,7 +57,7 @@ Keep the mod small and put logic in the MCP server. A mod change usually means r
 
 ## The mod
 
-Both halves serve JSON over HTTP on `127.0.0.1` only. Every request needs a bearer token, which each half reads from its own config folder and creates on first start. The ports are 25590 for the server half and 25591 for the client half. The jar doesn't stop players without it from joining (`acceptableRemoteVersions = "*"`).
+Both halves serve JSON over HTTP on `127.0.0.1` only. Every request needs a bearer token, which each half reads from its own config folder and creates on first start. The one exception is `/v1/chat`, which takes the client's token (see [Chat](#chat)). The ports are 25590 for the server half and 25591 for the client half. The jar doesn't stop players without it from joining (`acceptableRemoteVersions = "*"`).
 
 Anything that touches live world or player state runs on the game thread, one request a tick, with a 30 second deadline. Work that hasn't started by then never runs, so an answer that says nothing was done is true. Recipes are read once and never change, so any thread can answer those.
 
@@ -188,7 +188,7 @@ Both picture endpoints use GuideNH, which GTNH ships, and draw off screen. Just 
 
 A window in the looks of the resource pack: threads and pages on the left, the open thread on the right, and the world around it. `H` opens it, which no other mod in the pack uses. There are no commands.
 
-The client sends each question to the server half's `/v1/chat`, with the token from the server's folder. The server starts `bun mcp/src/chat.ts`, with the question as a line of JSON on its stdin. That runs Claude Code and writes a line of JSON for each change to the answer, which goes straight on to the client, and then it stops. When the player stops an answer or the game closes, the connection goes, and the server stops the program within about a second or two.
+The client sends each question to the server half's `/v1/chat`, with its own token and, in a header, the path of the file that has it. The server reads that file and compares. It has to be a `config/gtnh-assistant.token`, no link, readable by its owner alone, and that owner has to be the server's. So it shows the same user of the same computer is asking, and neither half needs to know where the other one is. The server starts `bun mcp/src/chat.ts`, with the question as a line of JSON on its stdin. That runs Claude Code and writes a line of JSON for each change to the answer, which goes straight on to the client, and then it stops. When the player stops an answer or the game closes, the connection goes, and the server stops the program within about a second or two.
 
 - The window is GuideNH's and the buttons are Minecraft's, so a pack that changes those changes the chat. What's read is always light on dark, whatever the pack.
 - The chat has a text size of its own, which fits the screen until the player changes it. The game's GUI scale is swapped for it while the chat is drawn or gets input, since GuideNH and the tooltips go by that. NEI, pages and expanded models open at the game's.
@@ -202,7 +202,7 @@ The client sends each question to the server half's `/v1/chat`, with the token f
 - What to show goes right in the answer: `show_here` for models and flowcharts, `draw_map` and `draw_plan` for pictures. The prompt has Claude make a page only when the player asks for one.
 - A new chat starts with up to four questions about what the player is up to. `ideas.ts` reads where they are, what they look at and carry, their machines with what's wrong, their chests and their open quests, and Haiku writes the questions. That takes about five seconds, and they stay for ten minutes. A click puts one in the box, to change it first. When it fails, there are four fixed ones.
 - Two seconds after an answer, Haiku's guess at the player's next message shows in the empty box as grey text, and Tab puts it in. It only gets the last question and answer, with a note where a picture was shown. Typing something else hides it, and typing the same words keeps the rest of it there. There's none when the answer has buttons.
-- Both use a little of the player's Claude plan. `suggestions=false` in the client's `config/gtnhassistant.cfg` turns them off.
+- Both use a little of the player's Claude plan. The settings can turn them off.
 - `chat.ts` gives the MCP server a folder, in `GTNH_CHAT_VIEWS`. The tools leave a view there, and once a tool is done `chat.ts` puts it in the answer as a part of its own. Pictures go along as Base64, because the client can't read this folder.
 - Quests are links that open in Better Questing's own screen, and its Back button returns to the chat. The `quests` tool gives each quest as a finished link there, because Claude often left the ID out when it had to write the link itself.
 - Maps for the chat have marks and names twice as large, since it shows them at less than half their size.
@@ -214,10 +214,25 @@ The client sends each question to the server half's `/v1/chat`, with the token f
 - A thread goes on with the same Claude Code conversation. Several threads can work at once.
 - A formula between `$$` becomes GuideNH's `<Latex>`, smaller when it's long. One with braces that don't match stays text, since GuideNH would draw nothing for it.
 - `chat.ts` splits the answer into parts and holds back markdown that isn't finished. The mod compiles each part as a GuideNH document of its own, so finished ones never change. A part GuideNH can't read is shown as plain text.
-- `config/gtnhassistant.cfg` needs `folder` on the server, to find `chat.ts`, and `server` on the client, to find the token. Without them, the chat says so.
-- Only someone who can read the server's folder has the token, so other players can't use the owner's account.
+- Only someone who can read files of the player's own has a token, so other players can't use the owner's account.
 - Places are links. Claude writes `[Armor and tools](at:100,64,200)`, `reply.ts` turns that into a URL on `at.invalid`, a name nobody can own, and the mod's `Pins` takes it from there. It outlines the blocks through walls, like FindIt's `T`, with the link's text and the distance over them, or at the screen's edge when they're out of view. A pin goes once the player uses the block, leaves the server, or after five minutes. Nothing is sent to the server.
 - Threads are JSON files in the client's config folder.
+- When Claude can't answer, the chat says why in words that make sense in the game, with a button to try again. `explain` in `claude.ts` goes by the kind of error Claude Code gives. A spent limit says when it's over. While Claude Code tries again by itself, the chat says so.
+
+### Settings and usage
+
+A gear and a chart at the bottom of the sidebar open these in place of the thread.
+
+- **Everything is set up in the settings.** The first time, the chat opens there. One button unpacks the program, gets Bun and Claude Code when they aren't there, and signs in. Nothing is downloaded before that click. When it's done, the chat goes on by itself.
+- The program is in the jar (`assets/gtnhassistant/program.zip`), and the server half's `Program` unpacks it to `gtnh-assistant` in the server's folder. A new jar replaces it on the next question. With `folder` in the server's `gtnhassistant.cfg`, it runs a checkout instead.
+- It uses the player's Bun from 1.4 on. Otherwise it downloads a pinned one, checked by SHA-256.
+- Claude Code comes from Anthropic's own installer. That says nothing while it downloads, so the bar goes by how large its file has become.
+- Signing in is `claude auth login`, with a script as its browser that hands over the link. The client only opens it when it's Claude's sign-in page. The page goes back to a port on this computer, so there's no code to paste.
+- It's Claude Code's own login, the same one as in a terminal. Signing out asks first, since it's for all of the computer.
+- A question that finds nobody signed in, or a login Claude refuses, opens the settings, and goes back in the box.
+- **Usage only counts the chat.** `chat.ts` adds a line to `.local/usage.jsonl` for each time it runs Claude Code, also for titles, suggestions and answers that were stopped. So deleting a thread changes nothing. In a thread that goes on, Claude Code's totals have the earlier answers in them, so it takes the part since the last one.
+- The cost is Claude Code's own estimate, by the API's prices. With a plan, that's not a bill.
+- The plan's limits come from Claude Code too, by a request that costs nothing. They're for everything the account is used for, and the page says so. That request may change with any version, and then the limits are left out.
 
 ## The MCP server
 
@@ -250,7 +265,9 @@ The client sends each question to the server half's `/v1/chat`, with the token f
 | `biome_info` | What a biome is like: climate, types, ground, mobs, and what bees and trees make of it |
 | `mark_veins` | Mark veins as depleted on your VisualProspecting map, or take the mark off |
 | `tinker_tools` | Which Tinkers' tool to make, from what and with which modifiers, or what to change on one of yours |
-| `suggest_base` | Guess where your bases are |
+| `suggest_base` | Guess where your bases are, how large they are and how far from you |
+| `set_base` | Save where your base is, or forget one |
+| `fetch_sources` | Get the source code of the pack's mods, once you said yes |
 | `get_player` | Where you are and what you're carrying |
 | `inspect` | Anything else: the raw data of the world, a player, a block, entities, or a file in the save |
 | `watch` | What a block, a player or a mob does over some seconds, and what changed right before what |
@@ -373,7 +390,7 @@ Naturally generated chests must not count. "What I have" means your inventory pl
 { "bases": [{ "name": "main", "dimension": 0, "center": [100, 200], "radius": 40 }] }
 ```
 
-With no base set, `suggest_base` finds where your machines and crafting stations are. For loaded chunks, live data replaces what the save says about the same position.
+With no base set, the first question that needs one has Claude ask. `suggest_base` finds where your machines and crafting stations are, the player picks, and `set_base` saves it. For loaded chunks, live data replaces what the save says about the same position.
 
 ### Save reader
 
@@ -444,25 +461,26 @@ XP is part of every answer. A new pickaxe or hammer head starts one mining level
 
 ## Setup
 
-`bun run setup <server folder> <client folder>` does the whole install, and without folders it updates one. It never touches a running game.
+Installing is putting the jar in both `mods` folders. The rest happens in [the chat's settings](#settings-and-usage), and `config.json` fills itself in: with each question the server half says where both halves are and who asks.
 
-1. It finds the player in Forge's `usernamecache.json`. With several, it asks for `--player`.
-2. It finds bases like `suggest_base` does, and asks about each until one is right. Only that one goes in `config.json`, with a radius of 40. More bases and other sizes are set there by hand.
-3. It downloads the JDK 25 pinned in `tools/jdk.toml` into `.local/jdks`, checked by SHA-256. `sources:fetch` uses the same one. Gradle gets Java 8, 17 and 21 for itself.
-4. It builds the mod, replaces the jar in both `mods` folders, and sets `folder` and `server` in each side's `gtnhassistant.cfg`. The rest of those files stays.
-5. It gets the source code of the pack's mods, or what changed in it since the last time. If some can't be downloaded, the rest still works, and it says which are missing. `status` says so too, so the assistant knows.
+The jar comes from the release `latest`. `.github/workflows/mod.yml` builds it for each push to `main`.
 
-What's already in `config.json` is kept, so to look for a base again, take `bases` out.
+`bun run setup` is for a checkout. It never touches a running game.
+
+1. It finds the server and the client among the games that are running and Prism's instances, or asks for the folder. What's in `config.json` goes first.
+2. It downloads the mod that was built from the same source, going by git's hash of `mod/`. When there's none, such as after a change, it builds it, with the JDK 25 pinned in `tools/jdk.toml`.
+3. If the game is running, it waits until it's closed. Then it replaces the jar in both `mods` folders, and sets `folder` in the server's `gtnhassistant.cfg`. The rest of that file stays.
+4. The source code of the pack's mods comes in the background, at the lowest priority and one decompiler at a time. `status` says how far it is.
 
 ## Sources
 
 74 of the 243 jars changed between 2.9.2 and 2.9.3, including GregTech, NEI, BetterQuesting and the GTNH core mod.
 
 - `sources/sources.toml` lists every 2.9.3 jar with its SHA-256, repository, tag and exact commit. That's 251 jars, counting both sides and the extras in the gtnh-profiles 2.9.3 profiles.
-- `bun run setup` checks out the 230 repositories and decompiles what has no public source: 21 jars and Minecraft itself.
+- `sources/fetch.ts` checks out the 230 repositories and decompiles what has no public source: 21 jars and Minecraft itself.
 - `sources/decompiler.toml` pins the decompiler: Vineflower, MCP's names, and a Minecraft jar that the mod's own Gradle build makes.
 - The jars to decompile come from the player's own server and client, checked by SHA-256. The official packs, 1.3 GB, are only downloaded when one isn't there. Four have `extra` in the list: the packs don't have those, so they're left out for anyone who doesn't either.
-- `bun run sources:fetch` does the same without the rest of the setup, for a copy of the repository without a game. `--from` gives it folders with jars.
+- `bun run setup` and `fetch_sources` start it in the background. `bun run sources:fetch` does it in the terminal, for a copy of the repository without a game. `--from` gives it folders with jars.
 - `--decompile IC2` decompiles one mod again. After a pack update, `bun run sources:pin` works out the new commits.
 - `search_source` returns the mod, version, file and line.
 
@@ -621,7 +639,8 @@ Use these as test cases. The recipes are confirmed against the 2.9.3 server.
 - **Mobs in `biome_info` are only the ones in a biome's own list.** Mods that spawn them in another way aren't in it.
 - **`watch` and `live_values` only see the server.** What only the client knows, such as rendering, isn't there. `live_values` also leaves out Minecraft's own fields in a mod's object, since those have scrambled names in the game.
 - **`watch` can miss what's shorter than a tick,** or than a few ticks when it has a lot to look at.
-- **Setup has only run on Linux.** The Mac's JDK is pinned and its bundle layout is tested, but nobody has installed the mod on one yet.
+- **It has only run on Linux.** The downloads for a Mac are pinned, but nobody has installed the mod on one yet.
+- **Usage starts at the first question after this version.** What the chat used before isn't in there.
 
 ## Later
 

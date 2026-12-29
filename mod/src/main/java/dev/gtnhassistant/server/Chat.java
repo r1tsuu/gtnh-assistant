@@ -1,13 +1,13 @@
 package dev.gtnhassistant.server;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.gtnhassistant.Api;
 import dev.gtnhassistant.GtnhAssistant;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import org.apache.logging.log4j.Level;
 
@@ -19,30 +19,56 @@ import org.apache.logging.log4j.Level;
 final class Chat {
     private static final Gson GSON = new Gson();
 
-    private Chat() {}
+    private final Api api;
+    private final String checkout;
+    private final Path server;
+    private final int port;
 
-    /** @param project this project's folder, empty when it isn't set */
-    static Api.Stream answer(String project, JsonObject question) throws Api.Refused {
-        Path script = Path.of(project, "mcp", "src", "chat.ts");
-        if (project.isBlank() || !Files.isRegularFile(script)) {
-            throw new Api.Refused(
-                    503,
-                    "Set folder in the server's config/gtnhassistant.cfg to the gtnh-assistant folder, then restart the server."
-                            + (project.isBlank() ? "" : " There's no " + script + "."));
-        }
+    /**
+     * @param checkout this project's folder, empty to use the program in the jar
+     * @param server the server's folder
+     */
+    Chat(Api api, String checkout, Path server, int port) {
+        this.api = api;
+        this.checkout = checkout;
+        this.server = server;
+        this.port = port;
+    }
+
+    /** @param question what the client sends, along with its own {@code player}, {@code port} and {@code folder} */
+    Api.Stream answer(JsonObject question) {
+        question.add("game", game(question));
         return out -> {
             Process process;
             try {
-                process = new ProcessBuilder(bun(), script.toString())
-                        .directory(Path.of(project).toFile())
+                if (!isSetup(question) && Program.isMissing(checkout, server)) {
+                    line(out, "{\"account\":{\"installed\":false,\"signedIn\":false}}");
+                    failed(out, "The assistant isn't set up yet. You can do that in the settings.");
+                    return;
+                }
+                var program = Program.ready(checkout, server, new Program.Progress() {
+                    @Override
+                    public void doing(String what) throws IOException {
+                        line(out, GSON.toJson(Chat.doing(what)));
+                    }
+
+                    @Override
+                    public void downloaded(long done, long total) throws IOException {
+                        line(out, "{\"progress\":{\"done\":" + done + ",\"total\":" + total + "}}");
+                    }
+                });
+                process = new ProcessBuilder(
+                                program.bun(),
+                                program.folder().resolve("mcp/src/chat.ts").toString())
+                        .directory(program.folder().toFile())
                         .redirectErrorStream(true)
                         .start();
+            } catch (Api.Refused refused) {
+                failed(out, refused.getMessage());
+                return;
             } catch (IOException broken) {
                 GtnhAssistant.log(Level.ERROR, "The chat's program didn't start", broken);
-                var failed = new JsonObject();
-                failed.addProperty("error", "The assistant didn't start. Is Bun installed? " + broken.getMessage());
-                failed.addProperty("end", true);
-                line(out, GSON.toJson(failed));
+                failed(out, "The assistant didn't start. The server's log has more. " + broken.getMessage());
                 return;
             }
             // Its stdin stays open: the program stops when that closes, so it never outlives the server.
@@ -57,14 +83,71 @@ final class Chat {
         };
     }
 
+    /** Whether it's the button in the settings. Nothing else is worth a download. */
+    private static boolean isSetup(JsonObject question) {
+        return question.has("account")
+                && "sign in".equals(question.get("account").getAsString());
+    }
+
+    /** Where both halves are and who asks, so that nobody has to write it in a config. */
+    private JsonObject game(JsonObject question) {
+        var out = new JsonObject();
+        out.add("server", half(server.toString(), port));
+        if (question.has("folder") && question.has("port"))
+            out.add(
+                    "client",
+                    half(
+                            question.get("folder").getAsString(),
+                            question.get("port").getAsInt()));
+        if (question.has("player")) {
+            var named = new JsonObject();
+            named.add("name", question.get("player"));
+            try {
+                out.add("player", api.onGameThread(() -> World.identity(named)));
+            } catch (Exception elsewhere) {
+                // They ask from the menu, or from another server.
+                GtnhAssistant.LOG.debug("Whoever asks isn't on this server");
+            }
+        }
+        return out;
+    }
+
+    private static JsonObject half(String dir, int port) {
+        var out = new JsonObject();
+        out.addProperty("dir", dir);
+        out.addProperty("port", port);
+        return out;
+    }
+
+    /** What the client shows until the program has something to say. */
+    private static JsonObject doing(String what) {
+        var step = new JsonObject();
+        step.addProperty("text", what);
+        step.addProperty("since", System.currentTimeMillis());
+        var steps = new JsonArray();
+        steps.add(step);
+        var part = new JsonObject();
+        part.addProperty("at", 0);
+        part.addProperty("kind", "tool");
+        part.addProperty("text", what);
+        part.add("steps", steps);
+        var parts = new JsonArray();
+        parts.add(part);
+        var out = new JsonObject();
+        out.addProperty("size", 1);
+        out.add("parts", parts);
+        return out;
+    }
+
+    private static void failed(OutputStream out, String why) throws IOException {
+        var end = new JsonObject();
+        end.addProperty("error", why);
+        end.addProperty("end", true);
+        line(out, GSON.toJson(end));
+    }
+
     private static void line(OutputStream out, String text) throws IOException {
         out.write((text + "\n").getBytes(StandardCharsets.UTF_8));
         out.flush();
-    }
-
-    /** The server may have been started without the shell's PATH, so this looks in Bun's own folder too. */
-    private static String bun() {
-        Path own = Path.of(System.getProperty("user.home"), ".bun", "bin", "bun");
-        return Files.isExecutable(own) ? own.toString() : "bun";
     }
 }

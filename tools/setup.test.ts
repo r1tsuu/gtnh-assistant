@@ -1,10 +1,13 @@
 import { $ } from 'bun'
 import { expect, test } from 'bun:test'
-import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { readPins } from '../sources/pins.js'
+import { findGames, gameFolder, isRunning } from './games.js'
 import { jdk } from './jdk.js'
-import { gameFolder, isRunning, pickPlayer, withChatSetting } from './setup.js'
+import { modJar } from './mod.js'
+import { clearly, installer, withChatSetting } from './setup.js'
 
 const temporary = async (use: (dir: string) => Promise<void>) => {
   const dir = await mkdtemp(join(tmpdir(), 'gtnh-setup-'))
@@ -30,17 +33,75 @@ test('a chat setting is added or replaced, and the rest stays', () => {
   )
 })
 
-test('the player is the only one, or the one named', () => {
-  const [a, b] = [
-    { name: 'Ann', uuid: '1' },
-    { name: 'Bob', uuid: '2' },
-  ]
-  expect(pickPlayer([])).toBeUndefined()
-  expect(pickPlayer([a])).toEqual(a)
-  expect(pickPlayer([a, b], 'bob')).toEqual(b)
-  expect(() => pickPlayer([a, b])).toThrow('Ann, Bob')
-  expect(() => pickPlayer([a], 'Cat')).toThrow("Cat hasn't joined")
+test('games are found in a launcher, and the pack has to be the right version', () =>
+  temporary(async (dir) => {
+    const { jars } = await readPins()
+    const { jar } = jars.find((pin) => pin.modids?.includes('gregtech'))!
+    await Bun.write(join(dir, 'GTNH', '.minecraft', 'mods', jar), '')
+    await Bun.write(join(dir, 'old GTNH', '.minecraft', 'mods', 'gregtech-5.09.51.jar'), '')
+    await Bun.write(join(dir, 'other', 'minecraft', 'mods', 'jei.jar'), '')
+    await Bun.write(join(dir, 'server', 'mods', jar), '')
+    await Bun.write(join(dir, 'server', 'server.properties'), '')
+    await symlink(join(dir, 'GTNH'), join(dir, 'the same GTNH'))
+    // Whatever runs on this computer isn't in here.
+    const found = (await findGames([dir, join(dir, 'nowhere')])).filter((game) =>
+      game.dir.startsWith(dir),
+    )
+    expect(found.map(({ isServer, isRunning }) => ({ isServer, isRunning }))).toEqual(
+      expect.arrayContaining([
+        { isServer: false, isRunning: false },
+        { isServer: true, isRunning: false },
+      ]),
+    )
+    expect(found).toHaveLength(2)
+  }))
+
+test('one that runs is the one, and otherwise the only one', () => {
+  const game = (dir: string, isRunning = false) => ({ dir, isServer: false, isRunning })
+  expect(clearly([])).toBeUndefined()
+  expect(clearly([game('a')])?.dir).toBe('a')
+  expect(clearly([game('a'), game('b')])).toBeUndefined()
+  expect(clearly([game('a'), game('b', true)])?.dir).toBe('b')
+  expect(clearly([game('a', true), game('b', true)])).toBeUndefined()
 })
+
+test('the jar replaces an older one, and nothing is done when it is there', () =>
+  temporary(async (dir) => {
+    const [game, jar] = [join(dir, 'game'), join(dir, 'gtnh-assistant-1a2b.jar')]
+    await Bun.write(jar, 'new')
+    await Bun.write(join(game, 'mods', 'gtnh-assistant-0.1.0.jar'), 'old')
+    await Bun.write(join(game, 'mods', 'gtnh-assistant-addon-1.jar'), 'not ours')
+    const change = (text: string) => withChatSetting(text, 'folder', '/here')
+    await (await installer(game, jar, change))!()
+    expect((await readdir(join(game, 'mods'))).sort()).toEqual([
+      'gtnh-assistant-addon-1.jar',
+      'gtnh-assistant.jar',
+    ])
+    expect(await Bun.file(join(game, 'mods', 'gtnh-assistant.jar')).text()).toBe('new')
+    expect(await Bun.file(join(game, 'config', 'gtnhassistant.cfg')).text()).toContain(
+      'S:folder=/here',
+    )
+    expect(await installer(game, jar, change)).toBeUndefined()
+    expect(
+      await installer(game, jar, (text) => withChatSetting(text, 'folder', '/there')),
+    ).toBeDefined()
+  }))
+
+test('the built mod for this checkout is downloaded once', () =>
+  temporary(async (dir) => {
+    const asked: string[] = []
+    using site = Bun.serve({
+      port: 0,
+      hostname: '127.0.0.1',
+      fetch: ({ url }) => (asked.push(new URL(url).pathname), new Response('a jar')),
+    })
+    const tree = async () => '1a2b'
+    const jar = await modJar(site.url.origin, dir, tree)
+    expect(jar).toBe(join(dir, 'gtnh-assistant-1a2b.jar'))
+    expect(await modJar(site.url.origin, dir, tree)).toBe(jar)
+    expect(asked).toEqual(['/gtnh-assistant-1a2b.jar'])
+    expect(await Bun.file(jar).text()).toBe('a jar')
+  }))
 
 test("a launcher's instance folder leads to the game's", () =>
   temporary(async (dir) => {

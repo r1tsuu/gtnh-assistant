@@ -42,7 +42,7 @@ public final class GtnhAssistant {
 
     private Path token;
     private int serverPort, clientPort;
-    private String project, serverFolder;
+    private String checkout;
     private Configuration config;
     private ServerHalf server;
 
@@ -52,17 +52,11 @@ public final class GtnhAssistant {
         serverPort = config.getInt("serverPort", "ports", 25590, 1, 65535, "The server half's port on 127.0.0.1");
         clientPort = config.getInt("clientPort", "ports", 25591, 1, 65535, "The client half's port on 127.0.0.1");
         if (event.getSide().isServer()) {
-            project = config.getString(
+            checkout = config.getString(
                     "folder",
                     "chat",
                     "",
-                    "The gtnh-assistant folder with mcp/ in it. The server runs Claude Code from there for the chat in the game");
-        } else {
-            serverFolder = config.getString(
-                    "server",
-                    "chat",
-                    "",
-                    "The server's folder. The chat in the game reads the server's token from it, and asks the server");
+                    "A checkout of gtnh-assistant, to answer the chat with that and not with what's in this mod");
         }
         if (config.hasChanged()) config.save();
         token = event.getModConfigurationDirectory().toPath().resolve("gtnh-assistant.token");
@@ -72,7 +66,7 @@ public final class GtnhAssistant {
     public void clientLoaded(FMLLoadCompleteEvent event) {
         if (!FMLCommonHandler.instance().getSide().isClient()) return;
         try {
-            ClientHalf.start(clientPort, token, serverPort, serverFolder, new Settings(config));
+            ClientHalf.start(clientPort, token, serverPort, new Settings(config));
             if (config.hasChanged()) config.save();
         } catch (IOException | RuntimeException error) {
             // The game matters more than this mod.
@@ -84,7 +78,7 @@ public final class GtnhAssistant {
     public void serverStarted(FMLServerStartedEvent event) {
         if (!FMLCommonHandler.instance().getSide().isServer()) return;
         try {
-            server = new ServerHalf(serverPort, token, project);
+            server = new ServerHalf(serverPort, token, checkout);
         } catch (IOException | RuntimeException error) {
             log(Level.ERROR, "The server half couldn't start", error);
         }

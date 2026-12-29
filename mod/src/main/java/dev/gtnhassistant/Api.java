@@ -11,15 +11,20 @@ import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.URLDecoder;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.HexFormat;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutionException;
@@ -71,11 +76,47 @@ public final class Api {
     });
     private final ConcurrentLinkedQueue<Runnable> waiting = new ConcurrentLinkedQueue<>();
     private final byte[] authorization;
+    private final Path tokenFile;
+    /** Where the client's token is. A client that sends this along with that token needs nothing else to be let in. */
+    public static final String CLIENT = "Gtnh-Assistant-Client";
 
     public Api(int port, Path tokenFile) throws IOException {
+        this.tokenFile = tokenFile;
         authorization = ("Bearer " + token(tokenFile)).getBytes(StandardCharsets.UTF_8);
         http = HttpServer.create(new InetSocketAddress(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), port), 16);
         http.setExecutor(workers);
+    }
+
+    private static final Set<PosixFilePermission> OWNER_ONLY = PosixFilePermissions.fromString("rw-------");
+
+    /** A path as {@link #CLIENT} has it. Headers are ASCII. */
+    public static String header(Path token) {
+        return URLEncoder.encode(token.toAbsolutePath().normalize().toString(), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * The folder of the client that's calling, or null when it isn't one of this user's. It has to know what's in a
+     * token file that only this user can write and read.
+     */
+    private Path client(HttpExchange exchange, String bearer) {
+        String at = exchange.getRequestHeaders().getFirst(CLIENT);
+        if (at == null || bearer == null) return null;
+        try {
+            Path file = Path.of(URLDecoder.decode(at, StandardCharsets.UTF_8));
+            if (!file.isAbsolute() || !file.endsWith(Path.of("config", "gtnh-assistant.token"))) return null;
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || Files.size(file) > 200) return null;
+            if (!Files.getOwner(file, LinkOption.NOFOLLOW_LINKS).equals(Files.getOwner(tokenFile))) return null;
+            if (Files.getFileStore(file).supportsFileAttributeView("posix")
+                    && !OWNER_ONLY.containsAll(Files.getPosixFilePermissions(file, LinkOption.NOFOLLOW_LINKS)))
+                return null;
+            String token = Files.readString(file).strip();
+            if (token.length() < 32) return null;
+            byte[] expected = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
+            if (!MessageDigest.isEqual(expected, bearer.getBytes(StandardCharsets.UTF_8))) return null;
+            return file.getParent().getParent();
+        } catch (IOException | IllegalArgumentException unreadable) {
+            return null;
+        }
     }
 
     /** Reads the token, making one only its owner can read when there is none. */
@@ -84,8 +125,7 @@ public final class Api {
         new SecureRandom().nextBytes(bytes);
         try {
             if (Files.getFileStore(file.toAbsolutePath().getParent()).supportsFileAttributeView("posix")) {
-                Files.createFile(
-                        file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+                Files.createFile(file, PosixFilePermissions.asFileAttribute(OWNER_ONLY));
             } else {
                 Files.createFile(file);
             }
@@ -93,16 +133,28 @@ public final class Api {
         } catch (FileAlreadyExistsException kept) {
             // Made on an earlier start.
         }
+        // A copied folder can have it open to others, and then nothing is proven by knowing it.
+        if (Files.getFileStore(file).supportsFileAttributeView("posix"))
+            Files.setPosixFilePermissions(file, OWNER_ONLY);
         String token = Files.readString(file).strip();
         if (token.length() < 32) throw new IOException("The token in " + file + " is too short");
         return token;
     }
 
     public void route(String path, Route route) {
+        route(path, route, false);
+    }
+
+    /** One that this user's own client may call too. The request gets its {@code folder}. */
+    public void routeForClient(String path, Route route) {
+        route(path, route, true);
+    }
+
+    private void route(String path, Route route, boolean forClient) {
         http.createContext(path, exchange -> {
             Stream stream = null;
             try {
-                stream = handle(path, route, exchange);
+                stream = handle(path, route, forClient, exchange);
             } finally {
                 if (stream == null) exchange.close();
             }
@@ -174,9 +226,11 @@ public final class Api {
     }
 
     /** @return what's still to be written, or null when it has been answered */
-    private Stream handle(String path, Route route, HttpExchange exchange) throws IOException {
+    private Stream handle(String path, Route route, boolean forClient, HttpExchange exchange) throws IOException {
         String bearer = exchange.getRequestHeaders().getFirst("Authorization");
-        if (bearer == null || !MessageDigest.isEqual(authorization, bearer.getBytes(StandardCharsets.UTF_8))) {
+        Path client = forClient ? client(exchange, bearer) : null;
+        if (client == null
+                && (bearer == null || !MessageDigest.isEqual(authorization, bearer.getBytes(StandardCharsets.UTF_8)))) {
             send(exchange, 401, error("Missing or wrong token"));
             return null;
         }
@@ -192,10 +246,11 @@ public final class Api {
         Object answer;
         try {
             String text = new String(body, StandardCharsets.UTF_8);
-            answer = route.answer(
-                    text.isBlank()
-                            ? new JsonObject()
-                            : new JsonParser().parse(text).getAsJsonObject());
+            var request = text.isBlank()
+                    ? new JsonObject()
+                    : new JsonParser().parse(text).getAsJsonObject();
+            if (client != null) request.addProperty("folder", client.toString());
+            answer = route.answer(request);
         } catch (Refused refused) {
             send(exchange, refused.status, error(refused.getMessage()));
             return null;

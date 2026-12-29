@@ -1,4 +1,5 @@
 // Where the game is. Read from `config.json` in the repository, or the file GTNH_ASSISTANT_CONFIG names.
+import { rename } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { z } from 'zod'
@@ -37,12 +38,52 @@ const path = (text: string) => resolve(text.replace(/^~(?=\/|$)/, homedir()))
 
 export const configFile = process.env.GTNH_ASSISTANT_CONFIG ?? join(root, 'config.json')
 
+/** Changes what's in the file, and leaves the rest as it's written there. */
+export async function changeConfig(
+  change: (config: z.input<typeof shape>) => void,
+  file = configFile,
+): Promise<void> {
+  const there = Bun.file(file)
+  const config = (await there.exists()) ? await there.json() : {}
+  change(config)
+  const part = `${file}.${process.pid}.part`
+  await Bun.write(part, `${JSON.stringify(config, null, 2)}\n`)
+  await rename(part, file)
+}
+
+/** What the mod knows about the game that asks. */
+export type Asking = {
+  server: { dir: string; port: number }
+  client?: { dir: string; port: number }
+  player?: { name: string; uuid: string }
+}
+
+/** Writes down where the game is and who plays, when that's new. So nobody has to set it by hand. */
+export async function learn({ server, client, player }: Asking, file = configFile): Promise<void> {
+  const there = Bun.file(file)
+  const now = (await there.exists()) ? shape.partial().parse(await there.json()) : {}
+  const isSame = (old: undefined | { dir: string; port: number }, half: Asking['client']) =>
+    !half || (old && path(old.dir) === resolve(half.dir) && old.port === half.port)
+  if (
+    isSame(now.server, server) &&
+    isSame(now.client, client) &&
+    (!player || (now.player?.name === player.name && now.player.uuid === player.uuid))
+  )
+    return
+  await changeConfig((config) => {
+    // A folder may be written with ~, or as a link.
+    if (!isSame(now.server, server)) config.server = server
+    if (client && !isSame(now.client, client)) config.client = client
+    if (player) config.player = player
+  }, file)
+}
+
 export async function readConfig(file = configFile): Promise<Config> {
   const text = await Bun.file(file)
     .text()
     .catch(() => {
       throw new Error(
-        `No config at ${file}. Run bun run setup <server folder> <client folder> in the gtnh-assistant folder`,
+        `No config at ${file}. Ask something in the game's chat once, or run bun run setup in the gtnh-assistant folder`,
       )
     })
   const config = shape.parse(JSON.parse(text))

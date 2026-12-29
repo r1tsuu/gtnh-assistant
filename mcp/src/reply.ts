@@ -314,6 +314,10 @@ export function describe({ name, input }: Call): string {
       return "Read the mods' code"
     case 'suggest_base':
       return 'Looked for your base'
+    case 'set_base':
+      return 'Remembered your base'
+    case 'fetch_sources':
+      return "Started getting the mods' code"
     default:
       return 'Checked the game'
   }

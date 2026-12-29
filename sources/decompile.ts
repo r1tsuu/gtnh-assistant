@@ -7,7 +7,7 @@ import { $ } from 'bun'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, readdir, rename, rm } from 'node:fs/promises'
-import { homedir, tmpdir, totalmem } from 'node:os'
+import { freemem, homedir, tmpdir, totalmem } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { jdk } from '../tools/jdk.js'
 import { exists, type Pin, root, sourcesDir } from './pins.js'
@@ -31,6 +31,8 @@ const MADE = 'decompiled.json'
 const GAVE_UP = "$VF: Couldn't be decompiled"
 /** Each run takes up to 3 GB and four threads. */
 const AT_ONCE = Math.max(1, Math.min(3, Math.floor(totalmem() / 7e9)))
+/** What a run needs free next to a game. */
+const ROOM = 5e9
 
 const out = join(sourcesDir, 'decompiled')
 const downloads = join(sourcesDir, 'downloads')
@@ -141,7 +143,7 @@ async function minecraftJar({ minecraft }: Tools): Promise<string> {
   return pinned(join(downloads, basename(minecraft.output)), minecraft.sha256, async (part) => {
     if (!(await exists(built)) || (await sha256(built)) !== minecraft.sha256) {
       console.log(`running the mod's ${minecraft.task}`)
-      await $`./gradlew --console=plain --quiet --no-daemon ${minecraft.task}`
+      await $`sh gradlew --console=plain --quiet --no-daemon ${minecraft.task}`
         .cwd(mod)
         .env({ ...process.env, JAVA_HOME: await jdk() })
         .quiet()
@@ -226,10 +228,22 @@ export type Options = {
   from: string[]
   /** Only these folders, made again even if they're current. */
   only: string[]
+  /** One at a time, and only while there's memory for it, since a game may be running. */
+  gently?: boolean
+}
+
+/** Only Linux says how much a program could get. A Mac makes room by itself. */
+async function room() {
+  if (process.platform !== 'linux' || freemem() > ROOM) return
+  console.log('Waiting for free memory. It goes on by itself, such as when the game closes')
+  while (freemem() < ROOM) await Bun.sleep(30_000)
 }
 
 /** Bring `.sources/decompiled` up to date. Gives what failed. */
-export async function decompileAll(pins: Pin[], { from, only }: Options): Promise<string[]> {
+export async function decompileAll(
+  pins: Pin[],
+  { from, only, gently }: Options,
+): Promise<string[]> {
   const tools = Bun.TOML.parse(
     await Bun.file(join(import.meta.dir, 'decompiler.toml')).text(),
   ) as Tools
@@ -273,7 +287,7 @@ export async function decompileAll(pins: Pin[], { from, only }: Options): Promis
     const [vineflower, namesZip, srg] = [
       await download(tools.vineflower),
       await download(tools.names),
-      await minecraftJar(tools),
+      await (gently ? room() : Promise.resolve()).then(() => minecraftJar(tools)),
     ]
     const near = (await Promise.all(from.map(findJars))).flat()
     const among = async (all: string[], closed: Closed) => {
@@ -323,6 +337,7 @@ export async function decompileAll(pins: Pin[], { from, only }: Options): Promis
               "it isn't in the official packs. Pass --from <mods folder> with a folder that has it",
             )
           const started = performance.now()
+          if (gently) await room()
           const made = await decompile(jar, closed, join(out, closed.folder), ready)
           const gaveUp = made.incomplete.length
             ? `, ${made.incomplete.length} files incomplete`
@@ -336,7 +351,7 @@ export async function decompileAll(pins: Pin[], { from, only }: Options): Promis
         }
       }
     }
-    await Promise.all(Array.from({ length: AT_ONCE }, work))
+    await Promise.all(Array.from({ length: gently ? 1 : AT_ONCE }, work))
   }
   console.log(`Decompiled: ${counts.decompiled} made, ${counts.kept} already here`)
   return failed

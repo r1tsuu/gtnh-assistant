@@ -2,6 +2,7 @@
 import { realpath, stat } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import { folderOf } from '../../sources/decompile.js'
+import { fetching } from '../../sources/fetch.js'
 import { exists, type Pin, readPins, sourcesDir } from '../../sources/pins.js'
 
 type Folder = { path: string; name: string; pins: Pin[] }
@@ -47,6 +48,12 @@ export async function haveSources(): Promise<{ here: number; missing: string[] }
   }
 }
 
+/** What to do about sources that aren't here. */
+export const howToGet = async () =>
+  (await fetching())
+    ? "They're being downloaded in the background right now, so this may work in a few minutes"
+    : 'fetch_sources gets them. Ask the user first: the first time it downloads 400 MB, and takes 1.4 GB on their disk'
+
 export type Hit = { path: string; line: number; text: string }
 
 export async function searchSource(options: {
@@ -56,10 +63,6 @@ export async function searchSource(options: {
   files?: string
   limit: number
 }): Promise<{ hits: Hit[]; total: number; versions: string[] }> {
-  if (!(await exists(sourcesDir)))
-    throw new Error(
-      "There are no sources yet. The user gets them with `bun run setup` in the assistant's folder",
-    )
   const all = await folders()
   const picked = options.mod ? matching(all, options.mod) : all
   if (!picked.length) throw new Error(`No mod is called "${options.mod}"`)
@@ -67,7 +70,7 @@ export async function searchSource(options: {
   for (const folder of picked) if (await exists(join(sourcesDir, folder.path))) present.push(folder)
   if (!present.length)
     throw new Error(
-      `The source of ${options.mod} isn't here. Running bun run setup in the assistant's folder fetches it, if the pack has that mod`,
+      `${options.mod ? `The source of ${options.mod} isn't` : "The mods' sources aren't"} here. ${await howToGet()}`,
     )
   const glob = options.files
     ? [`:(glob)**/${options.files}`]

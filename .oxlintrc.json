@@ -1,0 +1,72 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // oxlint's correctness rules, the TypeScript rules that read types (through tsgolint), and sorted imports, exports and
+  // union types through eslint-plugin-perfectionist.
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
+  "jsPlugins": ["eslint-plugin-perfectionist"],
+  "categories": { "correctness": "error" },
+  // Here and not on the command line, so an editor runs the same checks as `bun run lint`.
+  "options": { "typeAware": true, "reportUnusedDisableDirectives": "error" },
+  "ignorePatterns": [".claude/**", ".local/**", ".sources/**", "mod/**", "**/node_modules/**"],
+  "rules": {
+    // Promises: one nobody waits for, one where a function wants a plain value, an `async` function that never waits,
+    // and throwing or rejecting with something that isn't an Error.
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": [
+      "error",
+      { "checksVoidReturn": { "arguments": false, "attributes": false } }
+    ],
+    "typescript/await-thenable": "error",
+    "typescript/require-await": "error",
+    "typescript/only-throw-error": ["error", { "allowThrowingUnknown": true }],
+    "typescript/prefer-promise-reject-errors": "error",
+    // A place, as x,y,z, is a list.
+    "typescript/restrict-template-expressions": [
+      "error",
+      { "allowArray": true, "allowNullish": true }
+    ],
+
+    // A value imported only for its type is imported with `type`, so the module isn't loaded for it.
+    "typescript/consistent-type-imports": [
+      "error",
+      { "prefer": "type-imports", "fixStyle": "inline-type-imports" }
+    ],
+
+    "import/no-duplicates": "error",
+    "object-shorthand": "error",
+    "prefer-const": "error",
+    "no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "destructuredArrayIgnorePattern": "^_",
+        "caughtErrorsIgnorePattern": "^_"
+      }
+    ],
+
+    // Object keys aren't sorted: their order is the order of the tools' arguments and of the files written from them.
+    "perfectionist/sort-imports": [
+      "error",
+      { "type": "natural", "partitionByComment": true, "newlinesBetween": "ignore" }
+    ],
+    "perfectionist/sort-named-imports": ["error", { "type": "natural", "ignoreAlias": true }],
+    "perfectionist/sort-named-exports": ["error", { "type": "natural", "ignoreAlias": true }],
+    "perfectionist/sort-exports": [
+      "error",
+      { "type": "natural", "partitionByComment": true, "partitionByNewLine": true }
+    ],
+    "perfectionist/sort-union-types": ["error", { "type": "natural" }]
+  },
+  "overrides": [
+    {
+      // Bun's types say `expect(promise).rejects` matchers return void, but they return a promise the test must await,
+      // and a test's fakes implement async interfaces without waiting for anything.
+      "files": ["**/*.test.ts"],
+      "rules": {
+        "typescript/await-thenable": "off",
+        "typescript/require-await": "off"
+      }
+    }
+  ]
+}

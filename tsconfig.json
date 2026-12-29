@@ -2,11 +2,13 @@
   "compilerOptions": {
     "target": "ESNext",
     "module": "Preserve",
-    "moduleResolution": "bundler",
-    "allowImportingTsExtensions": true,
+    "moduleResolution": "Bundler",
+    "verbatimModuleSyntax": true,
     "noEmit": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true,
     "types": ["bun"]
   },

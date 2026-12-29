@@ -25,10 +25,12 @@ It's at the bottom of the chat's settings, in orange when it isn't a release.
 To make a release, write what's new for players in [CHANGELOG.md](../CHANGELOG.md), under a heading with the version. Two to five lines is enough: what's new, what's fixed, and what they have to do. Push that, then:
 
 ```sh
-gh workflow run mod.yml -f version=0.1.0-alpha.2
+bun run release 0.1.0-alpha.3
 ```
 
-The Actions page has a button for it too. That builds the jar, and makes the tag and the release, with that text and the commits since the last one. It stops if that version is already out, or isn't in the changelog.
+That builds the jar, and makes the tag and the release, with that text and the commits since the last one. It needs [gh](https://cli.github.com), signed in. It stops when that version is already out or isn't in the changelog, and when something isn't committed or pushed.
+
+GitHub can do the same without your computer, only slower: with the button on the Actions page, or `gh workflow run mod.yml -f version=0.1.0-alpha.3`.
 
 The numbers are [semantic](https://semver.org). It's `alpha.2` and so on for as long as this is experimental. After `0.1.0`, a fix is `0.1.1`, and a new feature or something that breaks is `0.2.0`.
 

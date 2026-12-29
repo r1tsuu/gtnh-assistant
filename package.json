@@ -18,6 +18,7 @@
     "lint:fix": "oxlint --fix",
     "lint:java": "bun tools/mod.ts lint",
     "mcp": "bun mcp/src/main.ts",
+    "release": "bun install && bun tools/release.ts",
     "setup": "bun install && bun tools/setup.ts",
     "sources:fetch": "bun sources/fetch.ts",
     "sources:pin": "bun sources/pin.ts",

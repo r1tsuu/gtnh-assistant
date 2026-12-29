@@ -1,5 +1,5 @@
-# Makes a release: the jar, the tag and the version's part of CHANGELOG.md. It only runs when somebody starts it, on the Actions page or with
-# `gh workflow run mod.yml -f version=0.1.0-alpha.2`.
+# Makes a release with tools/release.ts, for when it can't be done with `bun run release`. It only runs when somebody starts it, on the
+# Actions page or with `gh workflow run mod.yml -f version=0.1.0-alpha.2`.
 name: Mod
 
 on:
@@ -17,45 +17,17 @@ concurrency: mod
 jobs:
   jar:
     runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
-      # GTNH's Gradle plugin takes this one over git's.
-      VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
           # For the tags, and the commits since the last one.
           fetch-depth: 0
-      - name: Version
-        run: |
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]; then
-            echo "::error::That has to look like 0.1.0 or 0.1.0-alpha.2"
-            exit 1
-          fi
-          if git rev-parse -q --verify "refs/tags/$VERSION" > /dev/null; then
-            echo "::error::$VERSION is already out"
-            exit 1
-          fi
-          awk -v title="## $VERSION" '$0 == title { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
-          if ! grep -q '[^[:space:]]' notes.md; then
-            echo "::error::CHANGELOG.md has nothing under ## $VERSION. Write what's new there first"
-            exit 1
-          fi
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
-      - name: Build
-        run: bun tools/mod.ts build
       - name: Release
-        run: |
-          if last=$(git describe --tags --abbrev=0 2> /dev/null); then
-            {
-              printf '\n**To update:** delete the old jar from `mods` and put this one there. Your settings stay.\n'
-              printf '\n<details><summary>Every commit since %s</summary>\n\n' "$last"
-              git log --no-merges --format='- %s' "$last..HEAD"
-              printf '\n</details>\n'
-            } >> notes.md
-          fi
-          gh release create "$VERSION" "mod/build/libs/gtnh-assistant-$VERSION.jar" \
-            --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md --latest
+        run: bun tools/release.ts "$VERSION"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}

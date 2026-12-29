@@ -15,10 +15,7 @@ const gradle = async (...args: string[]) =>
     .cwd(mod)
     .env({ ...process.env, JAVA_HOME: await jdk() })
 
-/** What it's called in a `mods` folder. */
-export const NAME = 'gtnh-assistant.jar'
-
-/** That, or with a version. Before the first tag, that's only a commit's hash. */
+/** What it's called in a `mods` folder, with a version or without. Before the first tag, that's only a commit's hash. */
 export const OUR_JAR = /^gtnh-assistant(-(\d|[\da-f]{7})[\w.+-]*)?\.jar$/
 
 const RELEASES = 'https://github.com/r1tsuu/gtnh-assistant/releases/download'

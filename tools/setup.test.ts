@@ -1,6 +1,6 @@
 import { $ } from 'bun'
 import { expect, test } from 'bun:test'
-import { mkdir, mkdtemp, readdir, rm, symlink } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rename, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readPins } from '../sources/pins.js'
@@ -80,7 +80,7 @@ test('one that runs is the one, and otherwise the only one', () => {
 
 test('the jar replaces an older one, and nothing is done when it is there', () =>
   temporary(async (dir) => {
-    const [game, jar] = [join(dir, 'game'), join(dir, 'gtnh-assistant-1a2b.jar')]
+    const [game, jar] = [join(dir, 'game'), join(dir, 'gtnh-assistant-1a2b3c4.jar')]
     await Bun.write(jar, 'new')
     await Bun.write(join(game, 'mods', 'gtnh-assistant-0.1.0.jar'), 'old')
     for (const version of ['0.1.0-alpha.1', '0.1.0-alpha.1-main.3+81838df123-dirty', 'da0a962'])
@@ -89,14 +89,21 @@ test('the jar replaces an older one, and nothing is done when it is there', () =
     const change = (text: string) => withChatSetting(text, 'folder', '/here')
     await (await installer(game, jar, change))!()
     expect((await readdir(join(game, 'mods'))).sort()).toEqual([
+      'gtnh-assistant-1a2b3c4.jar',
       'gtnh-assistant-addon-1.jar',
-      'gtnh-assistant.jar',
     ])
-    expect(await Bun.file(join(game, 'mods', 'gtnh-assistant.jar')).text()).toBe('new')
+    expect(await Bun.file(join(game, 'mods', 'gtnh-assistant-1a2b3c4.jar')).text()).toBe('new')
     expect(await Bun.file(join(game, 'config', 'gtnhassistant.cfg')).text()).toContain(
       'S:folder=/here',
     )
     expect(await installer(game, jar, change)).toBeUndefined()
+    // The same mod under a name that doesn't say its version.
+    await rename(
+      join(game, 'mods', 'gtnh-assistant-1a2b3c4.jar'),
+      join(game, 'mods', 'gtnh-assistant.jar'),
+    )
+    await (await installer(game, jar, change))!()
+    expect(await readdir(join(game, 'mods'))).not.toContain('gtnh-assistant.jar')
     expect(
       await installer(game, jar, (text) => withChatSetting(text, 'folder', '/there')),
     ).toBeDefined()

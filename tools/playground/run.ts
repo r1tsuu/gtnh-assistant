@@ -30,7 +30,7 @@ import { World } from '../../mcp/src/world.js'
 import { game, once, PLAYER, PORT, PORTS, startClient, withLines } from '../game.js'
 import { isRunning } from '../games.js'
 import { jdk } from '../jdk.js'
-import { NAME, newest, OUR_JAR } from '../mod.js'
+import { newest, OUR_JAR } from '../mod.js'
 
 const WORLD = 'GTNHAssistantPlayground'
 const MOD = 'gtnh-assistant-playground.jar'
@@ -137,12 +137,13 @@ async function buildMods() {
 
 /** Puts both mods in, and the world's settings. Says whether the world has to be built. */
 async function install(): Promise<boolean> {
+  const jar = await newest()
   for (const dir of [dirs.server, ...(withClient ? [dirs.client] : [])]) {
     const mods = join(dir, 'mods')
     for (const old of (await readdir(mods)).filter((name) => OUR_JAR.test(name)))
       await rm(join(mods, old))
     for (const [from, name] of [
-      [await newest(), NAME],
+      [jar, basename(jar)],
       [join(here, MOD), MOD],
     ] as const)
       await cp(from, join(mods, name))

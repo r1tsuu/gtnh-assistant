@@ -6,16 +6,14 @@
 //   bun run setup <client folder>                   for singleplayer worlds
 import { $ } from 'bun'
 import { copyFile, readdir, rename, rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { account } from '../mcp/src/claude.js'
 import { changeConfig, configFile, root } from '../mcp/src/config.js'
 import { sha256 } from '../sources/decompile.js'
 import { fetchLog, startFetching } from '../sources/fetch.js'
 import { exists } from '../sources/pins.js'
 import { findGames, type Game, gameFolder, isRunning, isSandboxed, Problem } from './games.js'
-import { modJar, NAME, OUR_JAR } from './mod.js'
-
-/** As the release has it. An older one has its version in the name. */
+import { modJar, OUR_JAR } from './mod.js'
 
 /** A Forge config with `key` in its `chat` block set to `value`, and the rest as it was. */
 export function withChatSetting(text: string, key: string, value: string): string {
@@ -67,19 +65,21 @@ const still = (dir?: string) => (dir ? gameFolder(dir).catch(() => undefined) : 
 
 /** How to get the jar into a game's `mods`, with the settings that `change` makes. Nothing when it's all there already. */
 export async function installer(dir: string, jar: string, change = (settings: string) => settings) {
-  const mods = join(dir, 'mods')
+  const [mods, name] = [join(dir, 'mods'), basename(jar)]
   const settings = Bun.file(join(dir, 'config', 'gtnhassistant.cfg'))
-  const ours = async () => (await readdir(mods)).filter((name) => OUR_JAR.test(name))
+  const ours = async () => (await readdir(mods)).filter((file) => OUR_JAR.test(file))
   const text = async () => ((await settings.exists()) ? settings.text() : '')
   const [there, before] = [await ours(), await text()]
   const isThere =
-    there.length === 1 && (await sha256(join(mods, there[0]!))) === (await sha256(jar))
+    there.length === 1 &&
+    there[0] === name &&
+    (await sha256(join(mods, name))) === (await sha256(jar))
   if (isThere && change(before) === before) return undefined
   return async () => {
-    const part = join(mods, `${NAME}.part`)
+    const part = join(mods, `${name}.part`)
     await copyFile(jar, part)
     for (const old of await ours()) await rm(join(mods, old))
-    await rename(part, join(mods, NAME))
+    await rename(part, join(mods, name))
     // Read again: the game writes it when it closes.
     const now = await text()
     if (change(now) !== now) await Bun.write(settings, change(now))
@@ -158,10 +158,10 @@ async function main() {
     todo.map(async ({ what, dir, install }) => {
       while (await isRunning(dir)) await Bun.sleep(1000)
       await install!()
-      console.log(`The mod is in ${what}`)
+      console.log(`${basename(jar)} is in ${what}: ${join(dir, 'mods')}`)
     }),
   )
-  if (!todo.length) console.log('The mod is up to date')
+  if (!todo.length) console.log(`The mod is up to date: ${basename(jar)}`)
 
   await startFetching(server, client)
   console.log(

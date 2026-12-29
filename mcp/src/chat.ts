@@ -207,7 +207,11 @@ async function change({ account: what, api }: Access) {
     claude = await install((progress) => send({ progress }))
   }
   if (claude && (what === 'switch' || (what === 'sign in' && !(await account(claude)).signedIn))) {
-    doing('Opening the sign-in page')
+    doing(
+      process.platform === 'win32'
+        ? 'Sign in on the page in your browser'
+        : 'Opening the sign-in page',
+    )
     await signIn(claude, (link) => send({ link }), { api })
   }
   send({ account: await account(claude) })
@@ -230,13 +234,19 @@ async function answer({
   // A conversation would otherwise go on with the model it had last.
   const use = model ?? chat.model ?? 'default'
   const pages = client ? pageIds(client.dir).catch(() => new Set<string>()) : new Set<string>()
+  // As an argument it would be longer than all of a command may be on Windows.
+  const system = join(views, 'system-prompt.md')
+  await Bun.write(
+    system,
+    (await prompt()) + (await world(config)) + (config.bases.length ? '' : NO_BASE),
+  )
   const child = run(text, [
     '--output-format',
     'stream-json',
     '--verbose',
     '--include-partial-messages',
-    '--system-prompt',
-    (await prompt()) + (await world(config)) + (config.bases.length ? '' : NO_BASE),
+    '--system-prompt-file',
+    system,
     '--mcp-config',
     mcp,
     '--permission-mode',

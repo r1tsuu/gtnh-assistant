@@ -190,6 +190,7 @@ test("the installer's download is known by its file", () => {
   expect(release('claude-2.1.358-linux-x64')).toBe(`${at}/linux-x64/claude`)
   expect(release('claude-2.1.358-linux-arm64-musl.zst')).toBe(`${at}/linux-arm64-musl/claude.zst`)
   expect(release('claude-2.1.358-darwin-arm64')).toBe(`${at}/darwin-arm64/claude`)
+  expect(release('claude-2.1.358-win32-x64.exe')).toBe(`${at}/win32-x64/claude.exe`)
   expect(release('something-else')).toBeUndefined()
 })
 

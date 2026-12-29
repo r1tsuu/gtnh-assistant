@@ -2,18 +2,33 @@
 import { chmodSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { readdir, stat } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { root } from './config.js'
 
+const isWindows = process.platform === 'win32'
+
 /** Its path, or nothing when it isn't installed. The server may have been started without the shell's PATH. */
-export const findClaude = (): string | undefined =>
-  Bun.which('claude') ??
-  [
-    join(homedir(), '.local/bin/claude'),
-    join(homedir(), '.claude/local/claude'),
-    '/opt/homebrew/bin/claude',
-    '/usr/local/bin/claude',
+export function findClaude(): string | undefined {
+  const onPath = Bun.which('claude') ?? undefined
+  if (!isWindows)
+    return (
+      onPath ??
+      [
+        join(homedir(), '.local/bin/claude'),
+        join(homedir(), '.claude/local/claude'),
+        '/opt/homebrew/bin/claude',
+        '/usr/local/bin/claude',
+      ].find((path) => existsSync(path))
+    )
+  // What npm puts on the PATH is a script. That garbles what it passes on, so it has to be the program itself.
+  return [
+    ...(onPath?.toLowerCase().endsWith('.exe') ? [onPath] : []),
+    join(homedir(), '.local', 'bin', 'claude.exe'),
+    ...(onPath
+      ? [join(dirname(onPath), 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe')]
+      : []),
   ].find((path) => existsSync(path))
+}
 
 const running = new Set<Bun.Subprocess>()
 
@@ -39,13 +54,13 @@ export type Progress = { done: number; total: number }
 const RELEASES = 'https://downloads.claude.ai/claude-code-releases'
 const downloads = () => join(homedir(), '.claude', 'downloads')
 
-/** The address of a file the installer is downloading, from its name: claude-2.1.358-linux-x64, or that with .zst. */
+/** The address of a file the installer is downloading, from its name: claude-2.1.358-linux-x64, or that with .zst or .exe. */
 export function release(name: string): string | undefined {
-  const [, version, platform, packed = ''] =
+  const [, version, platform, end = ''] =
     name.match(
-      /^claude-(\d+\.\d+\.\d+(?:-(?!linux|darwin)\w+)*)-((?:linux|darwin)[\w-]*)(\.zst)?$/,
+      /^claude-(\d+\.\d+\.\d+(?:-(?!linux|darwin|win32)\w+)*)-((?:linux|darwin|win32)[\w-]*)(\.zst|\.exe)?$/,
     ) ?? []
-  return version && `${RELEASES}/${version}/${platform}/claude${packed}`
+  return version && `${RELEASES}/${version}/${platform}/claude${end}`
 }
 
 /** The installer says nothing while it downloads, so this looks at how large the file has become. */
@@ -75,30 +90,46 @@ async function watchDownload(show: (progress: Progress) => void, isOver: () => b
 
 /** Runs Anthropic's installer, which puts it in the home folder. */
 export async function install(show: (progress: Progress) => void = () => {}): Promise<string> {
-  const script = await fetch('https://claude.ai/install.sh')
+  const script = await fetch(`https://claude.ai/install.${isWindows ? 'ps1' : 'sh'}`)
   if (!script.ok) throw new Error(`Claude Code's installer can't be downloaded (${script.status})`)
-  const child = tracked(
-    Bun.spawn(['bash'], {
-      cwd: homedir(),
-      stdin: new Blob([await script.text()]),
-      stdout: 'pipe',
-      stderr: 'pipe',
-    }),
-  )
+  const text = await script.text()
+  const dir = mkdtempSync(join(tmpdir(), 'gtnh-install-'))
   let isOver = false
-  void watchDownload(show, () => isOver)
-  const [said, errors] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ])
-  const code = await child.exited
-  isOver = true
-  const claude = findClaude()
-  if (code || !claude)
-    throw new Error(
-      `Claude Code didn't install. ${(errors.trim() || said.trim()).split('\n').at(-1) ?? ''}`.trim(),
+  try {
+    let command = ['bash']
+    if (isWindows) {
+      // PowerShell can't read a whole script from stdin, and only runs one from a file when it's told to.
+      const file = join(dir, 'install.ps1')
+      await Bun.write(file, text)
+      command = ['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass']
+      command.push('-File', file)
+    }
+    const child = tracked(
+      Bun.spawn(command, {
+        cwd: homedir(),
+        stdin: isWindows ? 'ignore' : new Blob([text]),
+        stdout: 'pipe',
+        stderr: 'pipe',
+      }),
     )
-  return claude
+    void watchDownload(show, () => isOver)
+    const [said, errors] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ])
+    const code = await child.exited
+    const claude = findClaude()
+    if (code || !claude) {
+      const words = (errors.trim() || said.trim()).split('\n')
+      // PowerShell says what's wrong first, and then where in the script.
+      const why = (isWindows ? words[0] : words.at(-1)) ?? ''
+      throw new Error(`Claude Code didn't install. ${why}`.trim())
+    }
+    return claude
+  } finally {
+    isOver = true
+    rmSync(dir, { recursive: true, force: true })
+  }
 }
 
 /** What the chat's settings show. It's Claude Code's own login, so the same one as in the player's terminal. */
@@ -262,6 +293,8 @@ export async function* lines(stream: ReadableStream<Uint8Array>) {
  * Runs Claude Code's own login, and is done once they signed in. It opens the page with $BROWSER, so that gives the
  * link. The page then goes back to a port on this computer, so there's no code to paste. With `api`, they pay by the
  * token instead of with a plan.
+ *
+ * On Windows it opens the page itself, and there's no link. A script can't stand in for a browser there.
  */
 export async function signIn(
   claude: string,
@@ -275,14 +308,16 @@ export async function signIn(
   let login: Bun.Subprocess | undefined
   try {
     const [browser, opened] = [join(dir, 'browser'), join(dir, 'link')]
-    await Bun.write(
-      browser,
-      `#!/bin/sh\nprintf %s "$1" > '${opened}.part' && mv '${opened}.part' '${opened}'\n`,
-    )
-    chmodSync(browser, 0o700)
+    if (!isWindows) {
+      await Bun.write(
+        browser,
+        `#!/bin/sh\nprintf %s "$1" > '${opened}.part' && mv '${opened}.part' '${opened}'\n`,
+      )
+      chmodSync(browser, 0o700)
+    }
     const child = tracked(
       Bun.spawn([claude, 'auth', 'login', ...(api ? ['--console'] : [])], {
-        env: { ...process.env, BROWSER: browser },
+        env: { ...process.env, ...(!isWindows && { BROWSER: browser }) },
         // Left open: it also waits there for a code.
         stdin: 'pipe',
         stdout: 'ignore',

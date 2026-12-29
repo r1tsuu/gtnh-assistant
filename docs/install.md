@@ -28,6 +28,8 @@ It puts the mod in for you, and has the game use this folder. If the game is run
 
 You also need `curl` and `unzip` for this. The source code of the pack's mods downloads in the background, 400 MB and 1.4 GB on the disk, so the assistant can look up how they really work. Without a checkout, it asks before it gets that.
 
+On Windows, building, running from a checkout and looking things up in that source code don't work yet. The mod itself should.
+
 ## Where things go
 
 - Everything is in `gtnh-assistant` in the server's folder, or in `.minecraft` for singleplayer. Only Claude Code goes in your home folder, where its own installer puts it.

@@ -654,7 +654,8 @@ Use these as test cases. The recipes are confirmed against the 2.9.3 server.
 - **`watch` and `live_values` only see the server.** What only the client knows, such as rendering, isn't there. `live_values` also leaves out Minecraft's own fields in a mod's object, since those have scrambled names in the game.
 - **`watch` can miss what's shorter than a tick,** or than a few ticks when it has a lot to look at.
 - **Nobody has signed in from inside a Flatpak yet.** Installing, answering, fetching sources and the port the login comes back to were tried in Prism's, and the sign-in itself only with a stand-in.
-- **It has only run on Linux.** The downloads for a Mac are pinned, but nobody has installed the mod on one yet.
+- **It has only run on Linux.** The downloads for a Mac and Windows are pinned, but nobody has installed the mod on either yet.
+- **On Windows there's no source code to look in.** Getting it and searching it takes programs Windows doesn't have. The scripts in `tools/` don't run there either. The rest is written for it, and hasn't been tried.
 - **Usage starts at the first question after this version.** What the chat used before isn't in there.
 
 ## Later

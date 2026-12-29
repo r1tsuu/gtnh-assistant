@@ -9,7 +9,7 @@ Press `H` in GT New Horizons and ask Claude about the game or your own world. Th
 
 ## Install
 
-You need GTNH 2.9.3 with Java 25, on Linux or a Mac, and a paid Claude plan or an API account.
+You need GTNH 2.9.3 with Java 25, and a paid Claude plan or an API account. It runs on Linux. Macs and Windows should work too, but nobody has tried those yet.
 
 1. Download [gtnh-assistant.jar](https://github.com/r1tsuu/gtnh-assistant/releases/latest/download/gtnh-assistant.jar), or [build it yourself](docs/install.md#build-it-yourself).
 2. Put it in the `mods` folder:

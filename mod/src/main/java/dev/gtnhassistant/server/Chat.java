@@ -75,7 +75,7 @@ final class Chat {
                 // It writes an empty line every second, so this soon fails when the client is gone.
                 for (String line = lines.readLine(); line != null; line = lines.readLine()) line(out, line);
             } finally {
-                process.destroy();
+                Program.stop(process);
             }
         };
     }

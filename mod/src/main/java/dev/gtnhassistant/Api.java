@@ -20,11 +20,18 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryPermission;
+import java.nio.file.attribute.AclEntryType;
+import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.attribute.UserPrincipal;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.EnumSet;
 import java.util.HexFormat;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -162,6 +169,7 @@ public final class Api {
                 Files.createFile(file, PosixFilePermissions.asFileAttribute(OWNER_ONLY));
             } else {
                 Files.createFile(file);
+                restrict(file);
             }
             Files.writeString(file, HexFormat.of().formatHex(bytes) + "\n", StandardOpenOption.TRUNCATE_EXISTING);
         } catch (FileAlreadyExistsException kept) {
@@ -170,9 +178,34 @@ public final class Api {
         // A copied folder can have it open to others, and then nothing is proven by knowing it.
         if (Files.getFileStore(file).supportsFileAttributeView("posix"))
             Files.setPosixFilePermissions(file, OWNER_ONLY);
+        else restrict(file);
         String token = Files.readString(file).strip();
         if (token.length() < 32) throw new IOException("The token in " + file + " is too short");
         return token;
+    }
+
+    /** Leaves a file only to its owner and whoever plays, on Windows. Without this, it's as open as its folder. */
+    private static void restrict(Path file) {
+        var view = Files.getFileAttributeView(file, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+        // Such as a USB stick's, where nothing has permissions.
+        if (view == null) return;
+        try {
+            var allowed = new LinkedHashSet<UserPrincipal>();
+            // In a game started as administrator, the owner can be that group. The player still has to get in later.
+            allowed.add(file.getFileSystem()
+                    .getUserPrincipalLookupService()
+                    .lookupPrincipalByName(System.getProperty("user.name")));
+            allowed.add(view.getOwner());
+            view.setAcl(allowed.stream()
+                    .map(who -> AclEntry.newBuilder()
+                            .setType(AclEntryType.ALLOW)
+                            .setPrincipal(who)
+                            .setPermissions(EnumSet.allOf(AclEntryPermission.class))
+                            .build())
+                    .toList());
+        } catch (IOException | RuntimeException open) {
+            GtnhAssistant.log(Level.WARN, "Others on this computer may be able to read " + file, open);
+        }
     }
 
     public void route(String path, Route route) {

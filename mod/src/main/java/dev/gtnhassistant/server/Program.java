@@ -21,6 +21,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import java.util.zip.ZipInputStream;
 
@@ -35,7 +36,12 @@ final class Program {
             "linux-x64-baseline", "dcb23a18a1c2fff12d57bcef696dbbb42eb67fde29f43816ecb595459a24c463",
             "linux-aarch64", "18656a3bf0ea5641f5796ae4213b75255579a70a0fded2f337933785568cdf84",
             "darwin-x64-baseline", "fb0121739a7e80e7511b6bfe4d2116422b48ba18a013acadef0c425348e95891",
-            "darwin-aarch64", "b5d6bc2e13caf14e57c89661e89efd073ff16165b41bfe43882616410609cd10");
+            "darwin-aarch64", "b5d6bc2e13caf14e57c89661e89efd073ff16165b41bfe43882616410609cd10",
+            "windows-x64-baseline", "3c081c73865e7a3453a9d514cc2ba3d699880621bcf67bb17241ff5194cb1d4b",
+            "windows-aarch64", "41f57d49c3c6811888d9633c569e40b4eb1f7e92b5e5336e3abd3af03187d77a");
+
+    private static final boolean IS_WINDOWS = System.getProperty("os.name").startsWith("Windows");
+    private static final String BUN_FILE = IS_WINDOWS ? "bun.exe" : "bun";
 
     private static final Pattern NEW_ENOUGH = Pattern.compile("1\\.([4-9]|\\d{2,})\\..*|[2-9]\\..*");
 
@@ -140,7 +146,7 @@ final class Program {
     }
 
     private static Path ownBun(Path folder) {
-        return folder.resolve(".local/bun-" + BUN + "/bun").toAbsolutePath();
+        return folder.resolve(".local/bun-" + BUN).resolve(BUN_FILE).toAbsolutePath();
     }
 
     /** @return ours, or the player's own when it's new enough, or null */
@@ -148,8 +154,8 @@ final class Program {
         Path ours = ownBun(folder);
         if (Files.isExecutable(ours)) return ours.toString();
         // The server may have been started without the shell's PATH, so this looks in Bun's own folder too.
-        for (String bun :
-                List.of(Path.of(System.getProperty("user.home"), ".bun/bin/bun").toString(), "bun")) {
+        for (String bun : List.of(
+                Path.of(System.getProperty("user.home"), ".bun/bin", BUN_FILE).toString(), "bun")) {
             try {
                 if (NEW_ENOUGH.matcher(run(folder, bun, "--version")).matches()) return bun;
             } catch (IOException missing) {
@@ -175,7 +181,7 @@ final class Program {
         if (!sha256(zip).equals(expected)) throw new IOException("The download of Bun isn't the file it should be");
         try (var in = new ZipInputStream(new ByteArrayInputStream(zip), StandardCharsets.UTF_8)) {
             var entry = in.getNextEntry();
-            while (entry != null && !entry.getName().endsWith("/bun")) entry = in.getNextEntry();
+            while (entry != null && !entry.getName().endsWith("/" + BUN_FILE)) entry = in.getNextEntry();
             if (entry == null) throw new IOException("There's no Bun in " + url);
             Files.copy(in, part, StandardCopyOption.REPLACE_EXISTING);
         }
@@ -185,11 +191,9 @@ final class Program {
     }
 
     private static String system() {
-        String os = System.getProperty("os.name").startsWith("Mac") ? "darwin" : System.getProperty("os.name");
-        return switch (System.getProperty("os.arch")) {
-            case "aarch64" -> (os.equals("Linux") ? "linux" : os) + "-aarch64";
-            default -> (os.equals("Linux") ? "linux" : os) + "-x64-baseline";
-        };
+        String name = System.getProperty("os.name");
+        String os = IS_WINDOWS ? "windows" : name.startsWith("Mac") ? "darwin" : name.equals("Linux") ? "linux" : name;
+        return os + (System.getProperty("os.arch").equals("aarch64") ? "-aarch64" : "-x64-baseline");
     }
 
     private static byte[] download(String url, Progress progress) throws IOException {
@@ -244,6 +248,24 @@ final class Program {
         } catch (IOException missing) {
             return true;
         }
+    }
+
+    /** Stops the chat's program, once its stdin is closed. */
+    static void stop(Process process) {
+        if (!IS_WINDOWS) {
+            process.destroy();
+            return;
+        }
+        // There it can't be asked to stop, only ended at once, and then Claude Code goes on without it. It stops by
+        // itself when its stdin closes, and that takes up to three seconds.
+        try {
+            if (process.waitFor(5, TimeUnit.SECONDS)) return;
+        } catch (InterruptedException closing) {
+            Thread.currentThread().interrupt();
+            return;
+        }
+        process.descendants().forEach(ProcessHandle::destroyForcibly);
+        process.destroyForcibly();
     }
 
     /** @return what it printed */

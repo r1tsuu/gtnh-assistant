@@ -50,9 +50,15 @@ export async function haveSources(): Promise<{ here: number; missing: string[] }
 
 /** What to do about sources that aren't here. */
 export const howToGet = async () =>
-  (await fetching())
-    ? "They're being downloaded in the background right now, so this may work in a few minutes"
-    : 'fetch_sources gets them. Ask the user first: the first time it downloads 400 MB, and takes 1.4 GB on their disk'
+  process.platform === 'win32'
+    ? NOT_ON_WINDOWS
+    : (await fetching())
+      ? "They're being downloaded in the background right now, so this may work in a few minutes"
+      : 'fetch_sources gets them. Ask the user first: the first time it downloads 400 MB, and takes 1.4 GB on their disk'
+
+/** Getting and searching them takes programs that Windows doesn't have. */
+export const NOT_ON_WINDOWS =
+  "Looking things up in the mods' source code doesn't work on Windows yet, so go by the running game, the guides and the wiki"
 
 export type Hit = { path: string; line: number; text: string }
 
@@ -141,6 +147,7 @@ export async function plainGrep(
 export async function searchSource(
   options: Search & { mod?: string; limit: number },
 ): Promise<{ hits: Hit[]; total: number; versions: string[] }> {
+  if (process.platform === 'win32') throw new Error(NOT_ON_WINDOWS)
   const all = await folders()
   const picked = options.mod ? matching(all, options.mod) : all
   if (!picked.length) throw new Error(`No mod is called "${options.mod}"`)

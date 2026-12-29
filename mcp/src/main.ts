@@ -79,7 +79,14 @@ import { describePart, type Quest, Quests } from './quests.js'
 import { remembered } from './remembered.js'
 import { type Rules, rulesText } from './rules.js'
 import { Save } from './save.js'
-import { haveSources, howToGet, readSource, searchSource, whereIs } from './source.js'
+import {
+  haveSources,
+  howToGet,
+  NOT_ON_WINDOWS,
+  readSource,
+  searchSource,
+  whereIs,
+} from './source.js'
 import { ideas, type Looks, sortRules } from './storage.js'
 import {
   amount,
@@ -4390,6 +4397,7 @@ tool(
   "Start getting the mods' source code, for search_source and read_source. It goes on in the background, next to the game: a download of about 400 MB, 1.4 GB on the disk, and then a while of decompiling whenever there's memory for it. Only when the user said yes to that.",
   {},
   async () => {
+    if (process.platform === 'win32') return NOT_ON_WINDOWS
     if (await fetching()) return "It's already on its way"
     const { config } = await context()
     await startFetching(config.server.dir, config.client?.dir)

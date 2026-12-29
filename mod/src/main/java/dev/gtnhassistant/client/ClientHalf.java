@@ -10,6 +10,7 @@ import dev.gtnhassistant.Machines;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.function.IntSupplier;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.common.MinecraftForge;
@@ -75,6 +76,14 @@ public final class ClientHalf {
             var pages = new Pages(token.resolveSibling("gtnh-assistant-pages"), threads, settings, sounds, toasts);
             api.route("/v1/page", request -> pages.show(api, request));
             api.route("/v1/view", request -> pages.view(api, request));
+            if (Loader.isModLoaded("angelica")) {
+                api.route("/v1/graphics", request -> api.onGameThread(() -> Graphics.describe(request, threads.tuner)));
+                api.route(
+                        "/v1/graphics/check",
+                        request -> api.onGameThread(
+                                () -> Map.of("changes", Graphics.check(request.getAsJsonArray("changes")))));
+                FMLCommonHandler.instance().bus().register(threads.tuner);
+            }
             FMLCommonHandler.instance().bus().register(pages);
             FMLCommonHandler.instance().bus().register(pages.pins);
             MinecraftForge.EVENT_BUS.register(pages.pins);

@@ -167,6 +167,8 @@ async function makeClient(pack: Pack, dir: string, jar: string) {
         guiScale: '2',
         pauseOnLostFocus: 'false',
         enableVsync: 'false',
+        // The highest the game's slider goes, which it takes as no limit.
+        maxFps: '260',
       },
       ':',
     )

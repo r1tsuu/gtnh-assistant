@@ -2,6 +2,7 @@
 
 ## 0.1.0-alpha.2
 
+- Ask for the best graphics and shader settings for your PC. You get a card with what it would change and why, and nothing changes until you click Apply. Undo puts it all back, and Measure FPS shows what it did.
 - Each singleplayer world has its own chats and pages now. The ones you already have are shown on servers.
 - When the sign-in page doesn't open, there's a button to copy its link.
 

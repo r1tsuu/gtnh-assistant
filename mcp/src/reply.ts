@@ -247,6 +247,10 @@ export function describe({ name, input }: Call): string {
           undo: 'Took back a change to your waypoints',
         }[String(input.action)] ?? 'Changed waypoints'
       )
+    case 'game_settings':
+      return 'Looked at your settings and FPS'
+    case 'propose_settings':
+      return 'Put settings together'
     case 'explore_land':
       return 'Explored new land'
     case 'tinker_tools':

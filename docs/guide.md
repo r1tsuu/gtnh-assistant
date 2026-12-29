@@ -14,6 +14,7 @@
 | "What should I change on my pickaxe?" | The best parts and modifiers, from what you own |
 | "What should I do next?" | Your open quests, and what you have for them. Click one to open it in the quest book |
 | "Clean up my death points" | A tidy JourneyMap. It can add, move, rename and delete waypoints in every dimension |
+| "What are the best graphics settings for my PC?" | A card with settings and shader options that fit your hardware. Click Apply to use them, and Undo to go back |
 | "Put the land around my base on the map" | Land nobody has been to, generated and on your JourneyMap, in seconds |
 
 It also reads the pack's guides, the GTNH wiki and the mods' source code.
@@ -46,6 +47,7 @@ It also reads the pack's guides, the GTNH wiki and the mods' source code.
 - Click an item for its recipes in NEI, or right-click it for its uses.
 - Click a quest to open it in the quest book.
 - Changes to your waypoints can be undone until you close the game. New land can't: the world keeps it and gets larger. A square of 500 by 500 blocks is about 1000 chunks.
+- Video settings and shaders only change when you click Apply. Measure FPS is optional, and compares with how the game ran right before. Stand in your base for it and don't move. It can only use shader packs you have already.
 - Ask for a page if you want to keep something. It stays in the sidebar.
 - In singleplayer, each world has its own chats, pages and bases. While the game is paused, answers come from the last save, and nothing can be changed. The chat itself doesn't pause it.
 - Homes and loaded chunks need ServerUtilities, with `home` and `chunk_claiming` turned on in `serverutilities/serverutilities.cfg`, in the server's folder or your `.minecraft`. The pack ships with both off.

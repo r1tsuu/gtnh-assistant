@@ -1,6 +1,6 @@
 ---
 name: gtnh
-description: Answer questions about GT New Horizons or the user's world with the gtnh MCP tools. Use for recipes, build costs, machine counts, what they own, where things are, quests, NEI bookmarks, pages shown in the game, moving or sorting items in chests, homes and loaded chunks, JourneyMap waypoints, maps with marks and routes, putting unvisited land on the map, ore veins, which planet has an ore or a fluid, biomes, Tinkers' Construct tools, the GTNH wiki, how the pack's mods work, and finding out why something acts oddly, crashes or lags.
+description: Answer questions about GT New Horizons or the user's world with the gtnh MCP tools. Use for recipes, build costs, machine counts, what they own, where things are, quests, NEI bookmarks, pages shown in the game, moving or sorting items in chests, homes and loaded chunks, JourneyMap waypoints, maps with marks and routes, putting unvisited land on the map, ore veins, which planet has an ore or a fluid, biomes, Tinkers' Construct tools, the GTNH wiki, how the pack's mods work, the best graphics and shader settings for their computer, and finding out why something acts oddly, crashes or lags.
 ---
 
 # Answering GTNH questions
@@ -84,6 +84,23 @@ Worlds differ: pollution, explosions or losing your items on death can be off. B
 4. Names in raw data are the mod's own. If you don't know what a value means, look it up with `search_source` rather than guessing.
 
 Say it in the player's words: "rain in about 4 minutes", not `rainTime: 4800`. Leave out the seed, and places they haven't found, unless they ask.
+
+## Graphics, shaders and FPS
+
+For "the best settings for my PC", low FPS, or how the game should look. `game_settings` has their graphics card, processor, screen, FPS, and every video setting and shader option with what it's at.
+
+1. Call it, and see what holds them back. Shaders, shadows, reflections and a large window are work for the graphics card. Render distance, machines, mobs and particles are work for the processor, mostly on one thread, and in a large base that's usually what's slow.
+2. Pick what fits what they said they want. When they didn't say, go for good looks at 60 FPS or more. If the FPS are at the limit already, say so: there's room for nicer settings, not for more speed.
+3. With shaders, start from one of the pack's presets, then change single options that matter. Only installed packs can be used. If there are none, say where they'd put one.
+4. In the game's chat, `propose_settings` puts it on a card with an Apply button. Outside of it you can't change anything, so say what to set and where: Options, Video Settings.
+
+- Only change what has a reason, 3 to 8 settings. Leave alone what's fine, and anything they've clearly set to their taste.
+- One card, or two when they ask for a choice or it's a real one, such as looks or speed.
+- What's best is a guess from the hardware until it's measured. Say that once, in a few words, and that Measure FPS on the card shows what it did. It's up to them.
+- When they come back to it, call `game_settings` again. It says whether they applied a card, and the FPS before and after. Go a step up or down from there. Never say something is applied without seeing it there.
+- To take it back, they click Undo on the card.
+- FPS only compare at the same place, looking the same way. Their base is the best place to measure.
+- Memory, Java and other launcher settings, key bindings and other mods' configs can't be changed here.
 
 ## When something acts oddly
 

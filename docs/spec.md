@@ -16,7 +16,7 @@ It should also handle "how do I make X", "what uses X", "where did I put X", "wh
 
 ### Not in v1
 
-- Placing or breaking blocks, making items, running commands, submitting quest tasks or claiming rewards. All it writes is NEI bookmarks, the assistant's pages, the depleted marks on VisualProspecting's map, where the items in your chests are, ServerUtilities' homes and loaded chunks, JourneyMap's waypoints, and new land with its map when you ask for that. It never teleports you or gives up a claim.
+- Placing or breaking blocks, making items, running commands, submitting quest tasks or claiming rewards. All it writes is NEI bookmarks, the assistant's pages, the depleted marks on VisualProspecting's map, where the items in your chests are, ServerUtilities' homes and loaded chunks, JourneyMap's waypoints, the video settings and shaders you click Apply for, and new land with its map when you ask for that. It never teleports you or gives up a claim.
 - Blueprints or a web app.
 - Servers on another computer.
 
@@ -157,6 +157,8 @@ Each recipe gets an ID made from its content, so a choice stays valid across res
 | `/v1/blocks` | What some blocks are called, how hard they are, and whether they're stone, fluid or falling |
 | `/v1/icons` | Item and fluid icons as PNGs, up to 256 at once |
 | `/v1/multiblock` | A multiblock from one side, and each layer from above, with its blocks counted. StructureLib's example, or the blocks from `/v1/recipes/try` |
+| `/v1/graphics` | The computer, the FPS, Angelica's video settings, and a shader pack's presets and options |
+| `/v1/graphics/check` | Whether some settings can be changed that way, and what they're at. It changes nothing |
 | `/v1/view` | Tries out a model or some markdown for the chat, without showing it |
 | `/v1/page` | Keeps a page and tells the player with a note in the corner. The same ID replaces the old one |
 
@@ -194,6 +196,17 @@ Both picture endpoints use GuideNH, which GTNH ships, and draw off screen. Just 
 - The server takes 35 ms of each tick for it and the client 10. 366 chunks took 5 seconds on the dev server. Chunks that nobody has loaded are let go again right after.
 - One call does up to 4096 chunks, in the dimension the player is in. Dimensions with a roof are refused, since there's no map of those from above.
 - Only the map by day is drawn. The others fill in when the player goes there.
+
+**Video settings and shaders.** Angelica's settings screen is made from a list of options, with each one's name, explanation, values, impact and what has to reload after. The mod reads that same list, so it follows Angelica, and sets them the way the screen's own Apply does. Settings that need a restart are left out.
+
+- No route changes one. The assistant can only put a card in the chat, and the mod sets what's on it when the player clicks Apply. So Claude can't skip that, and neither can another program that has the token.
+- It's all checked again at the click, since the player may have changed something in between.
+- A shader preset is set as the options it stands for. They go in the pack's `.txt`, where Angelica keeps them, and then the shaders load again. A pack that isn't the picked one is read from its zip.
+- The card keeps what everything was, in the thread's file, so Undo works after a restart too. What the player has changed again since stays, and the card says so.
+- Angelica draws without shaders when a pack doesn't load, and only logs it. The mod looks for that, says it on the card, and Undo goes back to the pack before.
+- Changes wait for the next tick. While the chat is drawn or clicked the GUI scale is the chat's own, and saving then would keep that one.
+- FPS are only counted while the chat is open, the window has focus, and the player looks at the same thing. So the 10 seconds before the click are there to compare with. Measure FPS waits until the land is drawn, then counts 5 seconds. When it's at the FPS limit, the card says so, since the numbers don't show the gain then.
+- `game_settings` has the last five cards that are applied, with their FPS, so the assistant can go on from there.
 
 ### Chat
 
@@ -287,6 +300,8 @@ A gear and a chart at the bottom of the sidebar open these in place of the threa
 | `quests` | Search, read, list unclaimed, or get the path to a quest |
 | `waypoints` | Your JourneyMap waypoints in every dimension, and where you died |
 | `change_waypoints` | Add, change or delete them, clean up old death points, or take a change back |
+| `game_settings` | Your computer, FPS, video settings and shaders, and what earlier cards did to the FPS |
+| `propose_settings` | A card with settings and an Apply button. Only in the game's chat |
 | `explore_land` | Generate land nobody has been to, and put it on your JourneyMap |
 | `bookmark_recipes` | Send a planned chain to NEI |
 | `show_here` | A model, a flowchart or other markdown, right in the answer. Only in the game's chat |

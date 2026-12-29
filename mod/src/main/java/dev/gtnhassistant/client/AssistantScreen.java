@@ -783,6 +783,10 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
                     y = drawAsk(turn, part, x, wide, y, draw) + GAP;
                     continue;
                 }
+                if (part.view != null && part.view.changes != null) {
+                    y += drawChanges(part, !working, x, wide, y, draw) + GAP;
+                    continue;
+                }
                 if (part.view != null && part.view.closed && !opened.contains(part)) {
                     y += drawClosed(part, x, wide, y, draw) + GAP;
                     continue;
@@ -1106,6 +1110,101 @@ final class AssistantScreen extends GuiScreen implements GuideUiHost, GuiYesNoCa
             fontRendererObj.drawString("This picture can't be read.", x + 7, top, DIM);
         }
         return whole;
+    }
+
+    /**
+     * A card with settings the assistant would change, and the button that does it. After that it has one to take it all
+     * back, and one that measures what it did. @return its height
+     */
+    private int drawChanges(Threads.Part part, boolean isReady, int x, int wide, int y, boolean draw) {
+        if (!draw) return layChanges(part, isReady, x, wide, y, false);
+        int whole = layChanges(part, isReady, x, wide, y, false);
+        if (!visible(y, whole)) return whole;
+        drawRect(x, y, x + wide, y + whole, Skin.LINE);
+        drawRect(x + 1, y + 1, x + wide - 1, y + whole - 1, 0xC0101012);
+        return layChanges(part, isReady, x, wide, y, true);
+    }
+
+    private int layChanges(Threads.Part part, boolean isReady, int x, int wide, int y, boolean draw) {
+        var view = part.view;
+        var tuner = threads.tuner;
+        int top = y, left = x + 7, room = wide - 14;
+        if (draw && visible(y, BAR)) fontRendererObj.drawString(shorten(part.text, room), left, y + 5, TEXT);
+        y += BAR + 2;
+        for (var each : view.changes) {
+            String arrow = " > ";
+            int to = fontRendererObj.getStringWidth(each.to), between = fontRendererObj.getStringWidth(arrow);
+            int from = fontRendererObj.getStringWidth(each.from);
+            // Long names of shader packs don't fit next to each other.
+            boolean fits = fontRendererObj.getStringWidth(each.name) + 10 + from + between + to <= room;
+            if (draw && visible(y, 9)) fontRendererObj.drawString(shorten(each.name, room), left, y, TEXT);
+            if (!fits) y += 10;
+            if (draw && visible(y, 9)) {
+                String was = fits ? each.from : shorten(each.from, Math.max(0, room - 10 - between - to));
+                int at = fits ? left + room - from - between - to : left + 10;
+                fontRendererObj.drawString(was + arrow, at, y, DIM);
+                at += fontRendererObj.getStringWidth(was) + between;
+                fontRendererObj.drawString(shorten(each.to, left + room - at), at, y, Skin.State.LIT.label());
+            }
+            y += 10;
+            if (each.why != null) y = lines(each.why, left, room, y, DIM, draw);
+            y += 5;
+        }
+        var tried = view.tried;
+        if (tried != null && tried.problem != null) y = lines(tried.problem, left, room, y, RED, draw) + 4;
+        if (view.problem != null) y = lines(view.problem, left, room, y, RED, draw) + 4;
+        if (view.stayed != null) y = lines(view.stayed, left, room, y, SOFT, draw) + 4;
+        if (tried != null && !tuner.isApplying(view))
+            y = lines(result(view, tuner), left, room, y, tuner.isMeasuring(view) ? BLUE : SOFT, draw) + 4;
+
+        int at = left;
+        if (tuner.isApplying(view)) at = cardButton(tried == null ? "Applying..." : "Undoing...", at, y, draw, null);
+        else if (tried == null)
+            at = cardButton("Apply", at, y, draw, isReady && !tuner.isBusy() ? () -> tuner.apply(talk, view) : null);
+        else {
+            boolean isFree = !tuner.isBusy();
+            at = cardButton("Undo", at, y, draw, isFree ? () -> tuner.undo(talk, view) : null);
+            if (tuner.isMeasuring(view)) at = cardButton("Stop measuring", at, y, draw, tuner::stopMeasuring);
+            else
+                at = cardButton(
+                        tried.after == null ? "Measure FPS" : "Measure again",
+                        at,
+                        y,
+                        draw,
+                        isFree ? () -> tuner.measure(talk, view) : null);
+        }
+        return y + 16 + INSET - top;
+    }
+
+    /** What's known about how the game runs with a card's settings. */
+    private static String result(Threads.View view, Tuner tuner) {
+        var tried = view.tried;
+        if (tuner.isMeasuring(view)) return "Measuring. Keep the chat open and look at the same place" + dots();
+        if (tried.after == null) return tried.problem == null ? "Applied." : "Applied, as far as it went.";
+        String now = tried.after + " FPS now";
+        // It could go faster than the limit, so the two say nothing about the settings.
+        if (Tuner.isLimited(tried.after, tried.afterLimit)) now += ", which is all your FPS limit allows";
+        return tried.before == null ? now + "." : tried.before + " FPS before, " + now + ".";
+    }
+
+    /** @return where it ends */
+    private int lines(String text, int x, int wide, int y, int color, boolean draw) {
+        for (Object line : fontRendererObj.listFormattedStringToWidth(text, wide)) {
+            if (draw && visible(y, 9)) fontRendererObj.drawString((String) line, x, y, color);
+            y += 10;
+        }
+        return y;
+    }
+
+    /** @param click null when it's off for now. @return where the next one goes */
+    private int cardButton(String label, int x, int y, boolean draw, Runnable click) {
+        int room = fontRendererObj.getStringWidth(label) + 16;
+        if (!draw || !visible(y, 16)) return x + room + 3;
+        boolean over = click != null && buttonInside(x, y, room, 16, false, mouse(), click);
+        var state = click == null ? Skin.State.OFF : over ? Skin.State.LIT : Skin.State.NORMAL;
+        Skin.button(x, y, room, 16, state);
+        fontRendererObj.drawStringWithShadow(label, x + 8, y + 4, state.label());
+        return x + room + 3;
     }
 
     /** A button in the thread, as far as it isn't scrolled out of view. */

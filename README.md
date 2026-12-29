@@ -33,7 +33,7 @@ To update, delete the old jar and put the new one there. Your settings stay. [Mo
 | "Where's the most copper left?" | The veins you've found, how much is left in them and how nice they are to mine |
 | "What should I do next?" | Your open quests, and what you have for them. Click one to open it in the quest book |
 
-It only changes something when you ask: NEI bookmarks, marks on ore veins, the items in your chests, your ServerUtilities homes and loaded chunks, JourneyMap waypoints, and land that you want generated. It never places blocks, makes items, runs commands or teleports you.
+It only changes something when you ask: NEI bookmarks, marks on ore veins, the items in your chests, your ServerUtilities homes and loaded chunks, JourneyMap waypoints, your video settings and shaders, and land that you want generated. It never places blocks, makes items, runs commands or teleports you.
 
 ![A flowchart for four Large Combustion Engines on diesel, from the oil to the power](assets/flowchart.webp)
 

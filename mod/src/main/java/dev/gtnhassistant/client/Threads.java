@@ -65,7 +65,38 @@ public final class Threads {
         String label, about;
     }
 
-    /** Something in the chat besides text. It has one of {@code scene}, {@code markdown}, {@code picture} and {@code ask}. */
+    /** A setting of the game the assistant would change. {@code from} and {@code to} are what the player reads. */
+    static final class Change {
+        String setting, value, name, from, to, why;
+
+        Change() {}
+
+        Change(String setting, String value, String name, String from, String to) {
+            this.setting = setting;
+            this.value = value;
+            this.name = name;
+            this.from = from;
+            this.to = to;
+        }
+    }
+
+    /** What came of a card with settings after the player clicked Apply. */
+    static final class Tried {
+        /** Everything that was set, to put it back. */
+        List<Graphics.Set> sets = List.of();
+        /** When, in milliseconds. */
+        long at;
+        /** Frames a second, with the most there could have been, or 0. Null when nobody knows. */
+        Integer before, after;
+
+        int beforeLimit, afterLimit;
+        String problem;
+    }
+
+    /**
+     * Something in the chat besides text. It has one of {@code scene}, {@code markdown}, {@code picture}, {@code ask} and
+     * {@code changes}.
+     */
     static final class View {
         /** The inside of a {@code <GameScene>}. */
         String scene;
@@ -79,6 +110,12 @@ public final class Threads {
         String picture;
 
         List<Ask> ask;
+        /** Settings to change, with a button for it. Nothing happens before the player clicks that. */
+        List<Change> changes;
+        /** Null until they're applied, and once they're taken back. */
+        Tried tried;
+        /** Why they couldn't be applied or taken back, and what stayed when they were. */
+        String problem, stayed;
         /** The files {@code scene} or {@code markdown} points to, by name. */
         Map<String, String> assets;
 
@@ -96,7 +133,7 @@ public final class Threads {
 
     /**
      * A piece of a reply: markdown, what the assistant did between two of them, or a view with {@code text} as its
-     * title. Never changes.
+     * title. Never changes, except for what the player did with a card of settings.
      */
     static final class Part {
         String kind, text;
@@ -172,6 +209,7 @@ public final class Threads {
     private String ideasFrom;
     private final ConcurrentLinkedQueue<Runnable> arrived = new ConcurrentLinkedQueue<>();
     final Account account = new Account(this);
+    final Tuner tuner = new Tuner(this);
 
     /** @param token the client's own, which shows the server that this is its owner's game */
     Threads(
@@ -221,6 +259,15 @@ public final class Threads {
     static String world() {
         var own = Minecraft.getMinecraft().getIntegratedServer();
         return own == null ? null : own.getFolderName();
+    }
+
+    /** The cards with settings that are applied now, in every world: the settings are the same in all of them. */
+    List<Part> applied() {
+        return talks.stream()
+                .flatMap(talk -> talk.turns.stream())
+                .flatMap(turn -> turn.parts.stream())
+                .filter(part -> part.view != null && part.view.tried != null)
+                .toList();
     }
 
     Talk byId(String id) {
@@ -495,7 +542,9 @@ public final class Threads {
         return folder.resolve(talk.id + ".json");
     }
 
-    private void save(Talk talk) {
+    void save(Talk talk) {
+        // Deleted, while something was still at work on it.
+        if (!talks.contains(talk)) return;
         try {
             Files.createDirectories(folder);
             Path half = folder.resolve(talk.id + ".part");

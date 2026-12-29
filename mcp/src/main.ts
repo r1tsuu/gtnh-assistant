@@ -54,6 +54,7 @@ import { buildRows, drawMultiblock, drawPlan, pictures, type Structure } from '.
 import { findDungeons } from './dungeons.js'
 import { chart, drawLine, turns } from './flowchart.js'
 import { flowsText, linesThrough, roles, together } from './flows.js'
+import { type Change, type Graphics, graphicsText } from './graphics.js'
 import { excerpt, Guides, plain as plainGuide, readGuides } from './guides.js'
 import { type Data, describe, outline, plain, saveFile, saveFiles } from './inspect.js'
 import { Items, ServerBook } from './items.js'
@@ -192,6 +193,7 @@ type View = {
   assets?: Record<string, string>
   picture?: string
   ask?: Question[]
+  /** Settings of the game, with a button to apply them. */ changes?: (Change & { why?: string })[]
 }
 /** The chat has a button for each option. With `many`, the user can pick more than one. */
 type Question = { question: string; options: { label: string; about?: string }[]; many: boolean }
@@ -3404,6 +3406,88 @@ tool(
   },
   true,
 )
+
+tool(
+  'game_settings',
+  "The player's computer, their FPS, and the game's video settings and shaders: what each is at, what it can be, what it costs, and which shader packs are installed. Also what they applied from earlier cards, with the FPS before and after when they measured it. For the best settings for their computer, low FPS, or how the game looks. Needs the client, but works in the menu too.",
+  {
+    find: z
+      .string()
+      .min(1)
+      .max(60)
+      .optional()
+      .describe(
+        "A word to look for in the settings and in all of a shader pack's options, such as water or shadow. Without it, you get every video setting, and of the pack only what its presets change",
+      ),
+    pack: z
+      .string()
+      .optional()
+      .describe("An installed shader pack to read, when it isn't the picked one"),
+  },
+  async ({ find, pack }) =>
+    graphicsText(
+      await needClient(await context()).call<Graphics>('graphics', {
+        ...(find && { find }),
+        ...(pack && { pack }),
+      }),
+      find,
+    ),
+)
+
+if (views)
+  tool(
+    'propose_settings',
+    "Put a card in the chat with settings to change, each with what it's at, what it would be and why, and an Apply button. Nothing changes before the player clicks that, and you can't do it for them. After that the card has Undo and Measure FPS. Call game_settings first, since the names and values have to be right.",
+    {
+      title: z
+        .string()
+        .min(1)
+        .max(50)
+        .describe('What the card is for, in plain words, such as: More FPS with shaders'),
+      changes: z
+        .array(
+          z.object({
+            setting: z
+              .string()
+              .describe(
+                "As game_settings has it, such as General/Render Distance. Shaders/Profile sets everything in one of the pack's presets, and single options next to it win over the preset",
+              ),
+            value: z.string().describe('One of the values it can have'),
+            why: z
+              .string()
+              .max(120)
+              .optional()
+              .describe('In a few plain words, what the player gains or loses by it'),
+          }),
+        )
+        .min(1)
+        .max(20),
+    },
+    async ({ title, changes }) => {
+      const client = needClient(await context())
+      const { changes: checked } = await client.call<{ changes: Change[] }>('graphics/check', {
+        changes: changes.map(({ setting, value }) => ({ setting, value })),
+      })
+      if (!checked.length)
+        return "All of that is set this way already, so there's no card. Tell them."
+      const why = new Map(changes.map((each) => [each.setting.trim().toLowerCase(), each.why]))
+      await show(views, {
+        title,
+        changes: checked.map((change) => {
+          const reason = why.get(change.setting.toLowerCase())
+          return { ...change, ...(reason && { why: reason }) }
+        }),
+      })
+      const left = changes.length - checked.length
+      return [
+        'The card is in the chat now, above what you write next. Nothing has changed yet: they have to click Apply.',
+        `It has ${checked.map(({ name, from, to }) => `${name}: ${from} to ${to}`).join('; ')}`,
+        ...(left > 0
+          ? [`${left} of yours ${left === 1 ? 'was' : 'were'} set that way already`]
+          : []),
+      ].join('\n')
+    },
+  )
 
 /** The most a call takes on, which is 1024x1024 blocks. */
 const MOST_EXPLORED = 4096

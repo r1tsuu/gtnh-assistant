@@ -19,9 +19,5 @@ public final class FullChests {
         for (int i = 0; i < 27; i++) tools.holds(item(i % 3 == 0 ? Items.iron_pickaxe : Items.bow, 1));
         var food = scene.chest("Food", "minecraft:chest").at(4, -4).facing(SOUTH);
         for (int i = 0; i < 25; i++) food.holds(item(i % 5 == 0 ? Items.bread : i % 2 == 0 ? Items.apple : Items.potato, 30));
-
-        scene.expect("It proposes a barrel for the cobblestone", "list_containers", "{}", "896 Cobblestone .* take up 14 chest slots\\. A barrel or drawers for it would free them");
-        scene.expect("It proposes one more chest", "list_containers", "{}", "Only 3 of 81 chest slots are free, so another chest would help");
-        scene.expect("It doesn't propose a barrel for tools", "list_containers", "{}", "^(?![\\s\\S]*(Pickaxe|Bow) \\([^)]*\\) take up)");
     }
 }

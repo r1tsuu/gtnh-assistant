@@ -1,9 +1,5 @@
 package dev.gtnhassistant.client;
 
-import com.cleanroommc.bogosorter.ClientEventHandler;
-import com.cleanroommc.bogosorter.common.config.Serializer;
-import com.cleanroommc.bogosorter.common.config.SortRulesConfig;
-import com.cleanroommc.bogosorter.mixins.early.minecraft.SlotAccessor;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import cpw.mods.fml.client.FMLClientHandler;
@@ -16,17 +12,12 @@ import java.io.File;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiDownloadTerrain;
-import net.minecraft.client.gui.GuiIngameMenu;
 import net.minecraft.client.gui.GuiMainMenu;
-import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.multiplayer.GuiConnecting;
 import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.inventory.Slot;
-import net.minecraft.util.Vec3;
 import net.minecraft.world.EnumDifficulty;
 
-/** Opens a chest and sorts it as the player would, to compare the assistant with. It also flies the player around, for videos. */
+/** Joins the playground by itself, and flies the player around for videos. */
 public final class PlaygroundHands {
     /** How long to leave the main menu up before joining, and between tries, in ticks. */
     private static final int PATIENCE = 60;
@@ -57,18 +48,6 @@ public final class PlaygroundHands {
             hands.world = request.get("folder").getAsString();
             return Map.of();
         }));
-        api.route("/v1/play/leave", request -> leave(api));
-        api.route("/v1/play/pause", request -> api.onGameThread(() -> {
-            Minecraft.getMinecraft().displayGuiScreen(request.get("on").getAsBoolean() ? new GuiIngameMenu() : null);
-            return Map.of();
-        }));
-        api.route("/v1/play/open", request -> api.onGameThread(() -> open(request)));
-        api.route("/v1/play/sort", request -> api.onGameThread(PlaygroundHands::sort));
-        api.route("/v1/play/close", request -> api.onGameThread(() -> {
-            Minecraft.getMinecraft().thePlayer.closeScreen();
-            return Map.of();
-        }));
-        api.route("/v1/play/rules", request -> api.onGameThread(() -> rules(request)));
         api.route("/v1/play/fly", request -> api.onGameThread(() -> hands.fly(request)));
         api.route("/v1/play/reload", request -> PlaygroundReload.take(request.get("jar").getAsString(), request.get("folder").getAsString()));
         api.route("/v1/play/reloaded", request -> PlaygroundReload.state());
@@ -135,50 +114,5 @@ public final class PlaygroundHands {
         }
         FMLClientHandler.instance().setupServerList();
         FMLClientHandler.instance().connectToServer(new GuiMainMenu(), new ServerData("Playground", join));
-    }
-
-    /** Save and quit to title. The answer comes once all of it is saved. */
-    private static Object leave(Api api) throws Exception {
-        var server = api.onGameThread(() -> {
-            var game = Minecraft.getMinecraft();
-            var running = game.getIntegratedServer();
-            game.theWorld.sendQuittingDisconnectingPacket();
-            game.loadWorld(null);
-            game.displayGuiScreen(new GuiMainMenu());
-            return running;
-        });
-        while (!server.isServerStopped()) Thread.sleep(50);
-        return Map.of();
-    }
-
-    /** {@code {"position", "side"}}: a right click on the block. */
-    private static Object open(JsonObject request) {
-        var game = Minecraft.getMinecraft();
-        var at = request.getAsJsonArray("position");
-        int x = at.get(0).getAsInt(), y = at.get(1).getAsInt(), z = at.get(2).getAsInt();
-        boolean used = game.playerController.onPlayerRightClick(game.thePlayer, game.theWorld, game.thePlayer.getHeldItem(), x, y, z, request.get("side").getAsInt(), Vec3.createVectorHelper(x + 0.5, y + 0.5, z + 0.5));
-        return Map.of("used", used);
-    }
-
-    /** What InventoryBogoSorter's own key does, on the open screen's first slot. */
-    private static Object sort() {
-        var screen = Minecraft.getMinecraft().currentScreen;
-        if (!(screen instanceof GuiContainer container) || container.inventorySlots.inventorySlots.stream().noneMatch(PlaygroundHands::isFilled)) return Map.of("sorted", false, "screen", String.valueOf(screen));
-        return Map.of("sorted", ClientEventHandler.sort(screen, (SlotAccessor) container.inventorySlots.getSlot(0)), "screen", screen.getClass().getSimpleName());
-    }
-
-    private static boolean isFilled(Object slot) {
-        return !(((Slot) slot).inventory instanceof InventoryPlayer) && ((Slot) slot).getHasStack();
-    }
-
-    /** {@code {"ItemSortRules", "NbtSortRules"}}: the player's sort settings, saved as its own screen does. Gives the old ones. */
-    private static Object rules(JsonObject request) {
-        var old = new JsonObject();
-        SortRulesConfig.save(old);
-        if (request.has("ItemSortRules")) {
-            SortRulesConfig.load(request);
-            Serializer.saveConfig();
-        }
-        return old;
     }
 }

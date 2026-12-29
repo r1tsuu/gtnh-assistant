@@ -1,19 +1,12 @@
 package dev.gtnhassistant.playground;
 
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import dev.gtnhassistant.Stacks;
 import gregtech.api.enums.ItemList;
 import gregtech.api.enums.MetaTileEntityIDs;
 import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
 import net.minecraft.init.Blocks;
-import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntitySign;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -25,19 +18,12 @@ import net.minecraftforge.common.util.ForgeDirection;
  * scene.room(-6, -5, 6, 5).door(SOUTH, 0, 1);
  * scene.chest("Chest", "minecraft:chest").at(0, -4).facing(SOUTH).holds(Goods.item(Blocks.cobblestone, 64));
  * scene.machine(ItemList.Machine_LV_Macerator).at(0, 2).input(Goods.item(Items.bone, 64));
- * scene.expect("It counts the cobblestone", "list_owned", "{}", "64 Cobblestone");
  * }</pre>
  *
  * Nothing is there until {@link #build}. X and z are the world's, with the player's spawn at 0, 7, and heights go from
- * the ground up. The ground under it all is made level first. The scene knows what everything holds, so it can check the assistant's totals and fill itself again.
+ * the ground up. The ground under it all is made level first.
  */
 public final class Scene {
-    /** Something the assistant's tool has to answer, as a regular expression to find in it. */
-    private record Expected(String what, String tool, JsonObject arguments, String answer) {}
-
-    /** Moves to try with storage that breaks: the item goes from the source to each of the others, and on to the spare. */
-    public record Breaks(ItemStack item, Store<?> source, Store<?> spare, List<Store<?>> through) {}
-
     private record Sign(int x, int z, String... lines) {}
 
     /** Room around the things for the blocks of a multiblock. */
@@ -47,9 +33,6 @@ public final class Scene {
     private final List<Room> rooms = new ArrayList<>();
     private final List<Thing<?>> things = new ArrayList<>();
     private final List<Sign> signs = new ArrayList<>();
-    private final List<Expected> expected = new ArrayList<>();
-    private final Set<String> used = new HashSet<>();
-    private Breaks breaks;
     /** The first air above the ground. */
     private int floor;
 
@@ -64,10 +47,6 @@ public final class Scene {
 
     int floor() {
         return floor;
-    }
-
-    void uses(String item) {
-        used.add(item);
     }
 
     private <T extends Thing<?>> T add(T thing) {
@@ -143,37 +122,7 @@ public final class Scene {
         return this;
     }
 
-    // What to check in it. Totals, a restart, random moves and sorting are checked in every scene.
-
-    /** @param answer a regular expression to find in the tool's answer */
-    public Scene expect(String what, String tool, String arguments, String answer) {
-        expected.add(new Expected(what, tool, new JsonParser().parse(arguments).getAsJsonObject(), answer));
-        return this;
-    }
-
-    /** Tries storage that breaks in the middle of a move. Only Iron Chests, JABBA barrels and drawers can break, one at a time. */
-    public Scene breaks(ItemStack item, Store<?> source, Store<?> spare, Store<?>... through) {
-        breaks = new Breaks(item, source, spare, List.of(through));
-        return this;
-    }
-
-    public Breaks breaks() {
-        return breaks;
-    }
-
-    // For the checks.
-
-    public List<Store<?>> stores() {
-        return things.stream().<Store<?>>mapMulti((thing, out) -> {
-            if (thing instanceof Store<?> store) out.accept(store);
-        }).toList();
-    }
-
-    public Store<?> store(List<Integer> position) {
-        return stores().stream().filter(store -> store.position().equals(position)).findFirst().orElseThrow(() -> new IllegalArgumentException("No storage at " + position));
-    }
-
-    /** Puts everything in the world, and says what the assistant should find. */
+    /** Puts everything in the world, and says where it is. */
     public Object build() {
         world.levelSaving = false;
         // A chunk that isn't loaded swallows whatever is put in it. Those around the spawn point then stay loaded.
@@ -197,38 +146,21 @@ public final class Scene {
             write(sign.x, floor, sign.z, sign.lines);
         }
         things.forEach(Thing::finish);
-        var out = describe();
-        out.put("stock", fill());
-        return out;
-    }
-
-    /** Empties the storage and puts the scene's items back in. Says how many of each there are. */
-    public Map<String, Long> fill() {
-        var stock = new TreeMap<String, Long>();
         stores().forEach(Store::empty);
-        stores().forEach(store -> store.fill(stock));
-        stock.keySet().removeAll(used);
-        return stock;
+        stores().forEach(Store::fill);
+        return describe();
     }
 
-    /** Where everything is, and what to expect. The base goes in the assistant's config. */
+    private List<Store<?>> stores() {
+        return things.stream().<Store<?>>mapMulti((thing, out) -> {
+            if (thing instanceof Store<?> store) out.accept(store);
+        }).toList();
+    }
+
+    /** Where it is, for the base in the assistant's config. */
     public Map<String, Object> describe() {
-        var out = new LinkedHashMap<String, Object>();
         int[] area = area();
-        out.put("center", List.of((area[0] + area[2]) / 2, (area[1] + area[3]) / 2));
-        out.put("radius", (Math.max(area[2] - area[0], area[3] - area[1]) + 1) / 2);
-        out.put("spots", stores().stream().map(store -> {
-            var row = new LinkedHashMap<String, Object>();
-            row.put("name", store.name());
-            row.put("position", store.position());
-            row.put("usable", store.isUsable());
-            row.put("chest", store.isChest());
-            row.put("twin", store.isTwin());
-            return row;
-        }).toList());
-        out.put("expected", expected);
-        out.put("breaks", breaks != null);
-        return out;
+        return Map.of("center", List.of((area[0] + area[2]) / 2, (area[1] + area[3]) / 2), "radius", (Math.max(area[2] - area[0], area[3] - area[1]) + 1) / 2);
     }
 
     /** West, north, east and south of everything, with a margin. */

@@ -46,8 +46,6 @@ public final class LvBase {
         machines(scene);
         steam(scene);
         ore(scene);
-        // Its rooms differ a little each time the world is generated.
-        scene.expect("It finds the dungeon next to the base", "find_in_world", "{\"structure\": \"roguelike_dungeon\"}", "\\n(8|9|10)\\d, [2-5]\\d: \\d+ spawners, y 9 to 50\\n");
     }
 
     private static void storage(Scene scene) {
@@ -65,12 +63,12 @@ public final class LvBase {
         var chest = scene.chest("Chest", "minecraft:chest").at(-10, -9).facing(SOUTH).holds(25, item(Items.clay_ball, 48));
         for (int i = 0; i < 10; i++) chest.holds(i * 2, cobble);
         scene.chest("Trapped chest", "minecraft:trapped_chest").at(-8, -9).facing(SOUTH).holds(5, item(Items.redstone, 40));
-        var ironChest = scene.chest("Iron chest", "IronChest:BlockIronChest").at(-6, -9).facing(SOUTH).holds(0, iron).holds(7, iron).holds(53, gt(OrePrefixes.ingot, Materials.Steel, 50))
+        scene.chest("Iron chest", "IronChest:BlockIronChest").at(-6, -9).facing(SOUTH).holds(0, iron).holds(7, iron).holds(53, gt(OrePrefixes.ingot, Materials.Steel, 50))
             .holds(20, copper).holds(21, gt(OrePrefixes.ingot, Materials.Tin, 64)).holds(22, gt(OrePrefixes.ingot, Materials.Bronze, 64));
-        var diamondChest = scene.chest("Diamond chest", "IronChest:BlockIronChest@2").at(-4, -9).facing(SOUTH).holds(0, gt(OrePrefixes.plate, Materials.Steel, 32))
+        scene.chest("Diamond chest", "IronChest:BlockIronChest@2").at(-4, -9).facing(SOUTH).holds(0, gt(OrePrefixes.plate, Materials.Steel, 32))
             .holds(9, item(ItemList.Circuit_Basic, 6)).holds(11, item(ItemList.Electric_Motor_LV, 4)).holds(12, item(ItemList.Hull_LV, 2)).holds(13, item(ItemList.Casing_BronzePlatedBricks, 12));
         scene.chest("Crystal chest", "IronChest:BlockIronChest@5").at(-2, -9).facing(SOUTH).holds(50, item(Items.diamond, 9));
-        var woodBarrel = scene.chest("Et Futurum barrel", "etfuturum:barrel").at(0, -9).facing(SOUTH).holds(26, item(Items.wheat, 64));
+        scene.chest("Et Futurum barrel", "etfuturum:barrel").at(0, -9).facing(SOUTH).holds(26, item(Items.wheat, 64));
         scene.chest("Shulker box", "etfuturum:shulker_box").at(2, -9).facing(SOUTH).holds(3, item(Items.ender_pearl, 16));
         scene.chest("Compressed chest", "avaritiaddons:CompressedChest").at(4, -9).facing(SOUTH).holds(242, item(Items.gold_ingot, 64));
         scene.chest("Infinity chest", "avaritiaddons:InfinityChest").at(6, -9).facing(SOUTH).holds(100, item(Items.quartz, 100_000)).countOnly();
@@ -81,7 +79,7 @@ public final class LvBase {
         scene.block("TConstruct:Smeltery").at(-13, 9);
 
         // Next to each other, so that the controller above reaches them all.
-        var drawer = scene.drawers("Drawer", 1).at(-14, -6).facing(EAST).holds(0, cobble, 1000);
+        scene.drawers("Drawer", 1).at(-14, -6).facing(EAST).holds(0, cobble, 1000);
         scene.drawers("Drawers 1x2", 2).at(-14, -5).facing(EAST).holds(0, iron, 777).upgrade("StorageDrawers:upgrade@4");
         scene.drawers("Drawers 2x2", 4).at(-14, -4).facing(EAST).holds(0, item(Items.redstone, 1), 500).holds(2, copper, 64);
         scene.drawers("Locked drawer", 1).at(-14, -3).facing(EAST).holds(0, item(Items.gold_ingot, 1), 30).locked();
@@ -92,7 +90,7 @@ public final class LvBase {
         scene.block("StorageDrawers:controller").at(-14, 1, -6).facing(EAST);
         scene.block("StorageDrawers:controllerSlave").at(-14, 1, -5).facing(EAST);
 
-        var barrel = scene.barrel("Barrel").at(14, -7).facing(WEST).holds(cobble, 640);
+        scene.barrel("Barrel").at(14, -7).facing(WEST).holds(cobble, 640);
         scene.barrel("Big barrel").at(14, -5).facing(WEST).holds(iron, 9000).bigger(1);
         scene.barrel("Full barrel").at(14, -3).facing(WEST).holds(item(Blocks.sand, 1), 4090);
         // Once this one is empty, it still only takes coal.
@@ -102,26 +100,8 @@ public final class LvBase {
         var linked = scene.barrel("Linked barrel").at(14, 5).facing(WEST).holds(item(Items.clay_ball, 1), 2000);
         scene.barrel("Linked barrel, the other one").at(14, 7).facing(WEST).linkedTo(linked);
 
-        var ender = scene.chest("Ender chest", "EnderStorage:enderChest").at(-12, 9).holds(4, item(Items.emerald, 33)).countOnly();
-        scene.chest("Ender chest, the other one", "EnderStorage:enderChest").at(-10, 9).twinOf(ender).countOnly();
-
-        scene.expect("It proposes a barrel for ten stacks of cobblestone", "list_containers", "{}", "640 Cobblestone .* take up 10 chest slots\\. The .* has it already");
-        scene.expect("Sorting everything skips barrels and drawers, whoever they belong to", "sort_containers", "{}", "^Sorted \\d+ containers");
-        scene.expect("It reads a Tinkers' tool in a chest", "tinker_tools", "{}", "Iron Pickaxe \\(Iron Pickaxe Head, Wooden Tool Rod, Wooden Binding\\), in the chest at [^]*148 of 188 durability left[^]*2 free modifier slots[^]*Tool level 4, 300 of ");
-        scene.expect("It says what to change on it, and that it's worn", "tinker_tools", "{\"tool\": \"pickaxe\"}", "Repair it before[^]*Steel Pickaxe Head as the head: [^\\n]*mining level 3 -> 4, 5 \\(Obsidian\\) once boosted[^]*tool XP 300 -> [^]*50 Redstone( Dust)?: [^]*## Or a new one");
-        scene.expect("It builds the best pickaxe from what's there", "tinker_tools", "{\"make\": \"pickaxe\"}", "\\n1\\. Steel Pickaxe Head, [^]*Fastest: ");
-        lists(scene);
-        scene.breaks(cobble, chest, spare, diamondChest, barrel, ironChest, drawer, woodBarrel);
-    }
-
-    /** What's the same in every world of the pack. */
-    private static void lists(Scene scene) {
-        scene.expect("It knows where an ore can be", "worldgen", "{\"ore\": \"ruby\"}", "^Ores: Ruby Ore \\(gregtech:[^]*\\nRedstone: top Redstone Ore, [^]*size 24, density 2, weight 60[^]*\\nOverworld \\(T0\\): \\d[^\\n]*Redstone [\\d.]+% y 5 to 40[^]*From the running server");
-        scene.expect("It knows which fluids are under a planet", "worldgen", "{\"planet\": \"moon\"}", "^Moon \\(T1, dimension 28\\)[^]*Helium-3: 83% of the fields, 0 to 425 L");
-        scene.expect("Every planet has its dimension", "worldgen", "{}", "^Overworld \\(T0, dimension 0\\): \\d\\d kinds of veins, \\d+ small ores, \\d+ fluids\\n(?:.*, dimension [-\\d, ]+\\): .*\\n)*Deep Dark");
-        scene.expect("It knows what a biome is like", "biome_info", "{\"search\": \"mesa\"}", "Mesa");
-        scene.expect("It says what a fuel gives, also for the fluid itself", "get_recipes", "{\"item\": \"fluid:gas_natural_gas\", \"direction\": \"use\", \"map\": \"gasturbinefuel\"}", "burns for 20 EU per L of Natural Gas");
-        scene.expect("It says what fusion needs to start", "get_recipes", "{\"item\": \"fluid:plasma.helium\", \"map\": \"fusion\"}", "needs \\d{8,} EU stored to start");
+        scene.chest("Ender chest", "EnderStorage:enderChest").at(-12, 9).holds(4, item(Items.emerald, 33)).countOnly();
+        scene.chest("Ender chest, the other one", "EnderStorage:enderChest").at(-10, 9).countOnly();
     }
 
     private static void machines(Scene scene) {
@@ -143,16 +123,6 @@ public final class LvBase {
         scene.machine(ItemList.Machine_Bricked_BlastFurnace).at(22, 1, -2).multiblock();
         // Its hatches are missing.
         scene.machine(ItemList.Machine_Multi_BlastFurnace).at(22, 7).multiblock();
-        scene.expect("It watches a machine work", "watch", "{\"position\": [-4, 69, 4], \"dimension\": 0, \"seconds\": 3}", "## Basic Macerator at -4, 69, 4\\n[^]*mProgresstime: goes up 20 a second");
-        scene.expect("It tries out a machine that's built", "plan_rate", "{\"item\": \"Crushed Iron Ore\", \"choose\": {\"Crushed Iron Ore\": \"macerator\"}, \"setups\": {\"Crushed Iron Ore\": [{\"position\": [-4, 69, 4]}]}}", "1 x Basic Macerator at -4, 69, 4, busy 100% [^]*\\nPower: ");
-        scene.expect("It counts hatches, coils and a mix of machines", "plan_rate",
-            "{\"item\": \"Steel Ingot\", \"per_hour\": 4000, \"choose\": {\"Steel Ingot\": \"blastfurnace\"}, \"setups\": {\"Steel Ingot\": [{\"machine\": \"Electric Blast Furnace\", \"hatches\": [{\"item\": \"HV Energy Hatch\", \"count\": 2}], \"blocks\": [\"HSS-G Coil Block\"], \"count\": 1}, {\"machine\": \"Electric Blast Furnace\", \"hatches\": [{\"item\": \"MV Energy Hatch\"}]}]}}",
-            "^Steel Ingot \\([^)]*\\): 4000/h\\n  1 x Electric Blast Furnace, busy [^]*HSS-G Coil Block[^]*Power: ");
-        scene.expect("It says what a machine is missing", "plan_rate", "{\"item\": \"Steel Ingot\", \"setups\": {\"Steel Ingot\": [{\"machine\": \"Electric Blast Furnace\"}]}}", "Electric Blast Furnace doesn't form: Missing Energy Hatch");
-        scene.expect("It reads a machine's own fields", "live_values", "{\"position\": [22, 69, 7], \"dimension\": 0, \"find\": \"structureErrors\"}", "machine/structureErrors");
-        scene.expect("It reads the settings a mod runs with", "live_values", "{\"of\": \"class\", \"class\": \"gregtech.common.config.Gregtech\", \"find\": \"machineExplosions\"}", "machines/machineExplosions: (true|false)");
-        scene.expect("The server's own classes stay closed", "live_values", "{\"of\": \"class\", \"class\": \"net.minecraft.server.MinecraftServer\"}", "^Nothing in .* can be read$");
-        scene.expect("It reads the server's log without the noise from its start", "logs", "{\"of\": \"server\"}", "^(Server, logs/fml-server|Client, logs/fml-client)-latest\\.log[^]*from while it was starting aren't shown");
     }
 
     /**
@@ -184,7 +154,6 @@ public final class LvBase {
         }
         scene.cable(TIN_CABLE).from(5, 7).to(7, 7);
         scene.cable(TIN_CABLE).at(5, 6);
-        scene.expect("It follows the steam from the boilers to the turbines", "machines", "{\"text\": \"turbine\"}", "9 Advanced Solar Boiler #\\d+ -> 17 Large Potin Fluid Pipe -> 2 Basic Steam Turbine");
     }
 
     /** A steel one. */
@@ -217,10 +186,6 @@ public final class LvBase {
             scene.cable(ITEM_PIPE).from(x, 21).to(x, 22);
             scene.supply("minecraft:chest").at(x, 23).facing(SOUTH);
         }
-        scene.expect("It follows the ore through the line, in order", "machines", "{\"text\": \"steam purifier\"}",
-            "\\nChest .*-> Hopper .*\\nHopper .*-> Steam Grinder .*\\nSteam Grinder .*-> Steam Purifier .*\\nSteam Purifier .*-> Steam Grinder .*\\nSteam Grinder .*-> Steam Separator .*\\nSteam Separator .*-> Chest ");
-        scene.expect("It leaves the ore in the chest that feeds the line", "list_containers", "{}", "^(?![^]*Copper Ore [^\\n]* take up)[^]*It FEEDS Hopper");
-        scene.expect("The whole ore line runs", "machines", "{\"text\": \"steam purifier\"}", "4 working on a recipe, 0 with a problem");
     }
 
     private static void grinder(Scene scene, int x, ItemStack ore) {

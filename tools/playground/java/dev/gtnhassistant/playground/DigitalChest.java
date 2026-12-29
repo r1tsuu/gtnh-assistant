@@ -2,7 +2,6 @@ package dev.gtnhassistant.playground;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.common.tileentities.storage.MTEDigitalChestBase;
-import java.util.Map;
 import net.minecraft.item.ItemStack;
 
 /** GregTech's super and quantum chests. The assistant only counts them. */
@@ -32,10 +31,9 @@ public final class DigitalChest extends Store<DigitalChest> {
     }
 
     @Override
-    void fill(Map<String, Long> stock) {
+    void fill() {
         if (item == null) return;
         chest().setItemStack(item.copy());
         chest().setItemCount(count);
-        count(stock, item, count);
     }
 }

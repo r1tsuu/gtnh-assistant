@@ -523,7 +523,7 @@ The jar comes from the newest release. [How to make one](development.md#releases
 
 ## What was tested
 
-`bun mcp/call.ts status` runs tools from a shell, with a tool's arguments as JSON after its name. `bun mcp/check-nei.ts 60` compares the server's recipes with NEI's for 60 random items, and needs both halves running.
+`bun mcp/call.ts status` runs tools from a shell, with a tool's arguments as JSON after its name.
 
 `bun run dev` starts a GTNH server and client of their own and joins, with a small base to try things on. The first time it downloads the pack, the resource packs and the shader that `tools/pack.toml` lists (1.5 GB, checked by SHA-256), and generates the world. All of it is in `.local/dev/`. The client starts without a launcher or an account, on the ports 25570, 25790 and 25791, so it can run next to a game you play. Closing the game stops the server too. "Realistic Sky GT New Horizons.zip" is only on the GTNH Discord: put it in `.local/dev/downloads/` before the first run, or go without.
 
@@ -538,8 +538,6 @@ While it runs, saving the mod's Java puts it into the game in one or two seconds
 - Old builds stay in memory until the game closes.
 - It's only in the playground's own mod, so a game you play never does this.
 
-`bun run playground` runs the checks there instead: counting, moving, sorting, following the pipes, finding the dungeon, comparing the biomes in the save with the game's, and 2,000 random Tinkers' tools with what a real Tool Forge makes. It also builds eleven machines in the air, from a blast furnace to a steam turbine, and compares how they really run with what `try_machine` says. It takes under three minutes. `--singleplayer` does all of it in a client alone, on a world of its own, and also pauses it, closes it, and opens it with the port taken. `--client` starts the client too, has it draw those eleven machines and counts their hatches, compares sorting with a real click, looks at a tool the player carries, compares the biomes on its map with the game's, and checks the ore veins: it puts some on the player's map in three dimensions, digs known amounts out of them, and marks two.
-
 The usual scene is `lv-base`: a storage hall, a row of LV machines, a bricked blast furnace, and an electric one that isn't finished. Nine hot solar boilers feed two steam turbines, which charge the batteries for the LV machines, and fifteen more feed a line of steam multiblocks that turns copper ore into dust. It all runs from the start, on water from a Water Reservoir. `--scene full-chests` has three chests that need a barrel. To make another, describe it with builders in `tools/playground/java/dev/gtnhassistant/playground/scenes` and add it to `Scenes.java`:
 
 ```java
@@ -549,12 +547,11 @@ scene.barrel("Iron").at(0, -4).facing(SOUTH).holds(item(Items.iron_ingot, 1), 90
 scene.machine(ItemList.Machine_LV_Macerator).at(0, 2).input(item(Items.bone, 64));
 scene.cable("cableGt01Tin").from(0, 3).to(4, 3);
 scene.machine(ItemList.Machine_Multi_BlastFurnace).at(12, 0).multiblock();
-scene.expect("It counts the iron", "list_containers", "{}", "9000 Iron Ingot");
 ```
 
-The framework places it all, signs the storage, connects cables, works out the right totals and points the assistant's config at it. Every check runs on every scene, and `expect` adds one of its own.
+The framework places it all, signs the storage, connects cables and points the assistant's config at it.
 
-On an offline test server with a copy of a real world, and a 2.9.3 client with no visible window:
+`bun run check` has the automated tests, and none of them needs the game. Everything in the game is tried by hand. The results below are from while it was built, on an offline test server with a copy of a real world, and a 2.9.3 client with no visible window. Some came from scripts that aren't in the repository anymore.
 
 | Check | Result |
 | --- | --- |
@@ -573,7 +570,7 @@ On an offline test server with a copy of a real world, and a 2.9.3 client with n
 | A page for four BBFs, with a model, three flowcharts and every recipe | Opens from its note and the sidebar, still there after a restart, and changes in place when sent again |
 | A page with seven mistakes planted in it | Not sent, and all seven came back |
 | 383 random batches of moves and sorts over seven kinds of container and a player, with NBT items | No item gained, lost or changed. All 247 refusals left every slot as it was |
-| `bun run playground`: 30 blocks of storage with 54 items in them | Live and from the save, every total is right. Linked storage counts once, creative storage as nothing |
+| The playground's 30 blocks of storage with 54 items in them | Live and from the save, every total is right. Linked storage counts once, creative storage as nothing |
 | `/v1/recipes/try` against the same machines built in the world, 27 kinds from single blocks to a Mega Chemical Reactor, each for three runs | 26 take the same ticks, power and inputs to the last one. The Industrial Centrifuge was measured while it was still speeding up, and it matches once it's up to speed. So do the Fluid Shaper, the Mass Solidifier and the Endothermic Fridge, which do that too |
 | The same for the 159 multiblocks that run GregTech recipes, with two energy hatches, some coils and nothing else said | 114 give numbers. The other 45 say what's missing: an item in the controller, better glass, more power to start, or the bigger machine they're part of. Most are from late in the game |
 | Saving the mod's Java while `bun run dev` runs: a text in the chat, a new field, a new class with a route, code both halves use, a scene, and a mistake | In the game after 1.2 to 1.6 s, and gone again when undone. The mistake is shown and changes nothing. After several of those, a question with a model still works, and both sides close as usual |

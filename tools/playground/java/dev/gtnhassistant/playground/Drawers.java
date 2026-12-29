@@ -4,7 +4,6 @@ import com.jaquadro.minecraft.storagedrawers.api.storage.attribute.LockAttribute
 import com.jaquadro.minecraft.storagedrawers.block.tile.TileEntityDrawers;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 import net.minecraft.item.ItemStack;
@@ -17,7 +16,7 @@ public final class Drawers extends Store<Drawers> {
 
     private final TreeMap<Integer, Held> items = new TreeMap<>();
     private final List<String> upgrades = new ArrayList<>();
-    private boolean isLocked, isCreative;
+    private boolean isLocked;
     private UUID owner;
 
     Drawers(Scene scene, String name, int drawers) {
@@ -46,7 +45,6 @@ public final class Drawers extends Store<Drawers> {
 
     /** Its items never end, so they count as nothing. */
     public Drawers creative() {
-        isCreative = true;
         return upgrade("StorageDrawers:upgradeCreative@1").countOnly();
     }
 
@@ -78,7 +76,7 @@ public final class Drawers extends Store<Drawers> {
     }
 
     @Override
-    void fill(Map<String, Long> stock) {
+    void fill() {
         items.forEach((index, held) -> {
             var drawer = drawers().getDrawer(index);
             int count = held.count;
@@ -87,7 +85,6 @@ public final class Drawers extends Store<Drawers> {
                 count = drawer.getMaxCapacity(held.item);
             }
             drawer.setStoredItem(held.item, count);
-            if (!isCreative) count(stock, held.item, count);
         });
         if (isLocked) for (LockAttribute lock : LockAttribute.values()) drawers().setLocked(lock, true);
     }

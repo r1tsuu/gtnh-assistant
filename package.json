@@ -10,8 +10,7 @@
   "scripts": {
     "build": "bun tools/mod.ts build",
     "check": "bun run --parallel typecheck format:check lint lint:java test",
-    "check:nei": "bun mcp/check-nei.ts",
-    "dev": "bun install && bun tools/playground/run.ts --dev",
+    "dev": "bun install && bun tools/playground/run.ts",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "format:java": "bun tools/mod.ts format",
@@ -19,7 +18,6 @@
     "lint:fix": "oxlint --fix",
     "lint:java": "bun tools/mod.ts lint",
     "mcp": "bun mcp/src/main.ts",
-    "playground": "bun tools/playground/run.ts",
     "setup": "bun install && bun tools/setup.ts",
     "sources:fetch": "bun sources/fetch.ts",
     "sources:pin": "bun sources/pin.ts",

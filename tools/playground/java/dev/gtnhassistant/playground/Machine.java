@@ -30,10 +30,9 @@ public final class Machine extends Thing<Machine> {
         super(scene, key);
     }
 
-    /** Work for it. It gets used up, so the item is left out of the scene's totals. */
+    /** Work for it. */
     public Machine input(ItemStack stack) {
         inputs.add(stack);
-        scene.uses(Stacks.key(stack));
         return this;
     }
 
@@ -58,7 +57,6 @@ public final class Machine extends Thing<Machine> {
 
     private Machine hatch(String key, int east, int up, int south, ForgeDirection side, ItemStack... holds) {
         hatches.add(new Hatch(key, east, up, south, side, holds));
-        for (ItemStack each : holds) scene.uses(Stacks.key(each));
         return this;
     }
 

@@ -1,6 +1,5 @@
 package dev.gtnhassistant.playground;
 
-import java.util.Map;
 import mcp.mobius.betterbarrels.bspace.BSpaceStorageHandler;
 import mcp.mobius.betterbarrels.common.blocks.TileEntityBarrel;
 import mcp.mobius.betterbarrels.common.items.upgrades.UpgradeCore;
@@ -55,16 +54,6 @@ public final class Barrel extends Store<Barrel> {
         return this;
     }
 
-    @Override
-    public boolean isTwin() {
-        return other != null;
-    }
-
-    @Override
-    public Store<?> main() {
-        return other == null ? this : other;
-    }
-
     private TileEntityBarrel barrel() {
         return (TileEntityBarrel) tile();
     }
@@ -105,10 +94,9 @@ public final class Barrel extends Store<Barrel> {
     }
 
     @Override
-    void fill(Map<String, Long> stock) {
+    void fill() {
         if (item == null) return;
         barrel().setStoredItemType(item, count);
         if (isLocked) barrel().getStorage().setGhosting(true);
-        if (!isCreative) count(stock, item, count);
     }
 }

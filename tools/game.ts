@@ -191,14 +191,12 @@ function gameDirs(pack: Pack): Game {
 }
 
 /** Both folders, made the first time. */
-export async function game(jdk: string, withClient: boolean): Promise<Game> {
+export async function game(jdk: string): Promise<Game> {
   const pack = Bun.TOML.parse(await Bun.file(join(import.meta.dir, 'pack.toml')).text()) as Pack
   const dirs = gameDirs(pack)
   const jar = join(jdk, 'bin', 'jar')
   if (!(await readdir(dirs.server).catch(() => [])).length) {
-    console.log(
-      `Getting GTNH ${pack.version}. The first time downloads about ${withClient ? '1.5 GB' : '600 MB'}`,
-    )
+    console.log(`Getting GTNH ${pack.version}. The first time downloads about 1.5 GB`)
     if (
       !confirm(
         "Minecraft's server only runs once you agree to its EULA, at https://www.minecraft.net/eula. Do you?",
@@ -206,16 +204,13 @@ export async function game(jdk: string, withClient: boolean): Promise<Game> {
     )
       throw new Error("Then there's no server to start")
     await Promise.all(
-      [
-        pack.server,
-        ...(withClient ? [pack.client, ...pack.mods, ...pack.resourcepacks, pack.shader] : []),
-      ]
+      [pack.server, pack.client, ...pack.mods, ...pack.resourcepacks, pack.shader]
         .filter((file) => file.url)
         .map(cached),
     )
   }
   await makeServer(pack, dirs.server, jar)
-  if (withClient) await makeClient(pack, dirs.instance, jar)
+  await makeClient(pack, dirs.instance, jar)
   return dirs
 }
 

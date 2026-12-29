@@ -6,6 +6,7 @@ import dev.gtnhassistant.GtnhAssistant;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.gui.GuiScreen;
 
 /**
  * The player's Claude account and what the chat used, as the server half tells it. Setting everything up the first time
@@ -90,6 +91,7 @@ final class Account {
     private String error, usageError;
     private URI link;
     private boolean unopened;
+    private long copied;
     private Thread work;
     /** Something the screen reacts to once. */
     private boolean needed, ready;
@@ -194,6 +196,18 @@ final class Account {
         doing = null;
         progress = null;
         link = null;
+    }
+
+    /** For when no page shows up. A launcher's sandbox hands the link to the desktop, and never hears whether it opened. */
+    void copyLink() {
+        if (link == null) return;
+        GuiScreen.setClipboardString(link.toString());
+        copied = System.currentTimeMillis();
+    }
+
+    /** For a moment after that. */
+    boolean isCopied() {
+        return System.currentTimeMillis() - copied < 2000;
     }
 
     void openLink() {

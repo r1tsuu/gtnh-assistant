@@ -68,7 +68,7 @@ final class SettingsPanel extends Panel {
             y = text(
                             account.unopened()
                                     ? "The browser didn't open. The link is copied, so you can paste it there."
-                                    : "Sign in on the page in your browser, then come back here.",
+                                    : "Sign in on the page in your browser, then come back here. If no page opened, copy the link and paste it there.",
                             x,
                             wide,
                             y + LINE + 4,
@@ -78,6 +78,7 @@ final class SettingsPanel extends Panel {
             return buttons(
                     List.of(
                             new Choice("Open the page again", false, account::openLink),
+                            new Choice(account.isCopied() ? "Copied" : "Copy the link", false, account::copyLink),
                             new Choice("Cancel", false, account::cancel)),
                     x,
                     wide,

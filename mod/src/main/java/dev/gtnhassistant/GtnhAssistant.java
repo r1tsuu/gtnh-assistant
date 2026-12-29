@@ -27,7 +27,7 @@ import org.apache.logging.log4j.Logger;
 @Mod(
         modid = GtnhAssistant.ID,
         name = "GTNH Assistant",
-        version = "0.1.0",
+        version = Tags.VERSION,
         dependencies = "required-after:gregtech;after:NotEnoughItems;after:betterquesting;after:IC2",
         acceptableRemoteVersions = "*")
 public final class GtnhAssistant {

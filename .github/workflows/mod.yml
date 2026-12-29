@@ -1,6 +1,7 @@
-# Builds the mod and puts the jar in the `latest` release, which is the one people download. It only runs when somebody
-# starts it: on the Actions page, or with `gh workflow run mod.yml`.
-# The same jar is there under git's hash of `mod/` too, where `bun run setup` looks for the one that fits a checkout.
+# Makes a release of the version in mod/build.gradle. It only runs when somebody starts it: on the Actions page, or with
+# `gh workflow run mod.yml`.
+# The jar is in there twice. The one with git's hash of `mod/` in its name is for `bun run setup`, which looks for the one
+# that fits a checkout.
 name: Mod
 
 on:
@@ -14,12 +15,25 @@ concurrency: mod
 jobs:
   jar:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # For the tags, and the commits since the last one.
+          fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
+      - name: Version
+        run: |
+          tag="v$(bun tools/mod.ts version)"
+          if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+            echo "::error::$tag is already out. Raise the version in mod/build.gradle first"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_ENV"
       - name: Build
         run: |
           jar=$(bun tools/mod.ts build | tail -1)
@@ -27,9 +41,12 @@ jobs:
           cp "$jar" out/gtnh-assistant.jar
           cp "$jar" "out/gtnh-assistant-$(git rev-parse HEAD:mod).jar"
       - name: Release
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view latest > /dev/null 2>&1 ||
-            gh release create latest --title 'Latest build' --notes 'The mod, built from main. Put gtnh-assistant.jar in the mods folder of the client, and of the server if you play on one. The other jars are for bun run setup.'
-          gh release upload latest out/*.jar --clobber
+          {
+            echo 'Put `gtnh-assistant.jar` in the `mods` folder of your client, and of the server if you play on your own. The other jar is the same one, for `bun run setup`.'
+            if last=$(git describe --tags --abbrev=0 --match 'v*' 2> /dev/null); then
+              printf '\n## Since %s\n\n' "$last"
+              git log --no-merges --format='- %s' "$last..HEAD"
+            fi
+          } > notes.md
+          gh release create "$tag" out/*.jar --target "$GITHUB_SHA" --title "$tag" --notes-file notes.md --latest

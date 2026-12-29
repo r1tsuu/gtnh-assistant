@@ -13,11 +13,9 @@ import { sha256 } from '../sources/decompile.js'
 import { fetchLog, startFetching } from '../sources/fetch.js'
 import { exists } from '../sources/pins.js'
 import { findGames, type Game, gameFolder, isRunning, Problem } from './games.js'
-import { modJar } from './mod.js'
+import { modJar, NAME, OUR_JAR } from './mod.js'
 
 /** As the release has it. An older one has its version in the name. */
-const NAME = 'gtnh-assistant.jar'
-const OUR_JAR = /^gtnh-assistant(-[\d.]+)?\.jar$/
 
 /** A Forge config with `key` in its `chat` block set to `value`, and the rest as it was. */
 export function withChatSetting(text: string, key: string, value: string): string {

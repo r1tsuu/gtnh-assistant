@@ -2,10 +2,12 @@
 //
 //   bun tools/mod.ts build    gives the jar's path
 //   bun tools/mod.ts format   Spotless, with palantir-java-format
+//   bun tools/mod.ts version  what a release of it is called
 //   bun tools/mod.ts lint     Error Prone and Checkstyle, and whether it's formatted
 import { $ } from 'bun'
 import { rename } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import { version } from '../mcp/src/config.js'
 import { jdk } from './jdk.js'
 
 const mod = join(import.meta.dir, '..', 'mod')
@@ -15,12 +17,17 @@ const gradle = async (...args: string[]) =>
     .cwd(mod)
     .env({ ...process.env, JAVA_HOME: await jdk() })
 
-/** `.github/workflows/mod.yml` puts a jar here for each version of `mod/`, named after git's hash of the folder. */
-const RELEASED = 'https://github.com/r1tsuu/gtnh-assistant/releases/download/latest'
-const nameOf = async () => {
-  const version = /^version = '([\d.]+)'/m.exec(await Bun.file(join(mod, 'build.gradle')).text())
-  return `gtnh-assistant-${version![1]}.jar`
-}
+/** `.github/workflows/mod.yml` puts a jar in each release that's named after git's hash of `mod/`. */
+const released = () => `https://github.com/r1tsuu/gtnh-assistant/releases/download/v${version()}`
+
+/** Where Gradle puts the jar. */
+export const built = () => join(mod, 'build', 'libs', `gtnh-assistant-${version()}.jar`)
+
+/** What it's called in a `mods` folder. */
+export const NAME = 'gtnh-assistant.jar'
+
+/** That, or with a version. */
+export const OUR_JAR = /^gtnh-assistant(-\d[\w.-]*)?\.jar$/
 
 /** Git's hash of `mod/`, or nothing when it has changes or this isn't a checkout. */
 async function treeOf(): Promise<string | undefined> {
@@ -35,15 +42,15 @@ async function treeOf(): Promise<string | undefined> {
 
 /** The jar for this checkout's `mod/`: the one GitHub built from the same files, or else one built here. */
 export async function modJar(
-  released = RELEASED,
+  from = released(),
   kept = join(mod, '..', '.local', 'jars'),
-  version = treeOf,
+  hash = treeOf,
 ): Promise<string> {
-  const tree = await version()
+  const tree = await hash()
   if (tree) {
     const jar = join(kept, `gtnh-assistant-${tree}.jar`)
     if (await Bun.file(jar).exists()) return jar
-    const response = await fetch(`${released}/${basename(jar)}`).catch(() => undefined)
+    const response = await fetch(`${from}/${basename(jar)}`).catch(() => undefined)
     if (response?.ok) {
       const part = `${jar}.part`
       await Bun.write(part, await response.bytes())
@@ -60,14 +67,15 @@ export async function modJar(
 /** The jar, built from what's in `mod/` now. */
 export async function buildMod(): Promise<string> {
   await gradle('build', '--no-daemon')
-  return join(mod, 'build', 'libs', await nameOf())
+  return built()
 }
 
 if (import.meta.main) {
   const [what] = process.argv.slice(2)
   if (what === 'build') console.log(await buildMod())
+  else if (what === 'version') console.log(version())
   else if (what === 'format') await gradle('spotlessApply')
   else if (what === 'lint')
     await gradle('spotlessCheck', 'compileJava', 'checkstyleMain', '-Plint', '--continue')
-  else throw new Error('Usage: bun tools/mod.ts build|format|lint')
+  else throw new Error('Usage: bun tools/mod.ts build|format|lint|version')
 }

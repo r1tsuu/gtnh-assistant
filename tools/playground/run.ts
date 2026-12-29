@@ -30,6 +30,7 @@ import { World } from '../../mcp/src/world.js'
 import { game, once, PLAYER, PORT, PORTS, startClient, withLines } from '../game.js'
 import { isRunning } from '../games.js'
 import { jdk } from '../jdk.js'
+import { built, NAME, OUR_JAR } from '../mod.js'
 
 const WORLD = 'GTNHAssistantPlayground'
 const MOD = 'gtnh-assistant-playground.jar'
@@ -87,7 +88,7 @@ const same = (a: unknown, b: unknown) => Bun.deepEquals(a, b)
 
 const copy = join(here, 'mod')
 /** Both mods in one, which is how a new build gets into a running game. */
-const together = join(copy, 'build/libs/gtnh-assistant-0.1.0.jar')
+const together = join(copy, 'build/libs', basename(built()))
 
 /** Builds the mod along with the playground's classes, which use its insides. */
 async function buildTogether(task: string) {
@@ -134,16 +135,17 @@ async function buildMods() {
   await $`${join(home, 'bin', 'jar')} cf ${jar} ${mine}`.cwd(classes)
 }
 
-const main = join(root, 'mod/build/libs/gtnh-assistant-0.1.0.jar')
-
 /** Puts both mods in, and the world's settings. Says whether the world has to be built. */
 async function install(): Promise<boolean> {
   for (const dir of [dirs.server, ...(withClient ? [dirs.client] : [])]) {
+    const mods = join(dir, 'mods')
+    for (const old of (await readdir(mods)).filter((name) => OUR_JAR.test(name)))
+      await rm(join(mods, old))
     for (const [from, name] of [
-      [main, 'gtnh-assistant-0.1.0.jar'],
+      [built(), NAME],
       [join(here, MOD), MOD],
     ] as const)
-      await cp(from, join(dir, 'mods', name))
+      await cp(from, join(mods, name))
   }
   const properties = Bun.file(join(dirs.server, 'server.properties'))
   await Bun.write(

@@ -476,7 +476,7 @@ XP is part of every answer. A new pickaxe or hammer head starts one mining level
 
 Installing is putting the jar in the client's `mods` folder, and in the server's when there is one. The rest happens in [the chat's settings](#settings-and-usage), and `config.json` fills itself in: with each question the server half says where both halves are and who asks.
 
-The jar comes from the release `latest`. `.github/workflows/mod.yml` builds it when somebody starts it, with `gh workflow run mod.yml` or on the Actions page. Until then, `bun run setup` builds the mod itself in a checkout with newer Java.
+The jar comes from the newest release. [How to make one](development.md#releases) is in the development docs. In a checkout with other Java than the release of its version, `bun run setup` builds the mod itself.
 
 `bun run setup` is for a checkout. It never touches a running game.
 

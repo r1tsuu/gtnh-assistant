@@ -3,8 +3,8 @@ plugins {
 }
 
 group = 'dev.gtnhassistant'
-// A fixed version, so the jar's name doesn't depend on git tags.
-version = '0.1.0'
+// The only place that has it. The rest reads it here, and a release gets it as its tag.
+version = '0.1.0-alpha.1'
 ext.modVersion = version
 
 // What answers the chat, for the server half to unpack. The playground builds a copy of this folder, which hasn't got the

@@ -1,5 +1,6 @@
 package dev.gtnhassistant.client;
 
+import dev.gtnhassistant.Tags;
 import java.util.List;
 
 /** The Claude account, which is also where it gets set up the first time, and how the chat is. */
@@ -51,7 +52,7 @@ final class SettingsPanel extends Panel {
                 wide,
                 y,
                 draw);
-        return y + 4;
+        return text("GTNH Assistant " + Tags.VERSION, x, wide, y + 8, Skin.DIM, draw) + 4;
     }
 
     private int account(int x, int wide, int y, boolean draw) {

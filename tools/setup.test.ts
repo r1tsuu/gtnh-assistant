@@ -70,6 +70,7 @@ test('the jar replaces an older one, and nothing is done when it is there', () =
     const [game, jar] = [join(dir, 'game'), join(dir, 'gtnh-assistant-1a2b.jar')]
     await Bun.write(jar, 'new')
     await Bun.write(join(game, 'mods', 'gtnh-assistant-0.1.0.jar'), 'old')
+    await Bun.write(join(game, 'mods', 'gtnh-assistant-0.1.0-alpha.1.jar'), 'old too')
     await Bun.write(join(game, 'mods', 'gtnh-assistant-addon-1.jar'), 'not ours')
     const change = (text: string) => withChatSetting(text, 'folder', '/here')
     await (await installer(game, jar, change))!()

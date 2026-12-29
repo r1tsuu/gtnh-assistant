@@ -56,13 +56,91 @@ export const howToGet = async () =>
 
 export type Hit = { path: string; line: number; text: string }
 
-export async function searchSource(options: {
-  pattern: string
-  regex: boolean
-  mod?: string
-  files?: string
-  limit: number
-}): Promise<{ hits: Hit[]; total: number; versions: string[] }> {
+type Search = { pattern: string; regex: boolean; files?: string }
+
+const TEXTS = ['*.java', '*.kt', '*.scala', '*.md', '*.lang', '*.cfg', '*.json', '*.zs']
+
+/** What a search printed. Both kinds of grep end with 1 when they found nothing. */
+async function grep(command: string[]): Promise<string[]> {
+  const run = Bun.spawn(command, {
+    cwd: sourcesDir,
+    stdout: 'pipe',
+    stderr: 'pipe',
+    env: { ...process.env, GIT_CEILING_DIRECTORIES: sourcesDir },
+  })
+  const [text, problem] = await Promise.all([
+    new Response(run.stdout).text(),
+    new Response(run.stderr).text(),
+  ])
+  if ((await run.exited) > 1) throw new Error(problem.trim() || 'The search failed')
+  return text.split('\n').filter(Boolean)
+}
+
+const hit = (path: string, line: string, text: string): Hit => ({
+  path,
+  line: Number(line),
+  text: text.trim().slice(0, 240),
+})
+
+/** Uses every core. --no-index has it search files it doesn't track. */
+export async function gitGrep({ pattern, regex, files }: Search, paths: string[]): Promise<Hit[]> {
+  const lines = await grep([
+    'git',
+    'grep',
+    '--no-index',
+    '-I',
+    '-n',
+    '-z',
+    '--no-color',
+    '-i',
+    regex ? '-E' : '-F',
+    '-e',
+    pattern,
+    '--',
+    ...paths.flatMap((path) =>
+      files ? [`:(glob)${path}/**/${files}`] : TEXTS.map((name) => `${path}/${name}`),
+    ),
+  ])
+  return lines.map((line) => {
+    const [path, at, ...rest] = line.split('\0')
+    return hit(path!, at!, rest.join(''))
+  })
+}
+
+/** For a launcher's sandbox, which has no git. */
+export async function plainGrep(
+  { pattern, regex, files }: Search,
+  paths: string[],
+): Promise<Hit[]> {
+  const names = files ? [files.split('/').at(-1)!] : TEXTS
+  const lines = await grep([
+    'grep',
+    '-r',
+    '-I',
+    '-n',
+    '-Z',
+    '-i',
+    '--exclude-dir=.git',
+    ...names.map((name) => `--include=${name}`),
+    regex ? '-E' : '-F',
+    '-e',
+    pattern,
+    '--',
+    ...paths,
+  ])
+  const inFolders = files?.includes('/') && new Bun.Glob(`**/${files}`)
+  return lines.flatMap((line) => {
+    const [path, rest = ''] = line.split('\0') as [string, string?]
+    const colon = rest.indexOf(':')
+    return !inFolders || inFolders.match(path)
+      ? [hit(path, rest.slice(0, colon), rest.slice(colon + 1))]
+      : []
+  })
+}
+
+export async function searchSource(
+  options: Search & { mod?: string; limit: number },
+): Promise<{ hits: Hit[]; total: number; versions: string[] }> {
   const all = await folders()
   const picked = options.mod ? matching(all, options.mod) : all
   if (!picked.length) throw new Error(`No mod is called "${options.mod}"`)
@@ -72,47 +150,10 @@ export async function searchSource(options: {
     throw new Error(
       `${options.mod ? `The source of ${options.mod} isn't` : "The mods' sources aren't"} here. ${await howToGet()}`,
     )
-  const glob = options.files
-    ? [`:(glob)**/${options.files}`]
-    : ['*.java', '*.kt', '*.scala', '*.md', '*.lang', '*.cfg', '*.json', '*.zs']
-  // git grep is there wherever git is, and uses every core. --no-index has it search files it doesn't track.
-  const run = Bun.spawn(
-    [
-      'git',
-      'grep',
-      '--no-index',
-      '-I',
-      '-n',
-      '-z',
-      '--no-color',
-      options.regex ? '-E' : '-F',
-      '-i',
-      '-e',
-      options.pattern,
-      '--',
-      ...present.flatMap(({ path }) =>
-        glob.map((each) =>
-          each.startsWith(':(glob)') ? `:(glob)${path}/${each.slice(7)}` : `${path}/${each}`,
-        ),
-      ),
-    ],
-    {
-      cwd: sourcesDir,
-      stdout: 'pipe',
-      stderr: 'pipe',
-      env: { ...process.env, GIT_CEILING_DIRECTORIES: sourcesDir },
-    },
+  const hits = await (Bun.which('git') ? gitGrep : plainGrep)(
+    options,
+    present.map(({ path }) => path),
   )
-  const [text, problem] = await Promise.all([
-    new Response(run.stdout).text(),
-    new Response(run.stderr).text(),
-  ])
-  if ((await run.exited) > 1) throw new Error(problem.trim() || 'The search failed')
-  const lines = text.split('\n').filter(Boolean)
-  const hits = lines.map((line) => {
-    const [path, at, ...rest] = line.split('\0')
-    return { path: path!, line: Number(at), text: rest.join('').trim().slice(0, 240) }
-  })
   // Code before translations of it.
   const weight = (path: string) =>
     /\/(ru_RU|zh_CN|de_DE|fr_FR|ja_JP|pl_PL|ko_KR|pt_BR|es_ES)/.test(path)

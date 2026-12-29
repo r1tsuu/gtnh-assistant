@@ -51,6 +51,10 @@ final class Claims {
     /** What each home's place was before the last change to it here, so that it can be put back. */
     private static final Map<UUID, Map<String, BlockDimPos>> before = new HashMap<>();
 
+    static void clear() {
+        before.clear();
+    }
+
     /** Someone who has been on this server, online or not. Without a name, the only one online. */
     private static ForgePlayer player(JsonObject request) throws Api.Refused {
         String name = ServerHalf.text(request, "player");

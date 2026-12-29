@@ -18,10 +18,15 @@ import net.minecraft.tileentity.TileEntity;
 
 /** Storage that breaks while it's being written to. Everything has to go back to where it was. */
 final class PlaygroundFaults {
+    /** In singleplayer the world can open more than once. */
+    private static boolean isRegistered;
+
     private PlaygroundFaults() {}
 
     /** A block without a name can't be saved, and that's how the playground looks into it. */
     static void register() {
+        if (isRegistered) return;
+        isRegistered = true;
         for (var broken : List.of(BrokenChest.class, BrokenBarrel.class, BrokenDrawers.class)) GameRegistry.registerTileEntity(broken, broken.getName());
     }
 

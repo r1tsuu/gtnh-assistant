@@ -81,7 +81,10 @@ export class World {
       const [running, ours] = await Promise.all(
         [health.world, this.config.world].map((dir) => realpath(dir).catch(() => dir)),
       )
-      return running === ours ? undefined : 'The running server has another world open'
+      if (running !== ours) return 'The running server has another world open'
+      return health.paused
+        ? "The game is paused, so nothing in it can be read or changed until they're back in it"
+        : undefined
     } catch (error) {
       if (error instanceof Offline || error instanceof Refused) return error.message
       throw error

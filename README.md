@@ -70,18 +70,20 @@ It only changes something when you ask: NEI bookmarks, marks on ore veins, the i
 ## Install
 
 1. Get [gtnh-assistant.jar](https://github.com/r1tsuu/gtnh-assistant/releases/latest/download/gtnh-assistant.jar).
-2. Put it in the `mods` folder of your server and of your client, like any other mod.
-3. Start both, join, and press `H`.
+2. Put it in your client's `mods` folder, like any other mod. If you play on a server, put it in the server's too.
+3. Open your world or join the server, and press `H`.
 
 ![The first time: one button gets what's missing, then Claude's sign-in page opens, and the chat is ready](assets/setup.webp)
 
 The first time, `H` opens the settings. The button there gets [Bun](https://bun.sh) and [Claude Code](https://claude.com/claude-code) if you don't have them (up to 350 MB), and opens Claude's sign-in page in your browser. You need a paid Claude plan or an API account. The first time a question needs your base, it asks you which one it is.
 
-It runs on GTNH 2.9.3 with Java 25, with the server and client on the same Linux machine or Mac. Everything goes in `gtnh-assistant` in the server's folder, except Claude Code, which its own installer puts in your home folder.
+It runs on GTNH 2.9.3 with Java 25, on Linux or a Mac. A server has to be on the same computer as your client. Everything goes in `gtnh-assistant` in the server's folder, or in `.minecraft` for singleplayer. Only Claude Code goes in your home folder, where its own installer puts it.
 
-To update, replace the jar in both folders. Your settings stay.
+Some launchers keep the game in a sandbox that forgets your home folder, such as Prism from Flathub. In singleplayer, Claude Code and its login go in `gtnh-assistant` too then. So you sign in once for the game, and your other logins aren't touched.
 
-The wiki is the only website the assistant's own tools open, and all it gets is the name of the page. To turn that off, add `"wiki": false` to `gtnh-assistant/config.json` in the server's folder.
+To update, replace the jar wherever you put it. Your settings stay.
+
+The wiki is the only website the assistant's own tools open, and all it gets is the name of the page. To turn that off, add `"wiki": false` to `gtnh-assistant/config.json`.
 
 ### From a checkout
 
@@ -91,7 +93,7 @@ To change the assistant, or to ask from Claude Code in a terminal too, clone thi
 bun run setup
 ```
 
-It finds your server and client, or takes their folders (`bun run setup <server folder> <client folder>`), puts the mod in both and has the server use this folder. If the game is running, it waits until you close it. The source code of the pack's mods downloads in the background, 400 MB and 1.4 GB on the disk, so the assistant can look up how they really work. Without a checkout, it asks before it gets that.
+It finds your server and client, or takes their folders (`bun run setup <server folder> <client folder>`), puts the mod in both and has the server use this folder. For singleplayer, give it only the client's: `bun run setup <client folder>`. If the game is running, it waits until you close it. The source code of the pack's mods downloads in the background, 400 MB and 1.4 GB on the disk, so the assistant can look up how they really work. Without a checkout, it asks before it gets that.
 
 You need `git`, `curl`, `unzip` and Bun for this. To update, pull and run it again.
 
@@ -109,7 +111,8 @@ Press `H` in the game.
 - Click a quest to open it in the quest book.
 - Changes to your waypoints can be undone until you close the game. New land can't: the world keeps it and gets larger. A square of 500 by 500 blocks is about 1000 chunks.
 - Ask for a page if you want to keep something. It stays in the sidebar.
-- Homes and loaded chunks need ServerUtilities, with `home` and `chunk_claiming` turned on in the server's `serverutilities/serverutilities.cfg`. The pack ships with both off.
+- In singleplayer, each world has its own bases. While the game is paused, answers come from the last save, and nothing can be changed. The chat itself doesn't pause it.
+- Homes and loaded chunks need ServerUtilities, with `home` and `chunk_claiming` turned on in `serverutilities/serverutilities.cfg`, in the server's folder or your `.minecraft`. The pack ships with both off.
 - Stay near your chests while it sorts or moves things. Moves can be undone, sorting can't.
 
 ## Development
@@ -117,6 +120,7 @@ Press `H` in the game.
 ```sh
 bun run dev         # a GTNH server and client to try it in
 bun run playground  # checks the storage, ore vein, biome, home, chunk, new land and Tinkers' tools in there
+                    # with --singleplayer, all of that in a singleplayer world
 bun run check       # types, tests, formatting and linting, for the TypeScript and the Java
 bun run format      # oxfmt, and format:java for the mod
 ```

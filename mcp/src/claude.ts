@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { readdir, stat } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { root } from './config.js'
 
 /** Its path, or nothing when it isn't installed. The server may have been started without the shell's PATH. */
 export const findClaude = (): string | undefined =>
@@ -109,7 +110,11 @@ export type Account = {
   plan?: string
   /** It's signed in as far as Claude Code knows, and Claude said no to it. */
   expired?: true
+  /** The login is only the game's. Its launcher keeps it in a sandbox, so the mod gave it a home folder of its own. */
+  own?: true
 }
+
+const isOwn = homedir() === join(root, '.local', 'home')
 
 /** max_5x as Max 5x. */
 const planName = (tier: string) => {
@@ -128,6 +133,7 @@ export async function account(claude = findClaude()): Promise<Account> {
   return {
     installed: true,
     signedIn: true,
+    ...(isOwn && { own: true }),
     ...(typeof email === 'string' && { email }),
     ...(typeof tier === 'string' && { plan: planName(tier) }),
   }

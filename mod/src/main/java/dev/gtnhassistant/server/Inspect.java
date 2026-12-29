@@ -292,7 +292,7 @@ final class Inspect {
                             "scanner",
                             Arrays.stream(device.getInfoData())
                                     .filter(line -> line != null)
-                                    .map(line -> line.replaceAll("§.", ""))
+                                    .map(Stacks::plain)
                                     .toList());
             } catch (Throwable broken) {
                 GtnhAssistant.log(Level.WARN, "A machine's scanner text can't be read", broken);

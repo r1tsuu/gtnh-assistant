@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Properties;
+import java.util.function.BooleanSupplier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.common.DimensionManager;
 import org.apache.logging.log4j.Level;
@@ -25,12 +26,16 @@ public final class ServerHalf {
     private volatile Recipes recipes;
     private volatile String indexFailure;
 
-    /** @param checkout this project's folder, for the program that answers the chat. Empty for the one in the jar. */
-    public ServerHalf(int port, Path token, String checkout) throws IOException {
-        api = new Api(port, token);
-        // The token is in the server's config folder.
+    /**
+     * @param checkout this project's folder, for the program that answers the chat. Empty for the one in the jar.
+     * @param inClient whether it's for a singleplayer world. A server on this computer can have the port then.
+     */
+    public ServerHalf(int port, Path token, String checkout, boolean inClient, BooleanSupplier isPaused)
+            throws IOException {
+        api = new Api(port, token, inClient, isPaused);
+        // The token is in the config folder of the server, or of the client for a singleplayer world.
         Path folder = token.toAbsolutePath().normalize().getParent().getParent();
-        var chat = new Chat(api, checkout, folder, port);
+        var chat = new Chat(api, checkout, folder);
         api.route("/v1/health", request -> health());
         api.route("/v1/items", request -> index().items());
         api.route("/v1/recipes/maps", request -> index().maps());
@@ -88,12 +93,19 @@ public final class ServerHalf {
         indexer.setDaemon(true);
         indexer.start();
         api.start();
-        GtnhAssistant.LOG.info("The server half is on 127.0.0.1:" + port);
+        GtnhAssistant.LOG.info("The server half is on 127.0.0.1:" + port());
+    }
+
+    public int port() {
+        return api.port();
     }
 
     public void stop() {
         FMLCommonHandler.instance().bus().unregister(this);
+        // In singleplayer, another world can come after this one.
         Watch.clear();
+        Claims.clear();
+        Trial.clear();
         api.stop();
     }
 
@@ -115,13 +127,8 @@ public final class ServerHalf {
         var out = new LinkedHashMap<String, Object>();
         out.put("half", "server");
         out.put("pack", packVersion());
-        out.put(
-                "world",
-                DimensionManager.getCurrentSaveRootDirectory()
-                        .getAbsoluteFile()
-                        .toPath()
-                        .normalize()
-                        .toString());
+        out.put("world", world());
+        if (api.isPaused()) out.put("paused", true);
         out.put(
                 "players",
                 new ArrayList<>(java.util.List.of(MinecraftServer.getServer().getAllUsernames())));
@@ -130,6 +137,15 @@ public final class ServerHalf {
                 "recipes",
                 ready != null ? ready.summary() : indexFailure != null ? "failed: " + indexFailure : "loading");
         return out;
+    }
+
+    /** The folder of the world. */
+    static String world() {
+        return DimensionManager.getCurrentSaveRootDirectory()
+                .getAbsoluteFile()
+                .toPath()
+                .normalize()
+                .toString();
     }
 
     static String packVersion() {

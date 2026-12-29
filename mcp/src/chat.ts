@@ -40,11 +40,14 @@ import { placesText, readWaypoints } from './waypoints.js'
 
 /**
  * `session` is the Claude Code conversation to go on with. `model` and `effort` are what the player picked, if they did.
+ * `before` is what was said in the thread, for when that conversation isn't known here: a singleplayer world and a server
+ * each have their own.
  * With `guess`, the player's likely next message comes after the end. `game` is from the mod's server half.
  */
 type Question = {
   text: string
   session?: string
+  before?: { question: string; answer: string }[]
   untitled?: boolean
   model?: string
   effort?: string
@@ -215,7 +218,13 @@ async function tally() {
   if (claude) send({ limits: await limits(claude).catch(() => []) })
 }
 
-async function answer({ text, session, model, effort }: Question) {
+async function answer({
+  text,
+  session,
+  before,
+  model,
+  effort,
+}: Question): Promise<{ error?: string; said: string }> {
   const config = await readConfig()
   const { chat, client } = config
   // A conversation would otherwise go on with the model it had last.
@@ -245,6 +254,7 @@ async function answer({ text, session, model, effort }: Question) {
   let error: string | undefined
   let kind: string | undefined
   let isWaiting = false
+  let isLost = false
   const update = () => {
     const parts = reply.parts()
     const changed = parts.flatMap((part, at) => (same(part, sent[at]) ? [] : [{ at, ...part }]))
@@ -287,7 +297,8 @@ async function answer({ text, session, model, effort }: Question) {
         reply.show(await Bun.file(file).json())
         rmSync(file)
       }
-    } else if (event.type === 'result' && event.is_error)
+    } else if (event.startup_failure_reason === 'resume_target_not_found') isLost = true
+    else if (event.type === 'result' && event.is_error)
       error = explain({
         kind,
         status: event.api_error_status,
@@ -297,6 +308,10 @@ async function answer({ text, session, model, effort }: Question) {
     if (event.type === 'result') note(used, 'answer', event)
   }
   const code = await child.exited
+  if (isLost) {
+    clearInterval(timer)
+    return answer({ text: withBefore(before ?? [], text), model, effort } as Question)
+  }
   if (code && !error)
     error = (await errors).trim().split('\n').at(-1) || `Claude Code stopped with code ${code}`
   if (kind === 'authentication_failed')
@@ -319,6 +334,17 @@ async function answer({ text, session, model, effort }: Question) {
           .join('\n\n'),
   }
 }
+
+/** The end of a thread, then the question that goes on with it. */
+const withBefore = (before: { question: string; answer: string }[], text: string) =>
+  before.length
+    ? `This is what we said before, for you to go on from:\n\n${before
+        .slice(-10)
+        .map(
+          ({ question, answer }) => `Me: ${question.slice(0, 2000)}\nYou: ${answer.slice(0, 4000)}`,
+        )
+        .join('\n\n')}\n\nNow my next message:\n\n${text}`
+    : text
 
 const shown = (view: object, title: string) =>
   `${'picture' in view ? 'a picture' : 'a model or chart'}${title ? ` called ${title}` : ''}`

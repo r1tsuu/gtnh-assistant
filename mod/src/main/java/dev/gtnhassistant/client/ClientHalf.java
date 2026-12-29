@@ -10,6 +10,7 @@ import dev.gtnhassistant.Machines;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.function.IntSupplier;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.common.MinecraftForge;
 
@@ -21,7 +22,18 @@ public final class ClientHalf {
         this.api = api;
     }
 
-    public static void start(int port, Path token, int serverPort, Settings settings) throws IOException {
+    /** Whether the world that's open runs in this client. */
+    public static boolean isSingleplayer() {
+        return Minecraft.getMinecraft().isIntegratedServerRunning();
+    }
+
+    /** Whether it stands still. That never happens on a server, or once a world is open to others. */
+    public static boolean isPaused() {
+        return isSingleplayer() && Minecraft.getMinecraft().isGamePaused();
+    }
+
+    /** @param serverPort where the server half is, asked for every time, since it can be a singleplayer world's */
+    public static void start(int port, Path token, IntSupplier serverPort, Settings settings) throws IOException {
         var api = new Api(port, token);
         api.route(
                 "/v1/health",

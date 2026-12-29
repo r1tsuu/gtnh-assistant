@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, utimes } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type Asking, changeConfig, learn, readConfig } from '../src/config.js'
+import { mapFolder } from '../src/map.js'
 import { type Place, suggestBases } from '../src/world.js'
 
 const temporary = async (use: (file: string) => Promise<void>) => {
@@ -54,6 +55,58 @@ test('a config that already says it is left as it is', () =>
       server: { dir: '~/server' },
       player: { name: 'Bob' },
     })
+  }))
+
+test('singleplayer worlds each have their own bases and map', () =>
+  temporary(async (file) => {
+    const dir = join(file, '..', '.minecraft')
+    const world = (name: string) => join(dir, 'saves', name)
+    for (const [name, opened] of [
+      ['Old', 1000],
+      ['New', 2000],
+    ] as const) {
+      await Bun.write(join(world(name), 'session.lock'), '')
+      await utimes(join(world(name), 'session.lock'), opened, opened)
+    }
+    // A folder that isn't a world.
+    await mkdir(world('NEI'))
+    const half = { dir, port: 25590 }
+    const asking = { server: half, client: { ...half, port: 25591 }, player: ann }
+
+    // The one that was opened last needs no line in the config.
+    await learn({ ...asking, world: world('New') }, file)
+    expect(await Bun.file(file).json()).toEqual(asking)
+    expect((await readConfig(file)).world).toBe(world('New'))
+    const at = { center: [1, 2] as [number, number] }
+    await changeConfig((config) => {
+      config.bases = [
+        { name: 'main', ...at, world: 'New' },
+        { name: 'main', ...at, world: 'Old' },
+        { name: 'on the server', ...at },
+      ]
+    }, file)
+    const bases = async () =>
+      (await readConfig(file)).bases.map(({ name, world }) => `${name}, ${world}`)
+    expect(await bases()).toEqual(['main, New'])
+
+    await learn({ ...asking, world: world('Old') }, file)
+    expect((await readConfig(file)).world).toBe(world('Old'))
+    expect(await bases()).toEqual(['main, Old'])
+    await learn({ ...asking, world: world('New') }, file)
+    expect(await Bun.file(file).json()).not.toHaveProperty('world')
+
+    // The same config for a server.
+    const server = join(file, '..', 'server')
+    await Bun.write(join(server, 'server.properties'), 'level-name=World\n')
+    const onServer = { ...asking, server: { ...half, dir: server }, world: join(server, 'World') }
+    await learn(onServer, file)
+    expect((await readConfig(file)).world).toBe(join(server, 'World'))
+    expect(await bases()).toEqual(['on the server, undefined'])
+
+    expect(mapFolder(dir, dir, world('New'))).rejects.toThrow('no map of this world yet')
+    const map = join(dir, 'journeymap/data/sp/New')
+    await Bun.write(join(map, 'DIM0/day/0,0.png'), '')
+    expect(await mapFolder(dir, dir, world('New'))).toBe(map)
   }))
 
 test('a base is as wide as what stands in it', () => {

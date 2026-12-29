@@ -21,6 +21,8 @@ final class Account {
         boolean expired;
 
         String email, plan;
+        /** The login is the game's own, since it can't reach the one in the player's home folder. */
+        boolean own;
     }
 
     static class Sum {
@@ -75,6 +77,8 @@ final class Account {
     private final Threads threads;
     /** Null until the server told. */
     private State state;
+    /** The one that did. */
+    private String from;
 
     private Usage usage;
     private Limit[] limits;
@@ -97,6 +101,12 @@ final class Account {
     }
 
     State state() {
+        // The player went from one server to another, or to a world of their own.
+        if (state != null && !threads.place().equals(from)) {
+            state = null;
+            usage = null;
+            limits = null;
+        }
         return state;
     }
 
@@ -136,7 +146,8 @@ final class Account {
     }
 
     boolean isMissing() {
-        return state != null && !state.signedIn;
+        var now = state();
+        return now != null && !now.signedIn;
     }
 
     /** Whether it turned out that the player has to set it up or sign in. Only once each time. */
@@ -261,6 +272,7 @@ final class Account {
 
     private void heard(JsonObject told) {
         state = GSON.fromJson(told, State.class);
+        from = threads.place();
         needed = !state.signedIn;
     }
 

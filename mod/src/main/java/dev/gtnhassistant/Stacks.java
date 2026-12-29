@@ -10,7 +10,8 @@ import net.minecraftforge.oredict.OreDictionary;
  * isn't part of a key.
  */
 public final class Stacks {
-    private static final Pattern FORMATTING = Pattern.compile("§.");
+    /** The game's own color codes, and the ones a client gets for a machine's messages. */
+    private static final Pattern FORMATTING = Pattern.compile("§.|&#[0-9A-Fa-f]{6}");
 
     private Stacks() {}
 

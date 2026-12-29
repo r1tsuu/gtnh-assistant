@@ -18,7 +18,7 @@ It should also handle "how do I make X", "what uses X", "where did I put X", "wh
 
 - Placing or breaking blocks, making items, running commands, submitting quest tasks or claiming rewards. All it writes is NEI bookmarks, the assistant's pages, the depleted marks on VisualProspecting's map, where the items in your chests are, ServerUtilities' homes and loaded chunks, JourneyMap's waypoints, and new land with its map when you ask for that. It never teleports you or gives up a claim.
 - Blueprints or a web app.
-- Singleplayer worlds. The target is a server and a client on the same machine.
+- Servers on another computer.
 
 ## Decisions
 
@@ -27,7 +27,7 @@ It should also handle "how do I make X", "what uses X", "where did I put X", "wh
 | Where do recipes come from? | The running game, not an exported index | Always the installed version with its real configs, and no export step |
 | How are they read? | GregTech, crafting and smelting straight from the server's registries. NEI on the client for other mods | Direct reads give durations and fluids and don't need the client open. NEI saves writing a reader per mod |
 | World-wide searches | Read the save files | The server only has nearby chunks loaded |
-| Chat in the game | The server half runs Claude Code once per question, and streams the answer to the client over localhost | Nothing extra to keep running. The client can't do it, because launchers like Prism's Flatpak keep it in a sandbox without Bun or Claude Code |
+| Chat in the game | The server half runs Claude Code once per question, and streams the answer to the client over localhost | Nothing extra to keep running. On a server, that's outside of the sandbox some launchers keep the client in. In singleplayer it's inside, and works there too (see [Singleplayer](#singleplayer)) |
 
 ## How it fits together
 
@@ -60,6 +60,17 @@ Keep the mod small and put logic in the MCP server. A mod change usually means r
 Both halves serve JSON over HTTP on `127.0.0.1` only. Every request needs a bearer token, which each half reads from its own config folder and creates on first start. The one exception is `/v1/chat`, which takes the client's token (see [Chat](#chat)). The ports are 25590 for the server half and 25591 for the client half. The jar doesn't stop players without it from joining (`acceptableRemoteVersions = "*"`).
 
 Anything that touches live world or player state runs on the game thread, one request a tick, with a 30 second deadline. Work that hasn't started by then never runs, so an answer that says nothing was done is true. Recipes are read once and never change, so any thread can answer those.
+
+### Singleplayer
+
+The client runs the world, so it runs the server half too, from when a world opens until it closes. Everything below is the same then, and the "server's folder" is `.minecraft`.
+
+- **Ports.** A server on the same computer may have 25590. Then the singleplayer half takes a free one. The client asks for the port each time, and `config.json` gets it with the next question.
+- **Worlds.** Without a `server.properties`, the world is the one in `saves` that was opened last. Each question also says which one is open, so that wins. Its map is in JourneyMap's `sp` folder, by the world's folder name.
+- **Pausing.** The game's thread stands still while the menu is open, so requests end after 1.5 seconds with an error that says so. The game saves when it pauses, and the tools that can read the save do that then. The chat's screens don't pause it.
+- **Threads.** Claude Code keeps a conversation where it ran. A thread that goes on in a world whose program is elsewhere starts a new one, with what was said before in front.
+- **Sandboxes.** Prism's Flatpak gives the game a home folder in memory, which is gone when it closes. When the home folder is on `tmpfs`, and the player hasn't let the launcher into their `~/.claude`, `Program` starts everything with `gtnh-assistant/.local/home` as its home and without the `XDG_*_HOME` variables, which point elsewhere. Claude Code gets installed and signed in there, and the settings say that this login is only for the game.
+- There's no `git` in there. Sources come as archives of the same commits, and plain `grep` searches them.
 
 ### Server half
 
@@ -224,11 +235,11 @@ The client sends each question to the server half's `/v1/chat`, with its own tok
 A gear and a chart at the bottom of the sidebar open these in place of the thread.
 
 - **Everything is set up in the settings.** The first time, the chat opens there. One button unpacks the program, gets Bun and Claude Code when they aren't there, and signs in. Nothing is downloaded before that click. When it's done, the chat goes on by itself.
-- The program is in the jar (`assets/gtnhassistant/program.zip`), and the server half's `Program` unpacks it to `gtnh-assistant` in the server's folder. A new jar replaces it on the next question. With `folder` in the server's `gtnhassistant.cfg`, it runs a checkout instead.
+- The program is in the jar (`assets/gtnhassistant/program.zip`), and the server half's `Program` unpacks it to `gtnh-assistant` in the server's folder. A new jar replaces it on the next question. With `folder` in `gtnhassistant.cfg`, it runs a checkout instead.
 - It uses the player's Bun from 1.4 on. Otherwise it downloads a pinned one, checked by SHA-256.
 - Claude Code comes from Anthropic's own installer. That says nothing while it downloads, so the bar goes by how large its file has become.
 - Signing in is `claude auth login`, with a script as its browser that hands over the link. The client only opens it when it's Claude's sign-in page. The page goes back to a port on this computer, so there's no code to paste.
-- It's Claude Code's own login, the same one as in a terminal. Signing out asks first, since it's for all of the computer.
+- It's Claude Code's own login, the same one as in a terminal, unless the launcher's [sandbox](#singleplayer) keeps the game away from it. Signing out asks first, since it's for all of the computer.
 - A question that finds nobody signed in, or a login Claude refuses, opens the settings, and goes back in the box.
 - **Usage only counts the chat.** `chat.ts` adds a line to `.local/usage.jsonl` for each time it runs Claude Code, also for titles, suggestions and answers that were stopped. So deleting a thread changes nothing. In a thread that goes on, Claude Code's totals have the earlier answers in them, so it takes the part since the last one.
 - The cost is Claude Code's own estimate, by the API's prices. With a plan, that's not a bill.
@@ -390,6 +401,8 @@ Naturally generated chests must not count. "What I have" means your inventory pl
 { "bases": [{ "name": "main", "dimension": 0, "center": [100, 200], "radius": 40 }] }
 ```
 
+A singleplayer world's bases also have its folder name, such as `"world": "New World"`, and only count there. `set_base` adds that by itself.
+
 With no base set, the first question that needs one has Claude ask. `suggest_base` finds where your machines and crafting stations are, the player picks, and `set_base` saves it. For loaded chunks, live data replaces what the save says about the same position.
 
 ### Save reader
@@ -461,15 +474,15 @@ XP is part of every answer. A new pickaxe or hammer head starts one mining level
 
 ## Setup
 
-Installing is putting the jar in both `mods` folders. The rest happens in [the chat's settings](#settings-and-usage), and `config.json` fills itself in: with each question the server half says where both halves are and who asks.
+Installing is putting the jar in the client's `mods` folder, and in the server's when there is one. The rest happens in [the chat's settings](#settings-and-usage), and `config.json` fills itself in: with each question the server half says where both halves are and who asks.
 
 The jar comes from the release `latest`. `.github/workflows/mod.yml` builds it for each push to `main`.
 
 `bun run setup` is for a checkout. It never touches a running game.
 
-1. It finds the server and the client among the games that are running and Prism's instances, or asks for the folder. What's in `config.json` goes first.
+1. It finds the server and the client among the games that are running and Prism's instances, or asks for the folder. What's in `config.json` goes first. With only a client's folder, it's for singleplayer.
 2. It downloads the mod that was built from the same source, going by git's hash of `mod/`. When there's none, such as after a change, it builds it, with the JDK 25 pinned in `tools/jdk.toml`.
-3. If the game is running, it waits until it's closed. Then it replaces the jar in both `mods` folders, and sets `folder` in the server's `gtnhassistant.cfg`. The rest of that file stays.
+3. If the game is running, it waits until it's closed. Then it replaces the jar in both `mods` folders, and sets `folder` in the server's `gtnhassistant.cfg`. For singleplayer that's the client's, unless it's in a Flatpak, which can't see the checkout. The rest of that file stays.
 4. The source code of the pack's mods comes in the background, at the lowest priority and one decompiler at a time. `status` says how far it is.
 
 ## Sources
@@ -480,6 +493,7 @@ The jar comes from the release `latest`. `.github/workflows/mod.yml` builds it f
 - `sources/fetch.ts` checks out the 230 repositories and decompiles what has no public source: 21 jars and Minecraft itself.
 - `sources/decompiler.toml` pins the decompiler: Vineflower, MCP's names, and a Minecraft jar that the mod's own Gradle build makes.
 - The jars to decompile come from the player's own server and client, checked by SHA-256. The official packs, 1.3 GB, are only downloaded when one isn't there. Four have `extra` in the list: the packs don't have those, so they're left out for anyone who doesn't either.
+- Without `git`, such as in a launcher's sandbox, it downloads each commit as an archive.
 - `bun run setup` and `fetch_sources` start it in the background. `bun run sources:fetch` does it in the terminal, for a copy of the repository without a game. `--from` gives it folders with jars.
 - `--decompile IC2` decompiles one mod again. After a pack update, `bun run sources:pin` works out the new commits.
 - `search_source` returns the mod, version, file and line.
@@ -509,7 +523,7 @@ While it runs, saving the mod's Java puts it into the game in one or two seconds
 - Old builds stay in memory until the game closes.
 - It's only in the playground's own mod, so a game you play never does this.
 
-`bun run playground` runs the checks there instead: counting, moving, sorting, following the pipes, finding the dungeon, comparing the biomes in the save with the game's, and 2,000 random Tinkers' tools with what a real Tool Forge makes. It also builds eleven machines in the air, from a blast furnace to a steam turbine, and compares how they really run with what `try_machine` says. It takes under three minutes. `--client` starts the client too, has it draw those eleven machines and counts their hatches, compares sorting with a real click, looks at a tool the player carries, compares the biomes on its map with the game's, and checks the ore veins: it puts some on the player's map in three dimensions, digs known amounts out of them, and marks two.
+`bun run playground` runs the checks there instead: counting, moving, sorting, following the pipes, finding the dungeon, comparing the biomes in the save with the game's, and 2,000 random Tinkers' tools with what a real Tool Forge makes. It also builds eleven machines in the air, from a blast furnace to a steam turbine, and compares how they really run with what `try_machine` says. It takes under three minutes. `--singleplayer` does all of it in a client alone, on a world of its own, and also pauses it, closes it, and opens it with the port taken. `--client` starts the client too, has it draw those eleven machines and counts their hatches, compares sorting with a real click, looks at a tool the player carries, compares the biomes on its map with the game's, and checks the ore veins: it puts some on the player's map in three dimensions, digs known amounts out of them, and marks two.
 
 The usual scene is `lv-base`: a storage hall, a row of LV machines, a bricked blast furnace, and an electric one that isn't finished. Nine hot solar boilers feed two steam turbines, which charge the batteries for the LV machines, and fifteen more feed a line of steam multiblocks that turns copper ore into dust. It all runs from the start, on water from a Water Reservoir. `--scene full-chests` has three chests that need a barrel. To make another, describe it with builders in `tools/playground/java/dev/gtnhassistant/playground/scenes` and add it to `Scenes.java`:
 
@@ -639,6 +653,7 @@ Use these as test cases. The recipes are confirmed against the 2.9.3 server.
 - **Mobs in `biome_info` are only the ones in a biome's own list.** Mods that spawn them in another way aren't in it.
 - **`watch` and `live_values` only see the server.** What only the client knows, such as rendering, isn't there. `live_values` also leaves out Minecraft's own fields in a mod's object, since those have scrambled names in the game.
 - **`watch` can miss what's shorter than a tick,** or than a few ticks when it has a lot to look at.
+- **Nobody has signed in from inside a Flatpak yet.** Installing, answering, fetching sources and the port the login comes back to were tried in Prism's, and the sign-in itself only with a stand-in.
 - **It has only run on Linux.** The downloads for a Mac are pinned, but nobody has installed the mod on one yet.
 - **Usage starts at the first question after this version.** What the chat used before isn't in there.
 
@@ -647,4 +662,3 @@ Use these as test cases. The recipes are confirmed against the 2.9.3 server.
 - Bookmark a quest's items.
 - One machine shared between several recipes in a rate plan.
 - More structures from the save, and the fluid fields on the VisualProspecting map.
-- Singleplayer worlds.

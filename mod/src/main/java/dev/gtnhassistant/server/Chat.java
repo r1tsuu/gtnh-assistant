@@ -14,7 +14,7 @@ import org.apache.logging.log4j.Level;
 /**
  * Answers the questions from the chat in the player's client. Each one starts {@code mcp/src/chat.ts}, which runs
  * Claude Code, and what it writes goes straight to the client. The server does this because launchers often keep the
- * client in a sandbox, without Bun or Claude Code.
+ * client in a sandbox. For a singleplayer world it's the client after all, and {@link Program} deals with that.
  */
 final class Chat {
     private static final Gson GSON = new Gson();
@@ -22,17 +22,15 @@ final class Chat {
     private final Api api;
     private final String checkout;
     private final Path server;
-    private final int port;
 
     /**
      * @param checkout this project's folder, empty to use the program in the jar
      * @param server the server's folder
      */
-    Chat(Api api, String checkout, Path server, int port) {
+    Chat(Api api, String checkout, Path server) {
         this.api = api;
         this.checkout = checkout;
         this.server = server;
-        this.port = port;
     }
 
     /** @param question what the client sends, along with its own {@code player}, {@code port} and {@code folder} */
@@ -57,18 +55,17 @@ final class Chat {
                         line(out, "{\"progress\":{\"done\":" + done + ",\"total\":" + total + "}}");
                     }
                 });
-                process = new ProcessBuilder(
+                process = Program.command(
+                                program.folder(),
                                 program.bun(),
                                 program.folder().resolve("mcp/src/chat.ts").toString())
-                        .directory(program.folder().toFile())
-                        .redirectErrorStream(true)
                         .start();
             } catch (Api.Refused refused) {
                 failed(out, refused.getMessage());
                 return;
             } catch (IOException broken) {
                 GtnhAssistant.log(Level.ERROR, "The chat's program didn't start", broken);
-                failed(out, "The assistant didn't start. The server's log has more. " + broken.getMessage());
+                failed(out, "The assistant didn't start. The game's log has more. " + broken.getMessage());
                 return;
             }
             // Its stdin stays open: the program stops when that closes, so it never outlives the server.
@@ -92,7 +89,8 @@ final class Chat {
     /** Where both halves are and who asks, so that nobody has to write it in a config. */
     private JsonObject game(JsonObject question) {
         var out = new JsonObject();
-        out.add("server", half(server.toString(), port));
+        out.add("server", half(server.toString(), api.port()));
+        out.addProperty("world", ServerHalf.world());
         if (question.has("folder") && question.has("port"))
             out.add(
                     "client",

@@ -16,6 +16,7 @@ import java.io.File;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiDownloadTerrain;
+import net.minecraft.client.gui.GuiIngameMenu;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.multiplayer.GuiConnecting;
@@ -23,6 +24,7 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.Slot;
 import net.minecraft.util.Vec3;
+import net.minecraft.world.EnumDifficulty;
 
 /** Opens a chest and sorts it as the player would, to compare the assistant with. It also flies the player around, for videos. */
 public final class PlaygroundHands {
@@ -32,6 +34,8 @@ public final class PlaygroundHands {
     private final Api api;
     /** The server to join, as {@code host:port}. Null before it's ready, and once the player is in. */
     private String join;
+    /** The singleplayer world to open, by its folder. Null once the player is in. */
+    private String world;
     private int waited;
     /** Where the player flies through, each x, y, z, yaw and pitch, from {@link #left} on for {@link #lasts} nanoseconds. Null when they're free. */
     private double[][] path;
@@ -47,6 +51,15 @@ public final class PlaygroundHands {
         var hands = new PlaygroundHands(api);
         api.route("/v1/play/join", request -> api.onGameThread(() -> {
             hands.join = request.get("address").getAsString();
+            return Map.of();
+        }));
+        api.route("/v1/play/world", request -> api.onGameThread(() -> {
+            hands.world = request.get("folder").getAsString();
+            return Map.of();
+        }));
+        api.route("/v1/play/leave", request -> leave(api));
+        api.route("/v1/play/pause", request -> api.onGameThread(() -> {
+            Minecraft.getMinecraft().displayGuiScreen(request.get("on").getAsBoolean() ? new GuiIngameMenu() : null);
             return Map.of();
         }));
         api.route("/v1/play/open", request -> api.onGameThread(() -> open(request)));
@@ -67,7 +80,7 @@ public final class PlaygroundHands {
     public void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         api.tick();
-        if (join != null) join();
+        if (join != null || world != null) join();
     }
 
     /** {@code {"path": [[x, y, z, yaw, pitch], ...], "seconds"}}: starts slow, ends slow, and passes the points between on a curve. */
@@ -110,13 +123,32 @@ public final class PlaygroundHands {
     /** Waits for the main menu, and tries again if it's thrown out. */
     private void join() {
         var game = Minecraft.getMinecraft();
-        if (game.theWorld != null) join = null;
+        if (game.theWorld != null) join = world = null;
         boolean isIdle = game.theWorld == null && game.currentScreen != null && !(game.currentScreen instanceof GuiConnecting) && !(game.currentScreen instanceof GuiDownloadTerrain);
         waited = isIdle ? waited + 1 : 0;
         if (waited < PATIENCE) return;
         waited = 0;
+        if (world != null) {
+            game.gameSettings.difficulty = EnumDifficulty.PEACEFUL;
+            game.launchIntegratedServer(world, world, null);
+            return;
+        }
         FMLClientHandler.instance().setupServerList();
         FMLClientHandler.instance().connectToServer(new GuiMainMenu(), new ServerData("Playground", join));
+    }
+
+    /** Save and quit to title. The answer comes once all of it is saved. */
+    private static Object leave(Api api) throws Exception {
+        var server = api.onGameThread(() -> {
+            var game = Minecraft.getMinecraft();
+            var running = game.getIntegratedServer();
+            game.theWorld.sendQuittingDisconnectingPacket();
+            game.loadWorld(null);
+            game.displayGuiScreen(new GuiMainMenu());
+            return running;
+        });
+        while (!server.isServerStopped()) Thread.sleep(50);
+        return Map.of();
     }
 
     /** {@code {"position", "side"}}: a right click on the block. */

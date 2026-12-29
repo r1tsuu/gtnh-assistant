@@ -156,6 +156,10 @@ final class Trial {
         return known;
     }
 
+    static void clear() {
+        KNOWN.clear();
+    }
+
     static Trial of(JsonObject request, Recipes recipes) throws Exception {
         if (request.has("burns")) return Generator.trial(request);
         String id = ServerHalf.text(request, "recipe");

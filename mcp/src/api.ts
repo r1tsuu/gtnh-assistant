@@ -70,6 +70,8 @@ export type ServerHealth = {
   world: string
   players: string[]
   recipes?: { count: number; items: number }
+  /** A singleplayer world stands still while the menu is open, and then it's all in the save. */
+  paused?: boolean
 }
 export type ClientHealth = { half: 'client'; player: string; inWorld: boolean; nei: boolean }
 

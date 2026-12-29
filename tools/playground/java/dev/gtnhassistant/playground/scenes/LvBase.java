@@ -108,7 +108,7 @@ public final class LvBase {
         scene.expect("It proposes a barrel for ten stacks of cobblestone", "list_containers", "{}", "640 Cobblestone .* take up 10 chest slots\\. The .* has it already");
         scene.expect("Sorting everything skips barrels and drawers, whoever they belong to", "sort_containers", "{}", "^Sorted \\d+ containers");
         scene.expect("It reads a Tinkers' tool in a chest", "tinker_tools", "{}", "Iron Pickaxe \\(Iron Pickaxe Head, Wooden Tool Rod, Wooden Binding\\), in the chest at [^]*148 of 188 durability left[^]*2 free modifier slots[^]*Tool level 4, 300 of ");
-        scene.expect("It says what to change on it, and that it's worn", "tinker_tools", "{\"tool\": \"pickaxe\"}", "Repair it before[^]*Steel Pickaxe Head as the head: [^\\n]*mining level 3 -> 4, 5 \\(Obsidian\\) once boosted[^]*tool XP 300 -> [^]*50 Redstone: [^]*## Or a new one");
+        scene.expect("It says what to change on it, and that it's worn", "tinker_tools", "{\"tool\": \"pickaxe\"}", "Repair it before[^]*Steel Pickaxe Head as the head: [^\\n]*mining level 3 -> 4, 5 \\(Obsidian\\) once boosted[^]*tool XP 300 -> [^]*50 Redstone( Dust)?: [^]*## Or a new one");
         scene.expect("It builds the best pickaxe from what's there", "tinker_tools", "{\"make\": \"pickaxe\"}", "\\n1\\. Steel Pickaxe Head, [^]*Fastest: ");
         lists(scene);
         scene.breaks(cobble, chest, spare, diamondChest, barrel, ironChest, drawer, woodBarrel);
@@ -152,7 +152,7 @@ public final class LvBase {
         scene.expect("It reads a machine's own fields", "live_values", "{\"position\": [22, 69, 7], \"dimension\": 0, \"find\": \"structureErrors\"}", "machine/structureErrors");
         scene.expect("It reads the settings a mod runs with", "live_values", "{\"of\": \"class\", \"class\": \"gregtech.common.config.Gregtech\", \"find\": \"machineExplosions\"}", "machines/machineExplosions: (true|false)");
         scene.expect("The server's own classes stay closed", "live_values", "{\"of\": \"class\", \"class\": \"net.minecraft.server.MinecraftServer\"}", "^Nothing in .* can be read$");
-        scene.expect("It reads the server's log without the noise from its start", "logs", "{\"of\": \"server\"}", "^Server, logs/fml-server-latest\\.log[^]*from while it was starting aren't shown");
+        scene.expect("It reads the server's log without the noise from its start", "logs", "{\"of\": \"server\"}", "^(Server, logs/fml-server|Client, logs/fml-client)-latest\\.log[^]*from while it was starting aren't shown");
     }
 
     /**

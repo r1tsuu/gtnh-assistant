@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
+import java.util.function.IntSupplier;
 import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import org.apache.logging.log4j.Level;
@@ -157,18 +158,27 @@ public final class Threads {
 
     private final Path folder;
     private final Path token;
-    private final int port, serverPort;
+    private final int port;
+    private final IntSupplier serverPort;
     private final Settings settings;
     private final Sounds sounds;
     private final Toasts toasts;
     private final List<Talk> talks = new ArrayList<>();
     private List<String> ideas = List.of();
     private long ideasSince;
+    private String ideasFrom;
     private final ConcurrentLinkedQueue<Runnable> arrived = new ConcurrentLinkedQueue<>();
     final Account account = new Account(this);
 
     /** @param token the client's own, which shows the server that this is its owner's game */
-    Threads(Path folder, Path token, int port, int serverPort, Settings settings, Sounds sounds, Toasts toasts) {
+    Threads(
+            Path folder,
+            Path token,
+            int port,
+            IntSupplier serverPort,
+            Settings settings,
+            Sounds sounds,
+            Toasts toasts) {
         this.folder = folder;
         this.token = token;
         this.port = port;
@@ -256,7 +266,10 @@ public final class Threads {
     private void start(Talk talk, Turn turn, boolean untitled) {
         var question = new JsonObject();
         question.addProperty("text", turn.question);
-        if (talk.session != null) question.addProperty("session", talk.session);
+        if (talk.session != null) {
+            question.addProperty("session", talk.session);
+            question.add("before", before(talk));
+        }
         if (untitled) question.addProperty("untitled", true);
         if (!settings.model().isEmpty()) question.addProperty("model", settings.model());
         if (!settings.reasoning().isEmpty()) question.addProperty("effort", settings.reasoning());
@@ -273,12 +286,31 @@ public final class Threads {
         talk.work.start();
     }
 
+    /** What was said, for a server or a singleplayer world that wasn't the one to say it. */
+    private static JsonArray before(Talk talk) {
+        var out = new JsonArray();
+        for (Turn turn : talk.turns.subList(0, talk.turns.size() - 1)) {
+            var said = new JsonObject();
+            said.addProperty("question", turn.question);
+            said.addProperty(
+                    "answer",
+                    turn.parts.stream()
+                            .filter(part -> !part.isTool() && part.view == null)
+                            .map(part -> part.text)
+                            .collect(Collectors.joining("\n\n")));
+            out.add(said);
+        }
+        return out;
+    }
+
     /** Questions to start a chat with. Empty while they're being written, which takes some seconds. */
     List<String> ideas() {
         if (!settings.suggestions()) return USUAL_IDEAS;
         long now = System.currentTimeMillis();
-        if (now - ideasSince < IDEAS_LAST) return ideas;
+        String place = place();
+        if (now - ideasSince < IDEAS_LAST && place.equals(ideasFrom)) return ideas;
         ideasSince = now;
+        ideasFrom = place;
         ideas = List.of();
         var wish = new JsonObject();
         wish.addProperty("ideas", true);
@@ -294,12 +326,18 @@ public final class Threads {
                     if (!change.has("ideas")) return;
                     var made = new ArrayList<String>();
                     for (JsonElement each : change.getAsJsonArray("ideas")) made.add(each.getAsString());
-                    ideas = made;
+                    if (place.equals(ideasFrom)) ideas = made;
                 },
                 failure -> {
                     if (ideas.isEmpty()) ideas = USUAL_IDEAS;
                 });
         return ideas;
+    }
+
+    /** Which server or singleplayer world answers. Each can have its own login, and is about something else. */
+    String place() {
+        var own = Minecraft.getMinecraft().getIntegratedServer();
+        return serverPort.getAsInt() + (own == null ? "" : " " + own.getFolderName());
     }
 
     /** Has it look again, for when it couldn't before. */
@@ -342,9 +380,11 @@ public final class Threads {
             GtnhAssistant.log(Level.ERROR, "The token can't be read", broken);
             return "The game can't read " + token + ". Restart it to get a new one.";
         }
+        int server = serverPort.getAsInt();
+        if (server == 0) return "The assistant didn't start with this world. The game's log says why.";
         question.addProperty("port", port);
         question.addProperty("player", Minecraft.getMinecraft().getSession().getUsername());
-        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + serverPort + "/v1/chat"))
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server + "/v1/chat"))
                 .header("Authorization", bearer)
                 .header(Api.CLIENT, Api.header(token))
                 .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(question)))
@@ -371,7 +411,7 @@ public final class Threads {
             return "Stopped.";
         } catch (IOException | RuntimeException broken) {
             GtnhAssistant.log(Level.WARN, "The chat lost the server", broken);
-            return "The server went away before this was done.";
+            return "The world closed, or the server stopped, before this was done.";
         }
     }
 

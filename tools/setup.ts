@@ -3,6 +3,7 @@
 //
 //   bun run setup                                   finds both, or updates what's installed
 //   bun run setup <server folder> <client folder>   when it can't find them, or for another pair
+//   bun run setup <client folder>                   for singleplayer worlds
 import { $ } from 'bun'
 import { copyFile, readdir, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -45,7 +46,7 @@ async function locate(isServer: boolean): Promise<string> {
     if (one) return one.dir
     if (!process.stdin.isTTY)
       throw new Problem(
-        `${games.length ? `There are ${games.length} GTNH ${what}s here` : `No GTNH ${what} was found`}. Start yours, or run bun run setup <server folder> <client folder>`,
+        `${games.length ? `There are ${games.length} GTNH ${what}s here` : `No GTNH ${what} was found`}. Start yours, or run bun run setup <server folder> <client folder>, or only with the client's for singleplayer`,
       )
     games.forEach(({ dir }, i) => console.log(`  ${i + 1}. ${dir}`))
     const answer = prompt(
@@ -89,8 +90,8 @@ export async function installer(dir: string, jar: string, change = (settings: st
 
 async function main() {
   const given = process.argv.slice(2)
-  if (given.length && given.length !== 2)
-    throw new Problem('Usage: bun run setup [<server folder> <client folder>]')
+  if (given.length > 2)
+    throw new Problem('Usage: bun run setup [[<server folder>] <client folder>]')
 
   // Known before anything is changed. A Mac has a git that only says how to get it.
   const missing: string[] = []
@@ -104,7 +105,7 @@ async function main() {
 
   const old = (await exists(configFile)) ? await Bun.file(configFile).json() : {}
   const [server, client] = given.length
-    ? [await gameFolder(given[0]!), await gameFolder(given[1]!)]
+    ? [await gameFolder(given[0]!), await gameFolder(given.at(-1)!)]
     : [
         (await still(old.server?.dir)) ?? (await locate(true)),
         (await still(old.client?.dir)) ?? (await locate(false)),
@@ -113,7 +114,14 @@ async function main() {
     throw new Problem(
       "That's a server's folder where the client's should be. The server goes first",
     )
-  console.log(`Server: ${server}\nClient: ${client}`)
+  const alone = server === client
+  // A Flatpak doesn't let the game see this folder.
+  const isSandboxed = alone && client.includes('/.var/app/')
+  console.log(alone ? `Singleplayer: ${client}` : `Server: ${server}\nClient: ${client}`)
+  if (isSandboxed)
+    console.log(
+      "The launcher keeps the game in a sandbox, so the chat in it uses the program in the mod. This folder's is for the terminal",
+    )
   // Forge's list. With several, it's whoever asks first in the game's chat.
   const names = Object.entries(
     (await Bun.file(join(server, 'usernamecache.json'))
@@ -128,13 +136,14 @@ async function main() {
   })
 
   const jar = await modJar()
+  const useThis = (text: string) => (isSandboxed ? text : withChatSetting(text, 'folder', root))
   const sides = [
     {
-      what: 'the server',
+      what: alone ? 'the game' : 'the server',
       dir: server,
-      install: await installer(server, jar, (text) => withChatSetting(text, 'folder', root)),
+      install: await installer(server, jar, useThis),
     },
-    { what: 'the game', dir: client, install: await installer(client, jar) },
+    ...(alone ? [] : [{ what: 'the game', dir: client, install: await installer(client, jar) }]),
   ]
   const todo = sides.filter(({ install }) => install)
   const open = []
@@ -162,7 +171,7 @@ async function main() {
     console.log("\nClaude Code isn't signed in yet. The game asks for that when you press H")
   console.log(
     todo.length
-      ? '\nInstalled. Start the server and the game, and press H.'
+      ? `\nInstalled. Start ${alone ? 'the game' : 'the server and the game'}, and press H.`
       : '\nNothing to restart. Press H in the game.',
   )
 }

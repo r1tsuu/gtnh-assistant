@@ -23,6 +23,8 @@ if (file('../mcp/src/chat.ts').exists()) {
         // Its Gradle makes the Minecraft jar that the decompiler reads.
         from('.') { include 'gradlew', '*.gradle', 'gradle.properties'; exclude '.gradle'; into 'mod' }
         from('gradle') { into 'mod/gradle' }
+        // Gradle's plugin wants the mod's package to be there.
+        from('src/main/java/dev/gtnhassistant') { include 'GtnhAssistant.java'; into 'mod/src/main/java/dev/gtnhassistant' }
     }
     tasks.named('processResources') {
         from(program) { into 'assets/gtnhassistant' }

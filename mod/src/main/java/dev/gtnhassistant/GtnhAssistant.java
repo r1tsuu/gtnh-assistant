@@ -20,7 +20,8 @@ import org.apache.logging.log4j.Logger;
 
 /**
  * Serves what the game knows to a program on the same computer. The server half has recipes, quests, players and
- * loaded containers, and can move and sort the items in chests. The client half asks NEI, adds bookmarks and shows the
+ * loaded containers, and can move and sort the items in chests. In singleplayer it runs in the client, while a world is
+ * open. The client half asks NEI, adds bookmarks and shows the
  * assistant's chat and pages.
  */
 @Mod(
@@ -44,20 +45,19 @@ public final class GtnhAssistant {
     private int serverPort, clientPort;
     private String checkout;
     private Configuration config;
-    private ServerHalf server;
+    /** Null in a client without a world of its own open. */
+    private volatile ServerHalf server;
 
     @Mod.EventHandler
     public void configure(FMLPreInitializationEvent event) {
         config = new Configuration(event.getSuggestedConfigurationFile());
         serverPort = config.getInt("serverPort", "ports", 25590, 1, 65535, "The server half's port on 127.0.0.1");
         clientPort = config.getInt("clientPort", "ports", 25591, 1, 65535, "The client half's port on 127.0.0.1");
-        if (event.getSide().isServer()) {
-            checkout = config.getString(
-                    "folder",
-                    "chat",
-                    "",
-                    "A checkout of gtnh-assistant, to answer the chat with that and not with what's in this mod");
-        }
+        checkout = config.getString(
+                "folder",
+                "chat",
+                "",
+                "A checkout of gtnh-assistant, to answer the chat with that and not with what's in this mod. A client only uses it for singleplayer worlds");
         if (config.hasChanged()) config.save();
         token = event.getModConfigurationDirectory().toPath().resolve("gtnh-assistant.token");
     }
@@ -66,7 +66,7 @@ public final class GtnhAssistant {
     public void clientLoaded(FMLLoadCompleteEvent event) {
         if (!FMLCommonHandler.instance().getSide().isClient()) return;
         try {
-            ClientHalf.start(clientPort, token, serverPort, new Settings(config));
+            ClientHalf.start(clientPort, token, this::port, new Settings(config));
             if (config.hasChanged()) config.save();
         } catch (IOException | RuntimeException error) {
             // The game matters more than this mod.
@@ -76,9 +76,10 @@ public final class GtnhAssistant {
 
     @Mod.EventHandler
     public void serverStarted(FMLServerStartedEvent event) {
-        if (!FMLCommonHandler.instance().getSide().isServer()) return;
+        boolean inClient = FMLCommonHandler.instance().getSide().isClient();
         try {
-            server = new ServerHalf(serverPort, token, checkout);
+            server = new ServerHalf(
+                    serverPort, token, checkout, inClient, inClient ? ClientHalf::isPaused : () -> false);
         } catch (IOException | RuntimeException error) {
             log(Level.ERROR, "The server half couldn't start", error);
         }
@@ -88,5 +89,12 @@ public final class GtnhAssistant {
     public void serverStopping(FMLServerStoppingEvent event) {
         if (server != null) server.stop();
         server = null;
+    }
+
+    /** Where the client finds the server half, or 0 when the world is its own and the half didn't start. */
+    private int port() {
+        var own = server;
+        if (own != null) return own.port();
+        return ClientHalf.isSingleplayer() ? 0 : serverPort;
     }
 }

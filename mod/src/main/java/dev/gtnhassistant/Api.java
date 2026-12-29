@@ -9,6 +9,7 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
+import java.net.BindException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
@@ -33,6 +34,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import org.apache.logging.log4j.Level;
 
 /**
@@ -41,6 +43,10 @@ import org.apache.logging.log4j.Level;
  */
 public final class Api {
     private static final int MAX_BODY = 4 << 20;
+    /** How long a request waits for the game, and for one that's paused. In milliseconds. */
+    private static final long PATIENCE = 30_000, PAUSE = 1500;
+
+    private static final String PAUSED = "The game is paused. It goes on once the player is back in it";
     /** {@code disableHtmlEscaping} keeps quest text and item names readable. */
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
 
@@ -77,14 +83,42 @@ public final class Api {
     private final ConcurrentLinkedQueue<Runnable> waiting = new ConcurrentLinkedQueue<>();
     private final byte[] authorization;
     private final Path tokenFile;
+    private final BooleanSupplier isPaused;
     /** Where the client's token is. A client that sends this along with that token needs nothing else to be let in. */
     public static final String CLIENT = "Gtnh-Assistant-Client";
 
     public Api(int port, Path tokenFile) throws IOException {
+        this(port, tokenFile, false, () -> false);
+    }
+
+    /**
+     * @param orAny takes a free port when something else has this one
+     * @param isPaused whether the game stands still, so that nothing queued for its thread runs
+     */
+    public Api(int port, Path tokenFile, boolean orAny, BooleanSupplier isPaused) throws IOException {
         this.tokenFile = tokenFile;
+        this.isPaused = isPaused;
         authorization = ("Bearer " + token(tokenFile)).getBytes(StandardCharsets.UTF_8);
-        http = HttpServer.create(new InetSocketAddress(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), port), 16);
+        http = listen(port, orAny);
         http.setExecutor(workers);
+    }
+
+    private static HttpServer listen(int port, boolean orAny) throws IOException {
+        var here = InetAddress.getByAddress(new byte[] {127, 0, 0, 1});
+        try {
+            return HttpServer.create(new InetSocketAddress(here, port), 16);
+        } catch (BindException taken) {
+            if (!orAny) throw taken;
+            return HttpServer.create(new InetSocketAddress(here, 0), 16);
+        }
+    }
+
+    public int port() {
+        return http.getAddress().getPort();
+    }
+
+    public boolean isPaused() {
+        return isPaused.getAsBoolean();
     }
 
     private static final Set<PosixFilePermission> OWNER_ONLY = PosixFilePermissions.fromString("rw-------");
@@ -191,14 +225,22 @@ public final class Api {
             }
         });
         try {
-            try {
-                return result.get(30, TimeUnit.SECONDS);
-            } catch (TimeoutException late) {
-                if (taken.compareAndSet(false, true))
-                    throw new Refused(
-                            504,
-                            "The game didn't answer in 30 seconds, so nothing was done. It may be paused or loading.");
-                return result.get();
+            long start = System.nanoTime();
+            while (true) {
+                try {
+                    return result.get(250, TimeUnit.MILLISECONDS);
+                } catch (TimeoutException late) {
+                    long waited = (System.nanoTime() - start) / 1_000_000;
+                    boolean isPaused = waited > PAUSE && isPaused();
+                    if (!isPaused && waited < PATIENCE) continue;
+                    if (taken.compareAndSet(false, true))
+                        throw new Refused(
+                                504,
+                                isPaused
+                                        ? PAUSED + ". Nothing was done."
+                                        : "The game didn't answer in 30 seconds, so nothing was done. It may be loading.");
+                    return result.get();
+                }
             }
         } catch (ExecutionException failure) {
             if (failure.getCause() instanceof Exception cause) throw cause;

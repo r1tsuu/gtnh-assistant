@@ -26,7 +26,7 @@ import java.util.zip.ZipInputStream;
 
 /**
  * The program that answers the chat, and Bun to run it with. It's in this jar, and gets unpacked into
- * {@code gtnh-assistant} in the server's folder. With {@code folder} set in the config, it's a checkout instead.
+ * {@code gtnh-assistant} in the server's folder, or in the client's for a singleplayer world. With {@code folder} set in the config, it's a checkout instead.
  */
 final class Program {
     private static final String BUN = "1.4.5", FOLDER = "gtnh-assistant", UNFINISHED = "unfinished";
@@ -76,7 +76,7 @@ final class Program {
                 throw new Api.Refused(
                         503,
                         "There's no gtnh-assistant in " + folder
-                                + ". Empty folder in the server's config/gtnhassistant.cfg to use the one in the mod, then restart the server.");
+                                + ". Empty folder in config/gtnhassistant.cfg to use the one in the mod, then restart the game.");
             return new Ready(folder, bun(folder, progress));
         }
         Path folder = server.resolve(FOLDER);
@@ -85,7 +85,7 @@ final class Program {
             if (in == null)
                 throw new Api.Refused(
                         503,
-                        "This build of the mod came without its program. Set folder in the server's config/gtnhassistant.cfg to a gtnh-assistant checkout, then restart the server.");
+                        "This build of the mod came without its program. Set folder in config/gtnhassistant.cfg to a gtnh-assistant checkout, then restart the game.");
             zip = in.readAllBytes();
         }
         Path marker = marker(folder);
@@ -219,12 +219,36 @@ final class Program {
         }
     }
 
+    /** @param folder where it runs, and where it keeps what belongs in the home folder when there's no lasting one */
+    static ProcessBuilder command(Path folder, String... command) throws IOException {
+        var builder = new ProcessBuilder(command).directory(folder.toFile()).redirectErrorStream(true);
+        if (isHomeLasting()) return builder;
+        Path home = Files.createDirectories(folder.resolve(".local/home").toAbsolutePath());
+        var environment = builder.environment();
+        environment.put("HOME", home.toString());
+        // The sandbox points these at folders outside of that home.
+        for (String each : List.of("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"))
+            environment.remove(each);
+        return builder;
+    }
+
+    /**
+     * A launcher's sandbox, such as Prism's Flatpak, gives the game an empty home that's gone when it closes. Claude Code
+     * and its login would be gone with it. When the player lets it into theirs, that's the one to use.
+     */
+    private static boolean isHomeLasting() {
+        Path home = Path.of(System.getProperty("user.home"));
+        try {
+            return Files.isDirectory(home.resolve(".claude"))
+                    || !Files.getFileStore(home).type().equals("tmpfs");
+        } catch (IOException missing) {
+            return true;
+        }
+    }
+
     /** @return what it printed */
     private static String run(Path folder, String... command) throws IOException {
-        var process = new ProcessBuilder(command)
-                .directory(folder.toFile())
-                .redirectErrorStream(true)
-                .start();
+        var process = command(folder, command).start();
         process.getOutputStream().close();
         try (var out = process.getInputStream()) {
             String said = new String(out.readAllBytes(), StandardCharsets.UTF_8).strip();

@@ -116,7 +116,9 @@ final class SettingsPanel extends Panel {
                 draw);
         y = text(
                         (state.plan == null ? "Paid by the token" : state.plan + " plan")
-                                + ". It's the same login as Claude Code has everywhere on this computer.",
+                                + (state.own
+                                        ? ". The launcher keeps the game in a sandbox, so this login is only for the game."
+                                        : ". It's the same login as Claude Code has everywhere on this computer."),
                         x,
                         wide,
                         y + 2,
@@ -126,7 +128,10 @@ final class SettingsPanel extends Panel {
         return buttons(
                 List.of(
                         new Choice("Switch account", false, () -> account.change(state.plan == null)),
-                        new Choice(leaving ? "Sign out everywhere here?" : "Sign out", leaving, this::leave)),
+                        new Choice(
+                                leaving ? (state.own ? "Really sign out?" : "Sign out everywhere here?") : "Sign out",
+                                leaving,
+                                this::leave)),
                 x,
                 wide,
                 y,
@@ -147,7 +152,7 @@ final class SettingsPanel extends Panel {
         return Math.round(bytes / 1e6);
     }
 
-    /** The first click asks, since it's also the login outside of the game. */
+    /** The first click asks, since it's usually also the login outside of the game. */
     private void leave() {
         if (leaving) account.signOut();
         leaving = !leaving;

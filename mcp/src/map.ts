@@ -8,6 +8,7 @@ import {
 } from '@napi-rs/canvas'
 import { readdir, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import { ownWorld } from './config.js'
 import { COLOR, fit, font, sheet } from './pictures.js'
 
 /** A tile is this many blocks and pixels wide. */
@@ -67,12 +68,22 @@ export type Area = { x: number; z: number; width: number; height: number }
 
 const entries = (dir: string) => readdir(dir).catch(() => [] as string[])
 
-/** JourneyMap's folder for the server's world. It's named after the ID that JourneyMapServer gives the world. */
+/**
+ * JourneyMap's folder for the world. A server's is named after the ID that JourneyMapServer gives the world, and a
+ * singleplayer one after the world's own folder.
+ */
 export async function mapFolder(
   clientDir: string,
   serverDir: string,
   world: string,
 ): Promise<string> {
+  const own = ownWorld(world)
+  if (own) {
+    const folder = join(clientDir, 'journeymap', 'data', 'sp', own.trim())
+    if (!(await entries(folder)).length)
+      throw new Error(`JourneyMap has no map of this world yet in ${folder}`)
+    return folder
+  }
   const all = join(clientDir, 'journeymap', 'data', 'mp')
   const folders = await entries(all)
   if (!folders.length) throw new Error(`JourneyMap has no maps in ${all}`)

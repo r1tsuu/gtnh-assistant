@@ -6,6 +6,7 @@
 //   bun run dev --keep                      the world as you left it, instead of a new one
 //   bun run dev --size 1600x900             the size of the game's window
 //   bun run playground                      tries the assistant's tools on it, without a client
+//   bun run playground --singleplayer       in a client alone, on a singleplayer world
 //   bun run playground --client             with one too, to compare sorting with a real click, and check a carried tool, ore veins and biomes on the map
 //
 // Places are described with builders, in java/dev/gtnhassistant/playground/scenes. Every check runs on each of them.
@@ -58,15 +59,21 @@ const { values } = parseArgs({
     dev: { type: 'boolean', default: false },
     keep: { type: 'boolean', default: false },
     client: { type: 'boolean', default: false },
+    singleplayer: { type: 'boolean', default: false },
     scene: { type: 'string', default: 'lv-base' },
     moves: { type: 'string', default: '5000' },
     seed: { type: 'string', default: '1' },
     size: { type: 'string', default: '1280x720' },
   },
 })
-const withClient = values.client || values.dev
+const alone = values.singleplayer
+if (alone && values.dev) throw new Error('--singleplayer is only for the checks')
+const withClient = values.client || values.dev || alone
 const home = await jdk()
 const dirs = await game(home, withClient)
+/** Where the server half is, and the world it runs. */
+const host = alone ? dirs.client : dirs.server
+const worldDir = join(host, ...(alone ? ['saves'] : []), WORLD)
 for (const dir of [dirs.server, dirs.client])
   if (await isRunning(dir).catch(() => false))
     throw new Error("It's already running. Close that game first, or stop its server")
@@ -160,15 +167,15 @@ async function install(): Promise<boolean> {
     }),
   )
   // The pack has these off, and many servers turn them on.
-  const utilities = Bun.file(join(dirs.server, 'serverutilities/serverutilities.cfg'))
+  const utilities = Bun.file(join(host, 'serverutilities/serverutilities.cfg'))
   await Bun.write(
     utilities,
     (await utilities.text()).replace(/B:(home|chunk_claiming|autocreate_mp)=false/g, 'B:$1=true'),
   )
-  const world = join(dirs.server, WORLD)
-  if (values.dev && values.keep && (await Bun.file(join(world, 'level.dat')).exists())) return false
-  await rm(world, { recursive: true, force: true })
-  await cp(dirs.world, world, { recursive: true }).catch((error) => {
+  if (values.dev && values.keep && (await Bun.file(join(worldDir, 'level.dat')).exists()))
+    return false
+  await rm(worldDir, { recursive: true, force: true })
+  await cp(dirs.world, worldDir, { recursive: true }).catch((error) => {
     if (error.code !== 'ENOENT') throw error
   })
   return true
@@ -187,7 +194,7 @@ async function generate(play: Half) {
       if (tenth > told) console.log(`Generating the world, only this once: ${tenth * 10}%`)
       told = tenth
     }
-    await cp(join(dirs.server, WORLD), part, { recursive: true })
+    await cp(worldDir, part, { recursive: true })
   })
 }
 
@@ -201,6 +208,33 @@ async function letIn(player: Bun.Subprocess, hands: Half) {
     ))
   )
     await Bun.sleep(500)
+}
+
+/** Whether both halves on the server side are up. */
+const isUp = async (server: Half, play: Half) =>
+  (await server.call<{ recipes: unknown }>('health').then(
+    ({ recipes }) => typeof recipes === 'object',
+    () => false,
+  )) &&
+  (await play.call('play/ready').then(
+    () => true,
+    () => false,
+  ))
+
+/** The world, in a client that's already starting. */
+async function openWorld(player: Bun.Subprocess, hands: Half, server: Half, play: Half) {
+  let isAsked = false
+  for (let i = 0; i < 300; i++) {
+    if (player.exitCode !== null)
+      throw new Error(`The client stopped. See ${join(here, 'client.log')}`)
+    isAsked ||= await hands.call('play/world', { folder: WORLD }).then(
+      () => true,
+      () => false,
+    )
+    if (isAsked && (await isUp(server, play))) return
+    await Bun.sleep(1000)
+  }
+  throw new Error(`The world didn't open in 5 minutes. See ${join(here, 'client.log')}`)
 }
 
 async function start(server: Half, play: Half) {
@@ -230,18 +264,7 @@ async function start(server: Half, play: Half) {
   for (let i = 0; i < 300; i++) {
     if (child.exitCode !== null)
       throw new Error(`The server stopped while starting. See ${logFile}`)
-    const ready = await server.call<{ recipes: unknown }>('health').then(
-      ({ recipes }) => typeof recipes === 'object',
-      () => false,
-    )
-    if (
-      ready &&
-      (await play.call('play/ready').then(
-        () => true,
-        () => false,
-      ))
-    )
-      return child
+    if (await isUp(server, play)) return child
     await Bun.sleep(1000)
   }
   child.kill()
@@ -1196,23 +1219,109 @@ async function checkExplore(play: Half, server: Half, isNew: boolean) {
 }
 const sorted = ({ chunks = [] }: Claims) => chunks.map((chunk) => JSON.stringify(chunk)).sort()
 
+/** What only happens when the client runs the world. */
+async function checkAlone(
+  config: Config,
+  server: Half,
+  hands: Half,
+  player: Bun.Subprocess,
+  close: () => Promise<unknown>,
+) {
+  // The chat's questions bring the ID along.
+  const { uuid } = await server.call<{ uuid: string }>('player', { name: PLAYER })
+  const world = new World(
+    { ...config, player: { name: PLAYER, uuid } },
+    server,
+    new Save(config.world),
+  )
+  await hands.call('play/pause', { on: true })
+  // The world stops a few ticks after the menu opens, and is saved then.
+  await Bun.sleep(1000)
+  const started = performance.now()
+  const refused = await server.call('player', { name: PLAYER }).then(
+    () => 'no refusal',
+    (error: Error) => error.message,
+  )
+  const seconds = (performance.now() - started) / 1000
+  const [offline, { places, player: saved }] = [await world.notLive(), await world.belongings()]
+  await hands.call('play/pause', { on: false })
+  await Bun.sleep(1000)
+  const live = await world.player()
+  const good =
+    refused.includes('paused') &&
+    seconds < 5 &&
+    !!offline?.includes('paused') &&
+    places.length > 0 &&
+    places.every((place) => !place.live) &&
+    saved?.live === false &&
+    live.live
+  say(
+    good,
+    'A paused game says so at once, and the save has everything',
+    good
+      ? ''
+      : `${refused} after ${seconds} s; ${offline}; ${places.length} places; ${JSON.stringify([saved?.live, live.live])}`,
+  )
+
+  await close()
+  const gone = await server.call('health').then(
+    () => 'still there',
+    (error: Error) => error.message,
+  )
+  // As a server on the same computer would.
+  const other = Bun.serve({
+    hostname: '127.0.0.1',
+    port: PORTS.server,
+    fetch: () => new Response('', { status: 401 }),
+  })
+  try {
+    await hands.call('play/world', { folder: WORLD })
+    let port = 0
+    for (let i = 0; i < 120 && !port && player.exitCode === null; i++) {
+      await Bun.sleep(1000)
+      const log = await Bun.file(join(here, 'client.log')).text()
+      const last = log
+        .match(/The server half is on 127\.0\.0\.1:(\d+)/g)
+        ?.at(-1)
+        ?.split(':')[1]
+      if (last !== String(PORTS.server)) port = Number(last)
+    }
+    const health = await new Half('server', dirs.client, port).call<{ world: string }>('health')
+    const right = gone.includes("isn't running") && health.world === worldDir
+    say(
+      right,
+      'The server half goes with its world, and finds a free port when its own is taken',
+      right ? '' : `${gone}; ${JSON.stringify(health)}`,
+    )
+  } finally {
+    await other.stop(true)
+  }
+}
+
 async function run() {
   await mkdir(here, { recursive: true })
   console.log('Building the mods')
   await buildMods()
   const isNew = await install()
   const written = {
-    server: { dir: dirs.server, port: PORTS.server },
+    server: { dir: host, port: PORTS.server },
     ...(withClient && {
       client: { dir: dirs.client, port: PORTS.client },
       player: { name: PLAYER },
     }),
   }
   await Bun.write(configFile, JSON.stringify(written, null, 2))
-  const server = new Half('server', dirs.server, PORTS.server)
-  const play = new Half('server', dirs.server, 25592)
+  const server = new Half('server', host, PORTS.server)
+  const play = new Half('server', host, 25592)
+  const hands = new Half('client', dirs.client, 25593)
 
-  console.log(withClient ? 'Starting the server and the client' : 'Starting the server')
+  console.log(
+    alone
+      ? 'Starting the client'
+      : withClient
+        ? 'Starting the server and the client'
+        : 'Starting the server',
+  )
   for (const name of ['server.log', 'client.log']) await rm(join(here, name), { force: true })
   // Both take a while, so neither waits for the other.
   const player = withClient
@@ -1220,7 +1329,12 @@ async function run() {
     : undefined
   let child: Awaited<ReturnType<typeof start>> | undefined
   try {
-    child = await start(server, play)
+    const up = async () => {
+      if (alone) await openWorld(player!, hands, server, play)
+      else child = await start(server, play)
+    }
+    const down = () => (alone ? hands.call('play/leave', {}, 120) : stop(child!))
+    await up()
     if (isNew) await generate(play)
     // One more chunk, far from where the player gets to see. The last one in a square of that radius is its corner.
     if (isNew && withClient)
@@ -1232,21 +1346,25 @@ async function run() {
     await Bun.write(
       configFile,
       JSON.stringify(
-        { ...written, bases: [{ name: values.scene, dimension: 0, center, radius }] },
+        {
+          ...written,
+          bases: [
+            { name: values.scene, dimension: 0, center, radius, ...(alone && { world: WORLD }) },
+          ],
+        },
         null,
         2,
       ),
     )
     const config = await readConfig(configFile)
-    const hands = new Half('client', dirs.client, 25593)
-    if (player) void letIn(player, hands)
+    if (player && !alone) void letIn(player, hands)
     if (values.dev) {
       console.log(
         `The server is up on 127.0.0.1:${PORT}, and the client joins by itself. Close the game or press Ctrl+C to stop both.\nLogs are in ${here}`,
       )
       const over = Promise.race([
         player!.exited,
-        child.exited,
+        child!.exited,
         new Promise((done) => process.once('SIGINT', done)),
       ])
       await reloading(
@@ -1388,7 +1506,7 @@ async function run() {
         ]),
       )
     const before = held((await world.belongings()).places)
-    await stop(child)
+    await down()
     const saved = held(
       (await new World(config, server, new Save(config.world)).belongings()).places,
     )
@@ -1401,14 +1519,26 @@ async function run() {
         )
         .join('; ')
         .slice(0, 1500)
-    say(same(saved, before), 'Server off: the save has the same in every block', differ(saved))
-    child = await start(server, play)
+    say(
+      same(saved, before),
+      `${alone ? 'World closed' : 'Server off'}: the save has the same in every block`,
+      differ(saved),
+    )
+    await up()
     await play.call('play/find', { scene: values.scene })
     const after = held(
       (await new World(config, server, new Save(config.world)).belongings()).places,
     )
-    say(same(after, before), 'Server on again: still the same in every block', differ(after))
+    say(
+      same(after, before),
+      `${alone ? 'World open' : 'Server on'} again: still the same in every block`,
+      differ(after),
+    )
     await claimsAfter?.()
+    if (alone)
+      await checkAlone(config, server, hands, player!, down).catch((error: Error) =>
+        say(false, 'Singleplayer', error.message),
+      )
   } finally {
     player?.kill()
     if (child) await stop(child)

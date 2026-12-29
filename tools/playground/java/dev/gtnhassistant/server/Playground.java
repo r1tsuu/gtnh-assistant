@@ -59,12 +59,17 @@ public final class Playground {
     @Mod.EventHandler
     public void started(FMLServerStartedEvent event) throws Exception {
         File world = DimensionManager.getCurrentSaveRootDirectory();
-        if (!FMLCommonHandler.instance().getSide().isServer() || !world.getName().equals(WORLD)) return;
+        if (!world.getName().equals(WORLD)) return;
         PlaygroundFaults.register();
         api = new Api(Integer.getInteger("gtnhassistant.playground", 25592), new File("config/gtnh-assistant.token").toPath());
         api.route("/v1/play/ready", request -> Map.of());
         api.route("/v1/play/generate", request -> api.onGameThread(() -> Terrain.generate(overworld(), request.get("radius").getAsInt(), request.get("from").getAsInt())));
-        api.route("/v1/play/build", request -> api.onGameThread(() -> pick(request).build()));
+        api.route("/v1/play/build", request -> api.onGameThread(() -> {
+            Object built = pick(request).build();
+            // In singleplayer they're there before the base is.
+            for (Object each : MinecraftServer.getServer().getConfigurationManager().playerEntityList) toSpawn((EntityPlayerMP) each);
+            return built;
+        }));
         api.route("/v1/play/find", request -> api.onGameThread(() -> pick(request).describe()));
         api.route("/v1/play/fuzz", request -> api.onGameThread(() -> fuzz(request)));
         api.route("/v1/play/break", request -> api.onGameThread(() -> PlaygroundFaults.run(scene, this)));
@@ -110,8 +115,13 @@ public final class Playground {
 
     @Mod.EventHandler
     public void stopping(FMLServerStoppingEvent event) throws Exception {
-        // Also a build that came in later, which the game doesn't know about.
-        PlaygroundReload.stop();
+        // Also a build that came in later, which the game doesn't know about. In singleplayer the client goes on.
+        if (FMLCommonHandler.instance().getSide().isServer()) PlaygroundReload.stop();
+        else if (api != null) {
+            FMLCommonHandler.instance().bus().unregister(this);
+            api.stop();
+            api = null;
+        }
     }
 
     @SubscribeEvent
@@ -127,6 +137,10 @@ public final class Playground {
         var player = (EntityPlayerMP) event.player;
         if (player.getEntityData().getBoolean(WORLD)) return;
         player.getEntityData().setBoolean(WORLD, true);
+        toSpawn(player);
+    }
+
+    private static void toSpawn(EntityPlayerMP player) {
         var spawn = overworld().getSpawnPoint();
         player.playerNetServerHandler.setPlayerLocation(spawn.posX + 0.5, spawn.posY, spawn.posZ + 0.5, 180, 10);
     }

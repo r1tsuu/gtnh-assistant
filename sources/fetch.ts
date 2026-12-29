@@ -12,22 +12,51 @@ import { parseArgs } from 'node:util'
 import { decompileAll, type Options } from './decompile.js'
 import { exists, type Pin, readPins, root, sourcesDir } from './pins.js'
 
-const head = async (dir: string) =>
-  (await exists(join(dir, '.git')))
-    ? (await $`git -C ${dir} rev-parse HEAD`.quiet().nothrow()).stdout.toString().trim()
-    : ''
+/** The commit a folder has. A checkout of a commit has it in HEAD, and an archive gets it in a file of ours. */
+const head = async (dir: string) => {
+  for (const name of ['.git/HEAD', '.commit']) {
+    const file = Bun.file(join(dir, name))
+    if (await file.exists()) return (await file.text()).trim()
+  }
+  return ''
+}
+
+/** Where GitHub and GitLab have a commit as an archive. */
+export const archive = ({ repo, commit }: Pick<Pin, 'commit' | 'repo'>) =>
+  new URL(repo!).host === 'gitlab.com'
+    ? `${repo}/-/archive/${commit}/${commit}.tar.gz`
+    : `${repo}/archive/${commit}.tar.gz`
+
+/** Launchers' sandboxes have no git. */
+const hasGit = Bun.which('git') !== null
+
+async function checkout({ repo, commit }: Pin, part: string) {
+  await $`git init -q ${part}`.quiet()
+  await $`git -C ${part} remote add origin ${repo}`.quiet()
+  await $`git -C ${part} fetch -q --depth 1 origin ${commit}`
+    .env({ ...process.env, GIT_TERMINAL_PROMPT: '0' })
+    .quiet()
+  await $`git -C ${part} checkout -q FETCH_HEAD`.quiet()
+}
+
+async function unpack(pin: Pin, part: string) {
+  const file = `${part}.tar.gz`
+  try {
+    await $`curl --fail --location --silent --show-error --output ${file} ${archive(pin)}`.quiet()
+    await mkdir(part)
+    await $`tar -xzf ${file} -C ${part} --strip-components=1`.quiet()
+    await writeFile(join(part, '.commit'), pin.commit!)
+  } finally {
+    await rm(file, { force: true })
+  }
+}
 
 async function fetchGit(pin: Pin): Promise<'downloaded' | 'kept'> {
   const dir = join(sourcesDir, 'git', pin.folder!)
   if ((await head(dir)) === pin.commit) return 'kept'
   const part = `${dir}.part`
   await rm(part, { recursive: true, force: true })
-  await $`git init -q ${part}`.quiet()
-  await $`git -C ${part} remote add origin ${pin.repo}`.quiet()
-  await $`git -C ${part} fetch -q --depth 1 origin ${pin.commit}`
-    .env({ ...process.env, GIT_TERMINAL_PROMPT: '0' })
-    .quiet()
-  await $`git -C ${part} checkout -q FETCH_HEAD`.quiet()
+  await (hasGit ? checkout : unpack)(pin, part)
   await rm(dir, { recursive: true, force: true })
   await rename(part, dir)
   return 'downloaded'
